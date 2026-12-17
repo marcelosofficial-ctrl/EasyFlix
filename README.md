@@ -104,6 +104,10 @@ The public 1.4.0 snapshot comes from the privacy-sanitized release candidate tha
 - public-path/privacy checks
 - exact installer and portable SHA-256 verification
 
+[![Windows build and test](https://github.com/marcelosofficial-ctrl/EasyFlix/actions/workflows/windows-manual-build-test.yml/badge.svg)](https://github.com/marcelosofficial-ctrl/EasyFlix/actions/workflows/windows-manual-build-test.yml)
+
+On 17 December 2026 the manual Windows workflow ran on `main`: [run 50095442710](https://github.com/marcelosofficial-ctrl/EasyFlix/actions/runs/50095442710). `dotnet test` reported Passed 219, Failed 0, Skipped 0. That is a GitHub-hosted `windows-latest` result for the public source. It does not replace the 1.4.0 installer or SHA checks.
+
 The GitHub workflow in this repository is deliberately manual-only through `workflow_dispatch`. Local validation remains the normal development path.
 
 ## Privacy and safety boundaries
