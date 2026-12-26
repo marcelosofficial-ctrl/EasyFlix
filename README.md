@@ -2,6 +2,8 @@
 
 EasyFlix is a local-first Windows media library for movies, TV and anime. It turns an existing multi-drive collection into a polished streaming-style interface while keeping the filesystem authoritative and leaving the original media files in place.
 
+[Portfolio case study](https://marcelosofficial-ctrl.github.io/portfolio/projects/easyflix/)
+
 ![EasyFlix home](docs/screenshots/home.jpg)
 
 ## What it does
