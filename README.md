@@ -93,6 +93,29 @@ The source is organized into:
 - `src/EasyFlix.Setup` - native installer
 - `tests/EasyFlix.Core.Tests` - automated regression and contract coverage
 
+## AI-assisted contributor protocol
+
+For substantial AI-assisted work, authorized workers should load the owner's shared **MARCELO AI OPERATING SYSTEM** master (current version 1.1.0):
+[Open the private master specification](https://github.com/marcelosofficial-ctrl/marcelosofficial-ctrl-development/blob/main/RESEARCH/LAUREN_TAN_AI_SYSTEMS/MASTER_AI_OPERATING_SPEC_2026-12-26.md).
+
+The master governs cross-project working method. This README, `docs/AI_MEDIA_INTAKE_PROTOCOL.md`, `docs/ADDING_MEDIA.md`, the code, tests and current project decisions remain authoritative for EasyFlix.
+
+Before acting, an AI worker must fetch the current branch and HEAD, read the relevant project documentation, inspect recent changes and define the exact outcome and acceptance criteria. Preserve existing project state and assign one primary writer per change.
+
+EasyFlix-specific invariants:
+- The filesystem is authoritative. The catalog is rebuildable and must not become authority over the user's media files.
+- Normal browsing, refresh and maintenance must not move, rename, delete, remux or recompress original media.
+- Do not bulk-delete, relocate or rename files; do not modify excluded folders; do not create title-specific production hacks.
+- Keep disconnected storage represented explicitly; do not delete historical catalog entries just because a drive is offline.
+- Use the existing explicit import-handoff contract. Do not invent or silently modify its schema.
+- An import is not successful unless its durable report says `RESULT=PASS`, `EXIT_CODE=0` and `UNRESOLVED=0`; preserve the `REPORT` path.
+- Keep `.easyflixhandoff` as the only optional dedicated file association. Never associate generic `.txt` files.
+- Do not turn EasyFlix into a cloud streaming service or imply that it distributes media.
+- Do not claim Windows runtime verification from source inspection or a workflow definition alone. The current GitHub build/test workflow is manual-only (`workflow_dispatch`); inspect actual run IDs before reporting CI results.
+- Do not trigger workflows, publish releases, change installer behavior or alter user media as part of documentation-only master adoption.
+
+A new AI session should read the shared master, then this README and the relevant project protocols. A continuation should refresh the live branch and resume existing work without resetting, reordering or deleting progress.
+
 ## Validation
 
 The public 1.4.0 snapshot comes from the privacy-sanitized release candidate that completed:
