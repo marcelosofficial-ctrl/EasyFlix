@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using EasyFlix.Core.Models;
 
 namespace EasyFlix.Core.Services;
@@ -40,6 +42,20 @@ public static class LibraryView
         };
     }
 
+    /// <summary>
+    /// The titles Home shows large: ready to play, not watched yet, with artwork and a description.
+    /// Which of the good ones appear changes once a day, not with every folder check.
+    /// </summary>
+    public static CatalogTitleSummary[] Featured(
+        IEnumerable<CatalogTitleSummary> titles, IReadOnlySet<string> watchedIds, DateOnly day, int count)
+        => titles
+            .Where(title => title.Availability == CatalogAvailability.Online)
+            .OrderBy(title => watchedIds.Contains(title.Id))
+            .ThenByDescending(title => (Has(title.BackdropPath) ? 1 : 0) + (Has(title.ArtworkPath) ? 1 : 0) + (Has(title.Description) ? 1 : 0))
+            .ThenBy(title => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{day:O}{title.Id}"))), StringComparer.Ordinal)
+            .Take(count)
+            .ToArray();
+
     /// <summary>True when nothing a page shows has changed. A folder check touches UpdatedUtc on every title.</summary>
     public static bool SameTitles(IReadOnlyList<CatalogTitleSummary> before, IReadOnlyList<CatalogTitleSummary> after)
         => before.Count == after.Count
@@ -53,6 +69,8 @@ public static class LibraryView
                 : item.SeriesTitle)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Count();
+
+    private static bool Has(string? text) => !string.IsNullOrWhiteSpace(text);
 
     private static bool Matches(CatalogTitleSummary title, string[] words)
     {

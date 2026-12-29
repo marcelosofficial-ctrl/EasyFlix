@@ -72,7 +72,7 @@
                 <ui:Reveal CornerRadius="9" Shown="{TemplateBinding IsMouseOver}" Background="{TemplateBinding ui:Look.Hover}"/>
                 <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}"
                             HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center">
-                    <TextBlock x:Name="Glyph" Style="{StaticResource Icon}" Text="{TemplateBinding ui:Look.Icon}" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="Glyph" Style="{StaticResource Icon}" Text="{TemplateBinding ui:Look.Icon}" FontSize="{TemplateBinding ui:Look.IconSize}" Margin="0,0,10,0"/>
                     <ContentPresenter x:Name="Words" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                 </StackPanel>
             </Grid>
@@ -138,6 +138,7 @@
 
     <!-- Tabs inside a page: one of a few choices, always visible. -->
     <Style x:Key="Tab" TargetType="RadioButton">
+        <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True"/>
         <Setter Property="Foreground" Value="{DynamicResource TextSoft}"/>
         <Setter Property="FontSize" Value="13.5"/>
         <Setter Property="Height" Value="32"/>
@@ -170,6 +171,7 @@
 
     <!-- Sidebar item. The selection fill is one shape in the sidebar that slides between items. -->
     <Style x:Key="NavItem" TargetType="RadioButton">
+        <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True"/>
         <Setter Property="Foreground" Value="{DynamicResource TextSoft}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="Height" Value="38"/>
@@ -234,7 +236,8 @@
                         <TextBlock x:Name="Hint" Text="{TemplateBinding ui:Look.Hint}" Margin="{TemplateBinding Padding}" Foreground="{DynamicResource TextMuted}"
                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextTrimming="CharacterEllipsis"
                                    IsHitTestVisible="False" Visibility="Collapsed"/>
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False"
+                        <!-- WPF gives the field's padding to this part by itself. -->
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -256,7 +259,8 @@
                     <Grid>
                         <Border x:Name="Edge" CornerRadius="9" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False" VerticalAlignment="Center"/>
+                        <!-- WPF gives the field's padding to this part by itself. -->
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource LineStrong}"/></Trigger>
@@ -354,6 +358,7 @@
     </Style>
 
     <Style TargetType="CheckBox">
+        <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True"/>
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
         <Setter Property="FontSize" Value="13.5"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>

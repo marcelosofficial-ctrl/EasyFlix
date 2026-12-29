@@ -72,6 +72,34 @@ public sealed class LibraryViewTests
         Assert.Equal(0, LibraryView.CountTitles(items, MediaKind.Anime));
     }
 
+    [Fact]
+    public void Featured_PrefersUnwatchedTitlesThatCanFillTheScreen()
+    {
+        CatalogTitleSummary[] titles =
+        [
+            Art("bare", null, null, ""), Art("poster", "p.jpg", null, "Words"), Art("wide", "p.jpg", "b.jpg", "Words"),
+            Art("seen", "p.jpg", "b.jpg", "Words"), Art("away", "p.jpg", "b.jpg", "Words") with { Availability = CatalogAvailability.Offline }
+        ];
+
+        var picks = LibraryView.Featured(titles, new HashSet<string> { "seen" }, new DateOnly(2026, 12, 29), 5);
+
+        Assert.Equal(["wide", "poster", "bare", "seen"], picks.Select(title => title.Id));
+    }
+
+    [Fact]
+    public void Featured_StaysTheSameAllDayAndChangesOverDays()
+    {
+        var titles = Enumerable.Range(0, 40).Select(n => Art($"t{n}", "p.jpg", "b.jpg", "Words")).ToArray();
+        string Pick(int day) => string.Join(' ', LibraryView.Featured(titles, new HashSet<string>(), new DateOnly(2026, 12, day), 5).Select(title => title.Id));
+
+        Assert.Equal(Pick(1), Pick(1));
+        Assert.Equal(5, Pick(1).Split(' ').Length);
+        Assert.True(Enumerable.Range(1, 7).Select(Pick).Distinct().Count() > 5);
+    }
+
+    private static CatalogTitleSummary Art(string id, string? poster, string? wide, string description)
+        => new(id, MediaKind.Movie, id, "2020", description, "", poster, wide, CatalogAvailability.Online, 0, 0, default);
+
     private static IEnumerable<string> Ids(
         MediaKind? kind = null,
         IReadOnlySet<string>? only = null,

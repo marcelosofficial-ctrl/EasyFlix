@@ -1,67 +1,61 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using EasyFlix.App.Infrastructure;
 using EasyFlix.App.ViewModels;
+using EasyFlix.App.Views;
 using EasyFlix.Core.Models;
 
 namespace EasyFlix.App;
 
+public enum AppPage { Home, Library, Movies, Tv, Anime, Favorites, AddMedia, History, Settings }
+
+/// <summary>The one window: sidebar, search, the current page, an opened title above it, and short messages.</summary>
 public partial class BrowseWindow : Window
 {
-    private enum ShellState
-    {
-        ExpandedHome,
-        Browsing,
-        FocusedTitle,
-        BackToBrowsing
-    }
-
-    private const double ExpandedSidebarWidth = 168;
-    private const int ChromeMotionMs = 220;
-    private const int FocusMotionMs = 260;
-
     private readonly BrowseViewModel _viewModel = new();
-    private readonly DispatcherTimer _heroTimer = new() { Interval = TimeSpan.FromSeconds(12) };
-    private readonly DispatcherTimer _detailsRefreshTimer = new() { Interval = TimeSpan.FromSeconds(5) };
-
-    private ShellState _shellState = ShellState.ExpandedHome;
-    private ShellState _returnShellState = ShellState.ExpandedHome;
-    private bool _sidebarCompact;
-    private bool _smartScrollActive;
-    private bool _detailsRowsRefreshing;
-    private bool _detailsOpening;
-    private bool _chromeTransitionActive;
-    private bool _detailsClosing;
+    private readonly HomePage _home;
+    private readonly LibraryPage _library;
+    private readonly DispatcherTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(6) };
+    private Action? _messageAction;
+    private AppPage _page = AppPage.Home;
     private bool _startupInitialized;
-    private double _browseScrollOffsetBeforeDetails;
-    private IInputElement? _browseFocusBeforeDetails;
-    private TitleDetailsWindow? _embeddedDetailsWindow;
 
     public BrowseWindow()
     {
         InitializeComponent();
-        BrowseHomeButton.Content = "< Home";
-        FocusedBackButton.Content = "< Back";
         DataContext = _viewModel;
+        var screen = SystemParameters.WorkArea;
+        Width = Math.Max(MinWidth, Math.Min(1360, screen.Width * 0.94));
+        Height = Math.Max(MinHeight, Math.Min(860, screen.Height * 0.94));
+
+        _home = new HomePage(this, _viewModel);
+        _library = new LibraryPage(this, _viewModel);
+        PageHost.Child = _home;
+
+        _viewModel.Said += message => Say(message);
+        _viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BrowseViewModel.Activity)) ShowActivity(); };
+        ShowActivity();
+        _messageTimer.Tick += (_, _) => { if (!Message.IsMouseOver && !Message.IsKeyboardFocusWithin) HideMessage(); };
         ContentRendered += BrowseWindow_ContentRendered;
-        PreviewMouseWheel += BrowseWindow_PreviewMouseWheel;
         PreviewKeyDown += BrowseWindow_PreviewKeyDown;
-        _detailsRefreshTimer.Tick += DetailsRefreshTimer_Tick;
-        _heroTimer.Tick += (_, _) =>
+        PreviewMouseDown += (_, e) => { if (e.ChangedButton == MouseButton.XButton1 && GoBack()) e.Handled = true; };
+        SizeChanged += (_, _) => FitWidth();
+        StateChanged += (_, _) => ShowMaximizeState();
+        Loaded += (_, _) =>
         {
-            if (_viewModel.IsHome && IsActive && !_viewModel.IsBusy && _shellState != ShellState.FocusedTitle)
-                _viewModel.ShowNextHero();
+            TitleBar.Attach(this, Shell, MaximizeButton);
+            MoveMarker(animate: false);
         };
-        Closed += (_, _) =>
-        {
-            _heroTimer.Stop();
-            _detailsRefreshTimer.Stop();
-            _viewModel.Dispose();
-        };
+        Closed += (_, _) => _viewModel.Dispose();
     }
+
+    public BrowseViewModel Library => _viewModel;
 
     private async void BrowseWindow_ContentRendered(object? sender, EventArgs e)
     {
@@ -74,21 +68,13 @@ public partial class BrowseWindow : Window
         // initialization performs any synchronous work on the UI thread.
         await Dispatcher.Yield(DispatcherPriority.Background);
         await _viewModel.InitializeAsync();
-        _heroTimer.Start();
 
-var fade = new DoubleAnimation
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(Motion.StartMs))
         {
-            From = 1,
-            To = 0,
-            Duration = TimeSpan.FromMilliseconds(240),
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
         };
-        fade.Completed += (_, _) =>
-        {
-            StartupOverlay.Visibility = Visibility.Collapsed;
-            StartupOverlay.IsHitTestVisible = false;
-            StartupOverlay.BeginAnimation(OpacityProperty, null);
-        };
+        fade.Completed += (_, _) => StartupOverlay.Visibility = Visibility.Collapsed;
+        StartupOverlay.IsHitTestVisible = false;
         StartupOverlay.BeginAnimation(OpacityProperty, fade);
 
         _ = Dispatcher.BeginInvoke(
@@ -100,51 +86,46 @@ var fade = new DoubleAnimation
             DispatcherPriority.ContextIdle);
     }
 
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    // ---- Pages ----
+
+    public void ShowPage(AppPage page)
     {
-        _viewModel.SearchText = SearchBox.Text;
-        if (_shellState == ShellState.FocusedTitle || _shellState == ShellState.BackToBrowsing)
-            return;
-
-        if (!string.IsNullOrWhiteSpace(SearchBox.Text))
-            SetShellState(ShellState.Browsing, animate: true);
-        else if (_viewModel.IsHome && MainScrollViewer.VerticalOffset <= 24)
-            SetShellState(ShellState.ExpandedHome, animate: true);
-    }
-
-    private void ClearSearch_Click(object sender, RoutedEventArgs e)
-    {
-        SearchBox.Text = string.Empty;
-        SearchBox.Focus();
-    }
-
-    private async void Section_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: string section }) return;
-
-        if (_shellState == ShellState.FocusedTitle)
-            await ExitFocusedTitleAsync(restoreBrowseContext: false);
-
-        _viewModel.SelectSection(section);
-        if (string.Equals(section, "Home", StringComparison.OrdinalIgnoreCase))
+        if (page is AppPage.AddMedia or AppPage.History or AppPage.Settings)
         {
-            MainScrollViewer.ScrollToTop();
-            SetShellState(ShellState.ExpandedHome, animate: true);
+            OpenOldWindow(page);
+            return;
         }
+
+        CloseTitle(restore: false);
+        ClearSearch(focus: false);
+        _page = page;
+        var section = page switch { AppPage.Library => "All", AppPage.Tv => "TV", _ => page.ToString() };
+        var changed = _viewModel.SelectedSection != section;
+        _viewModel.SelectSection(section);
+        if (page == AppPage.Home) _home.ScrollToTop();
+        Place(page == AppPage.Home ? _home : _library, animate: changed);
+        foreach (var item in NavItems()) item.IsChecked = Equals(item.Tag, page.ToString());
+        MoveMarker(animate: true);
+    }
+
+    // Until these three have their pages.
+    private void OpenOldWindow(AppPage page)
+    {
+        foreach (var item in NavItems()) item.IsChecked = Equals(item.Tag, _page.ToString());
+        if (page == AppPage.AddMedia) new MediaIntakeWindow { Owner = this }.ShowDialog();
+        else if (page == AppPage.History) History_Click(this, new RoutedEventArgs());
         else
         {
-            SetShellState(ShellState.Browsing, animate: true);
+            var menu = new ContextMenu { PlacementTarget = Sidebar, Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse };
+            foreach (var (name, open) in new (string, RoutedEventHandler)[] { ("Folders", Setup_Click), ("Library tools", Library_Click), ("Update artwork", async (_, _) => await _viewModel.SyncMetadataAsync()) })
+            {
+                var item = new MenuItem { Header = name };
+                item.Click += open;
+                menu.Items.Add(item);
+            }
+            menu.IsOpen = true;
         }
     }
-
-    private async void Refresh_Click(object sender, RoutedEventArgs e)
-        => await _viewModel.RefreshAsync();
-
-    private async void SyncMetadata_Click(object sender, RoutedEventArgs e)
-        => await _viewModel.SyncMetadataAsync();
-
-    private void AddMedia_Click(object sender, RoutedEventArgs e)
-        => new MediaIntakeWindow { Owner = this }.ShowDialog();
 
     private async void History_Click(object sender, RoutedEventArgs e)
     {
@@ -166,457 +147,175 @@ var fade = new DoubleAnimation
         await _viewModel.RefreshAsync();
     }
 
-    private void Hero_Click(object sender, RoutedEventArgs e)
+    private void Place(UserControl page, bool animate)
     {
-        if (_viewModel.Hero is { } title) OpenDetails(title);
+        if (PageHost.Child == page && !animate) return;
+        PageHost.Child = page;
+        Motion.Enter(page);
     }
 
-    private void HeroPrevious_Click(object sender, RoutedEventArgs e)
-        => _viewModel.ShowPreviousHero();
-
-    private void HeroNext_Click(object sender, RoutedEventArgs e)
-        => _viewModel.ShowNextHero();
-
-    private void TitleCard_Click(object sender, RoutedEventArgs e)
+    // Screen readers select an item without clicking it, and a click on the current item closes an open title.
+    private void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: CatalogTitleSummary title }) OpenDetails(title);
+        if (PageOf(e) is { } page && page != _page) ShowPage(page);
     }
 
-    private void ContinueWatching_Click(object sender, RoutedEventArgs e)
+    private void Nav_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: ContinueWatchingItem item })
-            OpenDetails(item.Title, item);
+        if (PageOf(e) is { } page) ShowPage(page);
     }
 
-    private void UpNext_Click(object sender, RoutedEventArgs e)
+    private static AppPage? PageOf(RoutedEventArgs e)
+        => e.OriginalSource is RadioButton { Tag: string name } && Enum.TryParse<AppPage>(name, out var page) ? page : null;
+
+    private IEnumerable<RadioButton> NavItems()
+        => ((DockPanel)Sidebar.Children[1]).Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<RadioButton>());
+
+    private void Sidebar_SizeChanged(object sender, SizeChangedEventArgs e) => MoveMarker(animate: false);
+
+    private void MoveMarker(bool animate)
     {
-        if (sender is Button { Tag: UpNextItem item })
-            OpenDetails(item.Title, selectedMediaFileId: item.Next.MediaFileId);
+        if (NavItems().FirstOrDefault(item => item.IsChecked == true) is not { IsLoaded: true } chosen) return;
+        var y = chosen.TranslatePoint(default, Sidebar).Y;
+        if (animate) Motion.Move(MarkerPlace, TranslateTransform.YProperty, y);
+        else Motion.Set(MarkerPlace, TranslateTransform.YProperty, y);
     }
 
-    private async void OpenDetails(
-        CatalogTitleSummary title,
-        ContinueWatchingItem? continueWatching = null,
-        string? selectedMediaFileId = null)
+    private void FitWidth()
     {
-        if (_detailsOpening || _shellState == ShellState.FocusedTitle)
-            return;
-
-        _detailsOpening = true;
-        var priorState = _viewModel.IsHome && MainScrollViewer.VerticalOffset <= 48
-            ? ShellState.ExpandedHome
-            : ShellState.Browsing;
-        _returnShellState = priorState;
-        _browseScrollOffsetBeforeDetails = MainScrollViewer.VerticalOffset;
-        _browseFocusBeforeDetails = Keyboard.FocusedElement;
-
-        var progress = continueWatching?.Progress;
-        var initialMediaFileId = progress?.MediaFileId ?? selectedMediaFileId;
-        var details = new TitleDetailsWindow(
-            _viewModel.Store,
-            title.Id,
-            initialMediaFileId,
-            progress?.PositionSeconds,
-            progress?.DurationSeconds);
-
-        try
-        {
-            var contentTask = details.PrepareEmbeddedContentAsync(this);
-
-            if (priorState == ShellState.ExpandedHome)
-            {
-                SetShellState(ShellState.Browsing, animate: true);
-                await Task.Delay(ChromeMotionMs);
-            }
-
-            var content = await contentTask;
-            _embeddedDetailsWindow = details;
-            FocusedTitleContent.Content = content;
-            SetShellState(ShellState.FocusedTitle, animate: true);
-            BeginFocusedTitleTransition();
-            _detailsRefreshTimer.Start();
-        }
-        catch (Exception ex)
-        {
-            if (priorState == ShellState.ExpandedHome)
-                SetShellState(ShellState.ExpandedHome, animate: true);
-
-            MessageBox.Show(this, "Could not open title details.\n\n" + ex.Message, "EasyFlix", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally
-        {
-            _detailsOpening = false;
-        }
+        var rail = ActualWidth < 1100;
+        SidebarColumn.Width = new GridLength(rail ? 64 : 208);
+        Look.SetRail(Sidebar, rail);
+        Brand.Visibility = ActivityText.Visibility = rail ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var item in NavItems()) item.ToolTip = rail ? item.Content : null;
+        Search.Width = ActualWidth < 900 ? 200 : 248;
     }
 
-    private void BeginFocusedTitleTransition()
+    private void ShowActivity() => Activity.Visibility = _viewModel.Activity is null ? Visibility.Hidden : Visibility.Visible;
+
+    // ---- Search ----
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        BrowseSurface.IsHitTestVisible = false;
-        FocusedTitleHost.IsHitTestVisible = true;
+        var typed = SearchBox.Text.Length > 0;
+        SearchClear.Visibility = typed ? Visibility.Visible : Visibility.Collapsed;
+        SearchKeys.Visibility = typed ? Visibility.Collapsed : Visibility.Visible;
+        if (_viewModel.SearchText == SearchBox.Text) return;
 
-        AnimateOpacity(BrowseSurface, 0.32, FocusMotionMs);
-        AnimateTranslate(BrowseFocusTransform, -10, FocusMotionMs);
-        AnimateOpacity(FocusedTitleHost, 1, FocusMotionMs);
-        AnimateTranslate(FocusedTitleTransform, 0, FocusMotionMs);
-
-        Dispatcher.BeginInvoke(() => FocusedBackButton.Focus(), DispatcherPriority.Loaded);
+        CloseTitle(restore: false);
+        _viewModel.SearchText = SearchBox.Text;
+        Place(_viewModel.IsHome ? _home : _library, animate: false);
     }
 
-    private async void BackFromDetails_Click(object sender, RoutedEventArgs e)
-        => await ExitFocusedTitleAsync(restoreBrowseContext: true);
-
-    private void BrowseHome_Click(object sender, RoutedEventArgs e)
-        => NavigateHome();
-
-    private void NavigateHome()
+    private void ClearSearch_Click(object sender, RoutedEventArgs e)
     {
         SearchBox.Text = string.Empty;
-        _viewModel.SelectSection("Home");
-        MainScrollViewer.ScrollToTop();
-        SetShellState(ShellState.ExpandedHome, animate: true);
-        Dispatcher.BeginInvoke(() => MainScrollViewer.Focus(), DispatcherPriority.Loaded);
+        SearchBox.Focus();
     }
 
-    private async void BrowseWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    public void ClearSearch(bool focus = true)
     {
-        if (e.Key is not (Key.Escape or Key.BrowserBack))
-            return;
+        SearchBox.Text = string.Empty;
+        if (focus) SearchBox.Focus();
+    }
 
-        if (_shellState == ShellState.FocusedTitle)
+    // ---- Going back ----
+
+    private void BrowseWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.K or Key.F && Keyboard.Modifiers == ModifierKeys.Control)
         {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
             e.Handled = true;
-            await ExitFocusedTitleAsync(restoreBrowseContext: true);
-            return;
         }
-
-        if (!_viewModel.IsHome || !string.IsNullOrWhiteSpace(SearchBox.Text))
+        else if (e.Key == Key.BrowserBack || (e.SystemKey == Key.Left && Keyboard.Modifiers == ModifierKeys.Alt))
         {
-            e.Handled = true;
-            NavigateHome();
+            e.Handled = GoBack();
+        }
+        else if (e.Key == Key.Escape && Keyboard.FocusedElement is not (ComboBoxItem or MenuItem or ComboBox { IsDropDownOpen: true }))
+        {
+            e.Handled = GoBack();
         }
     }
 
-    private async Task ExitFocusedTitleAsync(bool restoreBrowseContext)
+    /// <summary>One step back: leave the search, close the title, or return to Home.</summary>
+    private bool GoBack()
     {
-        if (_detailsClosing || _shellState != ShellState.FocusedTitle)
-            return;
-
-        _detailsClosing = true;
-        _detailsRefreshTimer.Stop();
-        _shellState = ShellState.BackToBrowsing;
-
-        BrowseSurface.IsHitTestVisible = true;
-        AnimateOpacity(BrowseSurface, 1, FocusMotionMs);
-        AnimateTranslate(BrowseFocusTransform, 0, FocusMotionMs);
-        AnimateOpacity(FocusedTitleHost, 0, FocusMotionMs);
-        AnimateTranslate(FocusedTitleTransform, 36, FocusMotionMs);
-
-        await Task.Delay(FocusMotionMs);
-
-        FocusedTitleHost.IsHitTestVisible = false;
-        FocusedTitleContent.Content = null;
-        _embeddedDetailsWindow = null;
-
-        if (restoreBrowseContext)
-        {
-            MainScrollViewer.ScrollToVerticalOffset(_browseScrollOffsetBeforeDetails);
-            SetShellState(_returnShellState, animate: true);
-            if (_browseFocusBeforeDetails is { } priorFocus)
-                _ = Dispatcher.BeginInvoke(() => priorFocus.Focus(), DispatcherPriority.Loaded);
-        }
-        else
-        {
-            SetShellState(ShellState.Browsing, animate: true);
-        }
-
-        try
-        {
-            await _viewModel.RefreshFavoritesAsync();
-            await _viewModel.RefreshContinueWatchingAsync();
-            await _viewModel.RefreshUpNextAsync();
-        }
-        finally
-        {
-            _detailsClosing = false;
-        }
+        if (SearchBox.Text.Length > 0) ClearSearch();
+        else if (IsTitleOpen) CloseTitle(restore: true);
+        else if (_page != AppPage.Home) ShowPage(AppPage.Home);
+        else return false;
+        return true;
     }
 
-    private async void DetailsRefreshTimer_Tick(object? sender, EventArgs e)
+    // ---- A title above the page ----
+
+    public bool IsTitleOpen => TitleHost.Visibility == Visibility.Visible;
+
+    public async Task PlayTitleAsync(CatalogTitleSummary title)
     {
-        if (_detailsRowsRefreshing || _shellState != ShellState.FocusedTitle)
-            return;
-
-        _detailsRowsRefreshing = true;
-        try
-        {
-            await _viewModel.RefreshContinueWatchingAsync();
-            await _viewModel.RefreshUpNextAsync();
-        }
-        finally
-        {
-            _detailsRowsRefreshing = false;
-        }
+        var target = await _viewModel.Store.LoadPlayTargetAsync(title.Id);
+        OpenTitle(title, target, play: true);
     }
 
-    private void MainScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    public async void OpenTitle(CatalogTitleSummary title, string? mediaFileId = null, bool play = false, FrameworkElement? from = null)
     {
-        if (_shellState is ShellState.FocusedTitle or ShellState.BackToBrowsing ||
-            _smartScrollActive || _chromeTransitionActive)
-            return;
-
-        ReconcileShellStateFromScroll();
+        var details = new TitleDetailsWindow(_viewModel.Store, title.Id, mediaFileId, null, null);
+        TitleHost.Child = await details.PrepareEmbeddedContentAsync(this);
+        TitleHost.Visibility = Visibility.Visible;
+        PageHost.Visibility = Visibility.Collapsed;
+        Motion.Enter(TitleHost);
     }
 
-    private void ReconcileShellStateFromScroll()
+    public void CloseTitle(bool restore)
     {
-        if (_shellState is ShellState.FocusedTitle or ShellState.BackToBrowsing)
-            return;
-
-        if (!_viewModel.IsHome || !string.IsNullOrWhiteSpace(SearchBox.Text))
-        {
-            SetShellState(ShellState.Browsing, animate: true);
-            return;
-        }
-
-        var offset = MainScrollViewer.VerticalOffset;
-        if (offset <= 2)
-            SetShellState(ShellState.ExpandedHome, animate: true);
-        else if (offset >= 24)
-            SetShellState(ShellState.Browsing, animate: true);
+        TitleHost.Visibility = Visibility.Collapsed;
+        TitleHost.Child = null;
+        PageHost.Visibility = Visibility.Visible;
     }
 
-    private void SetShellState(ShellState state, bool animate)
+    // ---- Short messages ----
+
+    /// <summary>Says what happened, at the bottom of the window and to a screen reader.</summary>
+    public void Say(string message, string? action = null, Action? run = null)
     {
-        if (_shellState == state)
-            return;
-
-        _shellState = state;
-        var compact = state != ShellState.ExpandedHome;
-        ApplySidebarState(compact, animate);
-        ApplyHeroState(compact, animate);
+        MessageText.Text = message;
+        MessageAction.Content = action;
+        MessageAction.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
+        _messageAction = run;
+        Message.Visibility = Visibility.Visible;
+        Motion.Enter(Message);
+        _messageTimer.Stop();
+        _messageTimer.Start();
+        (UIElementAutomationPeer.FromElement(this) ?? UIElementAutomationPeer.CreatePeerForElement(this))?.RaiseNotificationEvent(
+            AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.MostRecent, message, "easyflix-message");
     }
 
-    private void ApplySidebarState(bool compact, bool animate)
+    private void HideMessage()
     {
-        if (_sidebarCompact == compact)
-            return;
-
-        _sidebarCompact = compact;
-        if (!animate)
-        {
-            _chromeTransitionActive = false;
-            SidebarColumn.Width = new GridLength(compact ? 0 : ExpandedSidebarWidth);
-            FullSidebar.Opacity = compact ? 0 : 1;
-            FullSidebarTransform.BeginAnimation(TranslateTransform.XProperty, null);
-            FullSidebarTransform.X = compact ? -96 : 0;
-            FullSidebar.IsHitTestVisible = !compact;
-            CompactSidebar.Opacity = 0;
-            CompactSidebar.IsHitTestVisible = false;
-            BrowseSidebarTransform.BeginAnimation(TranslateTransform.XProperty, null);
-            BrowseSidebarTransform.X = 0;
-            return;
-        }
-
-        _chromeTransitionActive = true;
-        BrowseSidebarTransform.BeginAnimation(TranslateTransform.XProperty, null);
-        BrowseSidebarTransform.X = 0;
-        CompactSidebar.BeginAnimation(UIElement.OpacityProperty, null);
-        CompactSidebar.Opacity = 0;
-        CompactSidebar.IsHitTestVisible = false;
-
-        if (compact)
-        {
-            FullSidebar.IsHitTestVisible = false;
-            AnimateOpacity(FullSidebar, 0, ChromeMotionMs);
-
-            FullSidebarTransform.BeginAnimation(TranslateTransform.XProperty, null);
-            var sidebarOut = CreateMotion(
-                FullSidebarTransform.X,
-                -96,
-                ChromeMotionMs,
-                FillBehavior.HoldEnd);
-            sidebarOut.Completed += (_, _) =>
-            {
-                if (!_sidebarCompact)
-                {
-                    _chromeTransitionActive = false;
-                    Dispatcher.BeginInvoke(ReconcileShellStateFromScroll, DispatcherPriority.Background);
-                    return;
-                }
-
-                SidebarColumn.Width = new GridLength(0);
-                FullSidebarTransform.BeginAnimation(TranslateTransform.XProperty, null);
-                FullSidebarTransform.X = -96;
-                _chromeTransitionActive = false;
-                Dispatcher.BeginInvoke(ReconcileShellStateFromScroll, DispatcherPriority.Background);
-            };
-            FullSidebarTransform.BeginAnimation(
-                TranslateTransform.XProperty,
-                sidebarOut,
-                HandoffBehavior.SnapshotAndReplace);
-            return;
-        }
-
-        SidebarColumn.Width = new GridLength(ExpandedSidebarWidth);
-        FullSidebar.IsHitTestVisible = true;
-        AnimateOpacity(FullSidebar, 1, ChromeMotionMs);
-
-        FullSidebarTransform.BeginAnimation(TranslateTransform.XProperty, null);
-        var sidebarIn = CreateMotion(
-            FullSidebarTransform.X,
-            0,
-            ChromeMotionMs,
-            FillBehavior.HoldEnd);
-        sidebarIn.Completed += (_, _) =>
-        {
-            if (_sidebarCompact)
-            {
-                _chromeTransitionActive = false;
-                Dispatcher.BeginInvoke(ReconcileShellStateFromScroll, DispatcherPriority.Background);
-                return;
-            }
-
-            FullSidebarTransform.BeginAnimation(TranslateTransform.XProperty, null);
-            FullSidebarTransform.X = 0;
-            _chromeTransitionActive = false;
-            Dispatcher.BeginInvoke(ReconcileShellStateFromScroll, DispatcherPriority.Background);
-        };
-        FullSidebarTransform.BeginAnimation(
-            TranslateTransform.XProperty,
-            sidebarIn,
-            HandoffBehavior.SnapshotAndReplace);
+        _messageTimer.Stop();
+        Motion.Fade(Message, 0, done: () => { if (!_messageTimer.IsEnabled) Message.Visibility = Visibility.Collapsed; });
     }
 
-    private void ApplyHeroState(bool collapsed, bool animate)
+    private void MessageAction_Click(object sender, RoutedEventArgs e)
     {
-        var targetOpacity = collapsed ? 0.0 : 1.0;
-        var targetScale = collapsed ? 0.97 : 1.0;
-
-        if (!animate)
-        {
-            HeroFeature.Opacity = targetOpacity;
-            HeroScaleTransform.ScaleX = targetScale;
-            HeroScaleTransform.ScaleY = targetScale;
-            return;
-        }
-
-        AnimateOpacity(HeroFeature, targetOpacity, ChromeMotionMs);
-        AnimateScale(HeroScaleTransform, targetScale, ChromeMotionMs);
+        HideMessage();
+        _messageAction?.Invoke();
     }
 
-    private static DoubleAnimation CreateMotion(
-        double from,
-        double to,
-        int milliseconds,
-        FillBehavior fillBehavior = FillBehavior.Stop)
-        => new(from, to, TimeSpan.FromMilliseconds(milliseconds))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            FillBehavior = fillBehavior
-        };
+    private void MessageClose_Click(object sender, RoutedEventArgs e) => HideMessage();
 
-    private static void AnimateOpacity(UIElement element, double target, int milliseconds)
+    // ---- Window buttons ----
+
+    private void ShowMaximizeState()
     {
-        var from = element.Opacity;
-        element.BeginAnimation(UIElement.OpacityProperty, null);
-        element.Opacity = target;
-        element.BeginAnimation(
-            UIElement.OpacityProperty,
-            CreateMotion(from, target, milliseconds),
-            HandoffBehavior.SnapshotAndReplace);
+        var full = WindowState == WindowState.Maximized;
+        Look.SetIcon(MaximizeButton, full ? "\uE923" : "\uE922");
+        AutomationProperties.SetName(MaximizeButton, full ? "Restore" : "Maximize");
     }
 
-    private static void AnimateTranslate(TranslateTransform transform, double target, int milliseconds)
-    {
-        var from = transform.X;
-        transform.BeginAnimation(TranslateTransform.XProperty, null);
-        transform.X = target;
-        transform.BeginAnimation(
-            TranslateTransform.XProperty,
-            CreateMotion(from, target, milliseconds),
-            HandoffBehavior.SnapshotAndReplace);
-    }
-
-    private static void AnimateScale(ScaleTransform transform, double target, int milliseconds)
-    {
-        var fromX = transform.ScaleX;
-        var fromY = transform.ScaleY;
-        transform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-        transform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-        transform.ScaleX = target;
-        transform.ScaleY = target;
-        transform.BeginAnimation(
-            ScaleTransform.ScaleXProperty,
-            CreateMotion(fromX, target, milliseconds),
-            HandoffBehavior.SnapshotAndReplace);
-        transform.BeginAnimation(
-            ScaleTransform.ScaleYProperty,
-            CreateMotion(fromY, target, milliseconds),
-            HandoffBehavior.SnapshotAndReplace);
-    }
-
-    private void AnimateHomeIntoRows(double target)
-    {
-        target = Math.Clamp(target, 0, MainScrollViewer.ScrollableHeight);
-        var start = MainScrollViewer.VerticalOffset;
-        if (Math.Abs(target - start) < 2) return;
-
-        _smartScrollActive = true;
-        var distance = target - start;
-        HomeTransitionTransform.BeginAnimation(TranslateTransform.YProperty, null);
-        HomeTransitionTransform.Y = 0;
-        var animation = new DoubleAnimation(0, -distance, TimeSpan.FromMilliseconds(190))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            FillBehavior = FillBehavior.HoldEnd
-        };
-        animation.Completed += (_, _) =>
-        {
-            MainScrollViewer.ScrollToVerticalOffset(target);
-            HomeTransitionTransform.BeginAnimation(TranslateTransform.YProperty, null);
-            HomeTransitionTransform.Y = 0;
-            _smartScrollActive = false;
-        };
-        HomeTransitionTransform.BeginAnimation(TranslateTransform.YProperty, animation, HandoffBehavior.SnapshotAndReplace);
-    }
-
-    private void BrowseWindow_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
-    {
-        if (_shellState == ShellState.FocusedTitle)
-            return;
-
-        if (e.OriginalSource is not DependencyObject source)
-            return;
-
-        if (_viewModel.IsHome && e.Delta < 0 &&
-            MainScrollViewer.VerticalOffset < Math.Max(80, HeroFeature.ActualHeight * 0.75))
-        {
-            e.Handled = true;
-            if (_smartScrollActive) return;
-
-            SetShellState(ShellState.Browsing, animate: true);
-            var anchor = HomeRowsAnchor.TranslatePoint(new Point(0, 0), MainScrollViewer).Y
-                + MainScrollViewer.VerticalOffset;
-            if (anchor > MainScrollViewer.VerticalOffset + 24)
-                AnimateHomeIntoRows(Math.Max(0, anchor - 8));
-            return;
-        }
-
-        var current = source;
-        while (current is not null && !ReferenceEquals(current, MainScrollViewer))
-        {
-            if (current is ScrollViewer nested &&
-                !ReferenceEquals(nested, MainScrollViewer) &&
-                nested.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled)
-            {
-                var step = Math.Clamp(Math.Abs(e.Delta) * 1.6, 160, 280);
-                var target = MainScrollViewer.VerticalOffset - Math.Sign(e.Delta) * step;
-                MainScrollViewer.ScrollToVerticalOffset(Math.Max(0, target));
-                e.Handled = true;
-                return;
-            }
-
-            current = VisualTreeHelper.GetParent(current);
-        }
-    }
+    private void Minimize_Click(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+    private void Maximize_Click(object sender, RoutedEventArgs e) => TitleBar.ToggleMaximize(this);
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }

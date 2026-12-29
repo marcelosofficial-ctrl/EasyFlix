@@ -9,7 +9,7 @@ public sealed class LibraryMaintenanceBrowseRefreshContractTests
         var path = Path.Combine(root, "src", "EasyFlix.App", "BrowseWindow.xaml.cs");
         var source = File.ReadAllText(path);
         var start = source.IndexOf("private async void Library_Click", StringComparison.Ordinal);
-        var end = source.IndexOf("private void Hero_Click", start, StringComparison.Ordinal);
+        var end = source.IndexOf("private void Place(", start, StringComparison.Ordinal);
 
         Assert.True(start >= 0);
         Assert.True(end > start);

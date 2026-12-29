@@ -81,7 +81,7 @@ public static class Motion
 }
 
 /// <summary>Shrinks its content a little while <see cref="IsDown"/> is true.</summary>
-public sealed class Pressable : Decorator
+public sealed class Pressable : Border
 {
     public static readonly DependencyProperty IsDownProperty = DependencyProperty.Register(
         nameof(IsDown), typeof(bool), typeof(Pressable), new PropertyMetadata(false, (d, _) => ((Pressable)d).Update()));

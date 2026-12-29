@@ -60,7 +60,7 @@ public sealed class FavoriteTitleStoreTests
         var detailsCode = File.ReadAllText(Path.Combine(root, "src", "EasyFlix.App", "TitleDetailsWindow.xaml.cs"));
 
         Assert.Contains("Tag=\"Favorites\"", browse);
-        Assert.Contains("ShowFavoritesEmptyState", browse);
+        Assert.Contains("{ SelectedSection: \"Favorites\" } => (\"No favorites yet.\"", File.ReadAllText(Path.Combine(root, "src", "EasyFlix.App", "Views", "LibraryPage.xaml.cs")));
         Assert.Contains("\"Favorites\" => _allTitles.Where(title => _favoriteTitleIds.Contains(title.Id))", browseViewModel);
         Assert.Contains("Click=\"Favorite_Click\" Content=\"Add to Favorites\"", details);
         Assert.Contains("_store.SetTitleFavoriteAsync(_titleId, next)", detailsCode);

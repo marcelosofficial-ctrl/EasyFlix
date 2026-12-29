@@ -9,6 +9,8 @@ public static class Look
     /// <summary>A character of the icon font, shown before the text.</summary>
     public static readonly DependencyProperty IconProperty = Register<string?>("Icon", null);
 
+    public static readonly DependencyProperty IconSizeProperty = Register("IconSize", 16d);
+
     /// <summary>The fill that fades in under the pointer.</summary>
     public static readonly DependencyProperty HoverProperty = Register<Brush?>("Hover", null);
 
@@ -27,6 +29,8 @@ public static class Look
 
     public static string? GetIcon(DependencyObject d) => (string?)d.GetValue(IconProperty);
     public static void SetIcon(DependencyObject d, string? value) => d.SetValue(IconProperty, value);
+    public static double GetIconSize(DependencyObject d) => (double)d.GetValue(IconSizeProperty);
+    public static void SetIconSize(DependencyObject d, double value) => d.SetValue(IconSizeProperty, value);
     public static Brush? GetHover(DependencyObject d) => (Brush?)d.GetValue(HoverProperty);
     public static void SetHover(DependencyObject d, Brush? value) => d.SetValue(HoverProperty, value);
     public static string? GetHint(DependencyObject d) => (string?)d.GetValue(HintProperty);
