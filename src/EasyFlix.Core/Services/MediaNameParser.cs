@@ -6,6 +6,11 @@ namespace EasyFlix.Core.Services;
 
 public static partial class MediaNameParser
 {
+    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mkv", ".mp4", ".m4v", ".avi", ".mov", ".wmv", ".ts", ".m2ts"
+    };
+
     private static readonly string[] ReleaseTokens =
     [
         "bluray", "brrip", "webrip", "web-dl", "remux", "uhd", "hdr10", "hdr",
@@ -16,21 +21,26 @@ public static partial class MediaNameParser
 
     public static string CleanTitle(string rawName)
     {
-        var name = Path.GetFileNameWithoutExtension(rawName);
-        if (name.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase))
+        var name = Path.GetFileName(rawName);
+        while (VideoExtensions.Contains(Path.GetExtension(name)))
             name = Path.GetFileNameWithoutExtension(name);
 
+        name = StripLeadingReleaseGroup(name);
+        name = StripLeadingSitePrefix(name);
         name = BracketNoise().Replace(name, " ");
+        name = StripTrailingReleaseBracket(name);
         name = EpisodeAndAfter().Replace(name, " ");
         name = ResolutionAndAfter().Replace(name, " ");
+        name = Regex.Replace(name, @"\b(?<abbr>Dr|Mr|Mrs|Ms|St)\.", match => match.Groups["abbr"].Value + '\uE000', RegexOptions.IgnoreCase);
         name = name.Replace('.', ' ').Replace('_', ' ');
         foreach (var token in ReleaseTokens)
             name = Regex.Replace(name, $@"\b{Regex.Escape(token)}\b.*$", "", RegexOptions.IgnoreCase);
         name = YearToken().Replace(name, " ");
         name = EmptyBrackets().Replace(name, " ");
-        name = Whitespace().Replace(name, " ").Trim(' ', '-', 'ΓÇô');
+        name = Whitespace().Replace(name, " ").Trim(' ', '-', '\u2013');
 
         return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant())
+            .Replace('\uE000', '.')
             .Replace(" And ", " and ")
             .Replace(" Of ", " of ")
             .Replace(" The ", " the ");
@@ -51,8 +61,15 @@ public static partial class MediaNameParser
         return "Video";
     }
 
-    public static bool LooksLikeEpisode(string value)
-        => EpisodeToken().IsMatch(value) || Regex.IsMatch(value, @"\b(?:episode|ep)[ ._-]*\d{1,3}\b", RegexOptions.IgnoreCase);
+    public static bool LooksLikeEpisode(string value, string? parentContext = null)
+    {
+        var name = Path.GetFileName(value);
+        return EpisodeToken().IsMatch(name)
+            || SeasonDashEpisode().IsMatch(name)
+            || LooseEpisodeNumber().IsMatch(name)
+            || PhaseEpisode().IsMatch(name)
+            || (BareTrailingEpisode().IsMatch(name) && MatchesSeriesContext(name, parentContext));
+    }
 
     public static (int Season, int Episode)? FindSeasonEpisode(string filename, string? parentContext = null)
     {
@@ -63,12 +80,26 @@ public static partial class MediaNameParser
             int.TryParse(combined.Groups["episode"].Value, out var combinedEpisode))
             return (combinedSeason, combinedEpisode);
 
+        var seasonDash = SeasonDashEpisode().Match(filename);
+        if (seasonDash.Success &&
+            int.TryParse(seasonDash.Groups["season"].Value, out var dashSeason) &&
+            int.TryParse(seasonDash.Groups["episode"].Value, out var dashEpisode))
+            return (dashSeason, dashEpisode);
+
         var season = SeasonToken().Match(searchable);
         var episode = LooseEpisodeNumber().Match(filename);
-        if (!season.Success || !episode.Success) return null;
+        if (!episode.Success)
+            episode = PhaseEpisode().Match(filename);
+        if (!episode.Success && MatchesSeriesContext(filename, parentContext))
+            episode = BareTrailingEpisode().Match(filename);
+        if (!episode.Success || !int.TryParse(episode.Groups["episode"].Value, out var episodeNumber))
+            return null;
+
+        if (!season.Success)
+            return (1, episodeNumber);
+
         var seasonText = season.Groups["short"].Success ? season.Groups["short"].Value : season.Groups["long"].Value;
-        return int.TryParse(seasonText, out var seasonNumber) &&
-               int.TryParse(episode.Groups["episode"].Value, out var episodeNumber)
+        return int.TryParse(seasonText, out var seasonNumber)
             ? (seasonNumber, episodeNumber)
             : null;
     }
@@ -80,11 +111,97 @@ public static partial class MediaNameParser
 
     public static string FindSeriesTitle(string value)
     {
-        var name = Path.GetFileNameWithoutExtension(value);
-        name = LeadingReleaseGroup().Replace(name, string.Empty);
+        var name = Path.GetFileName(value);
+        while (VideoExtensions.Contains(Path.GetExtension(name)))
+            name = Path.GetFileNameWithoutExtension(name);
+        name = StripLeadingReleaseGroup(name);
+        name = StripLeadingSitePrefix(name);
         name = SeriesBoundaryAndAfter().Replace(name, string.Empty);
         return CleanTitle(name);
     }
+
+    private static string StripLeadingReleaseGroup(string value)
+    {
+        if (!value.StartsWith("[", StringComparison.Ordinal))
+            return value;
+        var close = value.IndexOf(']');
+        return close > 0 ? value[(close + 1)..].TrimStart() : value;
+    }
+
+    private static string StripLeadingSitePrefix(string value)
+    {
+        var separator = value.IndexOf(" - ", StringComparison.Ordinal);
+        if (separator <= 0)
+            return value;
+        var prefix = value[..separator].Trim();
+        var normalized = prefix.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+            ? prefix[4..]
+            : prefix;
+        var dot = normalized.LastIndexOf('.');
+        if (dot <= 0 || dot == normalized.Length - 1)
+            return value;
+        var suffix = normalized[(dot + 1)..];
+        if (!suffix.Equals("com", StringComparison.OrdinalIgnoreCase)
+            && !suffix.Equals("net", StringComparison.OrdinalIgnoreCase)
+            && !suffix.Equals("org", StringComparison.OrdinalIgnoreCase))
+            return value;
+        return value[(separator + 3)..].TrimStart();
+    }
+
+    private static string StripTrailingReleaseBracket(string value)
+    {
+        var current = value.TrimEnd();
+        if (!current.EndsWith("]", StringComparison.Ordinal))
+            return current;
+        var open = current.LastIndexOf('[');
+        if (open < 0)
+            return current;
+        var token = current[(open + 1)..^1].Trim();
+        if (token.Length == 0)
+            return current[..open].TrimEnd();
+        if (ReleaseTokens.Any(release => token.Contains(release, StringComparison.OrdinalIgnoreCase))
+            || token.Equals("BD", StringComparison.OrdinalIgnoreCase)
+            || token.Equals("BDrip", StringComparison.OrdinalIgnoreCase)
+            || token.Equals("BluRay", StringComparison.OrdinalIgnoreCase)
+            || token.Equals("HEVC", StringComparison.OrdinalIgnoreCase)
+            || token.Equals("10bit", StringComparison.OrdinalIgnoreCase))
+            return current[..open].TrimEnd();
+        return current;
+    }
+
+    private static bool MatchesSeriesContext(string value, string? parentContext)
+    {
+        if (string.IsNullOrWhiteSpace(parentContext)) return false;
+
+        var name = Path.GetFileName(value);
+        while (VideoExtensions.Contains(Path.GetExtension(name)))
+            name = Path.GetFileNameWithoutExtension(name);
+
+        var episode = BareTrailingEpisode().Match(name);
+        if (!episode.Success) return false;
+
+        var prefix = name[..episode.Index];
+        prefix = LeadingReleaseGroup().Replace(prefix, string.Empty);
+        var candidate = NormalizeComparison(CleanTitle(prefix));
+        if (candidate.Length == 0) return false;
+
+        var segments = parentContext
+            .Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (var segment in segments.Reverse())
+        {
+            if (SeasonToken().IsMatch(segment)) continue;
+            var context = NormalizeComparison(CleanTitle(segment));
+            if (context is "" or "anime" or "tv" or "tvshows" or "shows" or "series" or "movies" or "movie")
+                continue;
+            if (candidate == context) return true;
+        }
+
+        return false;
+    }
+
+    private static string NormalizeComparison(string value)
+        => new(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
 
     public static string FindSeasonLabel(string value)
     {
@@ -106,8 +223,8 @@ public static partial class MediaNameParser
                 || context.Equals("Video", StringComparison.OrdinalIgnoreCase);
             var original = Path.GetFileNameWithoutExtension(rawName);
             title = !genericContext && context.Any(char.IsLetter)
-                ? $"{context} ΓÇö {original}"
-                : $"Unidentified video ΓÇö {original}";
+                ? $"{context} \u2014 {original}"
+                : $"Unidentified video \u2014 {original}";
         }
         var year = FindYear(rawName);
         var quality = FindQuality(rawName);
@@ -126,11 +243,14 @@ public static partial class MediaNameParser
     [GeneratedRegex(@"\b(?:2160p|1080p|720p|4k|uhd)\b.*$", RegexOptions.IgnoreCase)]
     private static partial Regex ResolutionAndAfter();
 
-    [GeneratedRegex(@"\b(?:19|20)\d{2}\b")]
+    [GeneratedRegex(@"(?<!\d)(?:19|20)\d{2}(?!\d)")]
     private static partial Regex YearToken();
 
     [GeneratedRegex(@"\bS\d{1,2}E\d{1,3}\b", RegexOptions.IgnoreCase)]
     private static partial Regex EpisodeToken();
+
+    [GeneratedRegex(@"\bS(?<season>\d{1,2})\s*[-._ ]+\s*(?<episode>\d{1,3})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex SeasonDashEpisode();
 
     [GeneratedRegex(@"\bS(?<season>\d{1,2})[ ._-]*E(?<episode>\d{1,3})\b", RegexOptions.IgnoreCase)]
     private static partial Regex EpisodeNumbers();
@@ -138,10 +258,16 @@ public static partial class MediaNameParser
     [GeneratedRegex(@"(?:\bEpisode[ ._-]*|\bEp[ ._-]*|\s-\s)(?<episode>\d{1,3})(?=\D|$)", RegexOptions.IgnoreCase)]
     private static partial Regex LooseEpisodeNumber();
 
+    [GeneratedRegex(@"\bPhase[ ._-]*(?<episode>\d{1,3})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex PhaseEpisode();
+
+    [GeneratedRegex(@"(?:^|[ ._-])(?<episode>\d{1,3})(?=\s*(?:\[[^\]]*\]|\([^)]*\)|(?:720p|1080p|2160p|4k|uhd)\b|(?:\.(?:mkv|mp4|m4v|avi|mov|wmv|ts|m2ts))?$))", RegexOptions.IgnoreCase)]
+    private static partial Regex BareTrailingEpisode();
+
     [GeneratedRegex(@"^\[[^\]]+\]\s*")]
     private static partial Regex LeadingReleaseGroup();
 
-    [GeneratedRegex(@"(?:\bS\d{1,2}(?:E\d{1,3})?\b|\bSeason[ ._-]*\d{1,2}\b).*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:\bS\d{1,2}(?:E\d{1,3}|\s*[-._ ]+\s*\d{1,3})?\b|\bSeason[ ._-]*\d{1,2}\b|\b(?:Episode|Ep|Phase)[ ._-]*\d{1,3}\b|\s-\s\d{1,3}(?=\D|$)|[ ._-]\d{1,3}(?=\s*(?:\[[^\]]*\]|\([^)]*\)|(?:720p|1080p|2160p|4k|uhd)\b|$))).*$", RegexOptions.IgnoreCase)]
     private static partial Regex SeriesBoundaryAndAfter();
 
     [GeneratedRegex(@"(?:\bS(?<short>\d{1,2})(?:E\d{1,3})?\b|\bSeason[ ._-]*(?<long>\d{1,2})\b)", RegexOptions.IgnoreCase)]

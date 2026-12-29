@@ -43,7 +43,7 @@
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Set up account" Tag="https://www.opensubtitles.com/en/consumers" Click="OpenLink_Click" Background="#293145" Padding="12,7"/>
                             <StackPanel>
-                                <TextBlock Text="OpenSubtitles ┬╖ Verified fallback" FontWeight="SemiBold"/>
+                                <TextBlock Text="OpenSubtitles · Verified fallback" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="OpenSubtitlesStatus" Foreground="#EBCB78" FontSize="12" Margin="0,3,0,0"/>
                             </StackPanel>
                         </DockPanel>
@@ -60,7 +60,7 @@
                 <Border Style="{StaticResource ProviderCard}">
                     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="TVmaze ┬╖ TV and anime covers" FontWeight="SemiBold"/>
+                            <TextBlock Text="TVmaze · TV and anime covers" FontWeight="SemiBold"/>
                             <TextBlock Text="Automatic internet lookup. No account or API key required. Only a cleaned title/year search is sent."
                                        Foreground="#B4BDCC" TextWrapping="Wrap" Margin="0,4,12,0"/>
                         </StackPanel>
@@ -72,7 +72,7 @@
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Get a key" Tag="https://www.themoviedb.org/settings/api" Click="OpenLink_Click" Background="#293145" Padding="12,7"/>
                             <StackPanel>
-                                <TextBlock Text="TMDB ┬╖ Movie covers" FontWeight="SemiBold"/>
+                                <TextBlock Text="TMDB · Movie covers" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="TmdbStatus" Foreground="#EBCB78" FontSize="12" Margin="0,3,0,0"/>
                             </StackPanel>
                         </DockPanel>
@@ -88,7 +88,7 @@
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Get a key" Tag="https://subdl.com/panel/api" Click="OpenLink_Click" Background="#293145" Padding="12,7"/>
                             <StackPanel>
-                                <TextBlock Text="SubDL ┬╖ Existing subtitles" FontWeight="SemiBold"/>
+                                <TextBlock Text="SubDL · Existing subtitles" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="SubDlStatus" Foreground="#EBCB78" FontSize="12" Margin="0,3,0,0"/>
                             </StackPanel>
                         </DockPanel>
@@ -100,7 +100,7 @@
                 <Border Style="{StaticResource ProviderCard}">
                     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="FFprobe ┬╖ Local subtitle audit" FontWeight="SemiBold"/>
+                            <TextBlock Text="FFprobe · Local subtitle audit" FontWeight="SemiBold"/>
                             <TextBlock Text="Reads local audio/subtitle metadata. It does not upload media and does not require an account."
                                        Foreground="#B4BDCC" TextWrapping="Wrap" Margin="0,4,12,0"/>
                         </StackPanel>
@@ -110,7 +110,7 @@
                 <Border Style="{StaticResource ProviderCard}" Background="#171724">
                     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="Whisper ┬╖ Offline speech-to-text" FontWeight="SemiBold"/>
+                            <TextBlock Text="Whisper · Offline speech-to-text" FontWeight="SemiBold"/>
                             <TextBlock Text="No account or API key. Downloads a multilingual model once, then runs locally with resumable history and never overwrites an SRT."
                                        Foreground="#B4BDCC" TextWrapping="Wrap" Margin="0,4,12,0"/>
                         </StackPanel>

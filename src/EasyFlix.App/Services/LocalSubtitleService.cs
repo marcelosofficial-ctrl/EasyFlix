@@ -48,7 +48,7 @@ public sealed class LocalSubtitleService
         var folder = Path.GetDirectoryName(ModelPath)!;
         Directory.CreateDirectory(folder);
         var temporary = ModelPath + ".download";
-        progress?.Report("Downloading the multilingual Whisper Small model once (about 460 MB)ΓÇª");
+        progress?.Report("Downloading the multilingual Whisper Small model once (about 460 MB)…");
         try
         {
             await using var source = await WhisperGgmlDownloader.Default.GetGgmlModelAsync(GgmlType.Small, cancellationToken: cancellationToken);
@@ -62,7 +62,7 @@ public sealed class LocalSubtitleService
                 await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                 copied += read;
                 if (copied % (25 * 1024 * 1024) < buffer.Length)
-                    progress?.Report($"Downloading local speech modelΓÇª {copied / 1024 / 1024:N0} MB received");
+                    progress?.Report($"Downloading local speech model… {copied / 1024 / 1024:N0} MB received");
             }
             await destination.FlushAsync(cancellationToken);
             destination.Close();
@@ -169,7 +169,7 @@ public sealed class LocalSubtitleService
                     continue;
                 }
 
-                progress?.Report($"Local subtitles {fileIndex + 1:N0}/{inspected.Count:N0} ┬╖ {language.ToUpperInvariant()} ┬╖ {Path.GetFileName(mediaPath)}");
+                progress?.Report($"Local subtitles {fileIndex + 1:N0}/{inspected.Count:N0} · {language.ToUpperInvariant()} · {Path.GetFileName(mediaPath)}");
                 var tempFolder = Path.Combine(Path.GetTempPath(), "EasyFlix", Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(tempFolder);
                 var wavPath = Path.Combine(tempFolder, "audio.wav");
@@ -190,7 +190,7 @@ public sealed class LocalSubtitleService
                     var payload = SrtWriter.Encode(cues);
                     SrtValidator.InstallNew(destination, payload);
                     generated++;
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "Generated", $"Whisper Small ┬╖ audio stream {selectedAudio.Index}"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "Generated", $"Whisper Small · audio stream {selectedAudio.Index}"), cancellationToken);
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception exception)

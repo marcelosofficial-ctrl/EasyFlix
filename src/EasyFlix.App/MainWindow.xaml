@@ -138,15 +138,15 @@
                         <TextBlock Text="Media locations" FontWeight="SemiBold" Margin="0,18,0,7"/>
                         <TextBlock Text="One folder or drive per line" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,6"/>
                         <TextBox Text="{Binding SourceRoots, UpdateSourceTrigger=PropertyChanged}" Height="108" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
-                        <Button Content="Add media folderΓÇª" Click="AddMediaFolder_Click" Margin="0,8,0,0" ToolTip="Choose a folder or an entire drive without typing its path"/>
+                        <Button Content="Add media folder…" Click="AddMediaFolder_Click" Margin="0,8,0,0" ToolTip="Choose a folder or an entire drive without typing its path"/>
                         <TextBlock Text="Never scan" FontWeight="SemiBold" Margin="0,18,0,7"/>
                         <TextBlock Text="Excluded folders, one per line" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,6"/>
                         <TextBox Text="{Binding ExcludedPaths, UpdateSourceTrigger=PropertyChanged}" Height="82" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
-                        <Button Content="Add excluded folderΓÇª" Click="AddExcludedFolder_Click" Margin="0,8,0,0" ToolTip="ReelShelf will never traverse this folder"/>
+                        <Button Content="Add excluded folder…" Click="AddExcludedFolder_Click" Margin="0,8,0,0" ToolTip="EasyFlix will never traverse this folder"/>
                         <TextBlock Text="Unified library" FontWeight="SemiBold" Margin="0,18,0,7"/>
                         <TextBox Text="{Binding LibraryPath, UpdateSourceTrigger=PropertyChanged}"/>
                         <UniformGrid Columns="2" Margin="0,8,0,0">
-                            <Button Content="ChooseΓÇª" Click="ChooseLibrary_Click" Margin="0,0,5,0"/>
+                            <Button Content="Choose…" Click="ChooseLibrary_Click" Margin="0,0,5,0"/>
                             <Button Content="Open library" Click="OpenLibrary_Click" Margin="5,0,0,0"/>
                         </UniformGrid>
                         <Button Click="ProviderSettings_Click" Margin="0,12,0,0" Content="Configure providers"/>
@@ -154,9 +154,9 @@
                         <Border Background="{StaticResource Panel2}" CornerRadius="12" Padding="14" Margin="0,18,0,0">
                             <StackPanel>
                                 <TextBlock Text="PROVIDER PIPELINE" FontSize="11" Foreground="{StaticResource Muted}"/>
-                                <TextBlock Text="Artwork" Margin="0,10,0,0"/><TextBlock Text="TVmaze: no key ┬╖ TMDB: movie key" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
-                                <TextBlock Text="Subtitles" Margin="0,10,0,0"/><TextBlock Text="FFprobe audit ┬╖ SubDL + OpenSubtitles verified SRT" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
-                                <TextBlock Text="Offline fallback" Margin="0,10,0,0"/><TextBlock Text="Whisper Small ┬╖ local CPU ┬╖ resumable" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+                                <TextBlock Text="Artwork" Margin="0,10,0,0"/><TextBlock Text="TVmaze: no key · TMDB: movie key" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+                                <TextBlock Text="Subtitles" Margin="0,10,0,0"/><TextBlock Text="FFprobe audit · SubDL + OpenSubtitles verified SRT" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+                                <TextBlock Text="Offline fallback" Margin="0,10,0,0"/><TextBlock Text="Whisper Small · local CPU · resumable" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -223,7 +223,7 @@
         <StackPanel Grid.Row="3" Margin="0,16,0,0">
             <TextBlock Text="{Binding Status}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,0,0,10"/>
             <ProgressBar Height="4" IsIndeterminate="{Binding IsBusy}" Value="0" Maximum="100" Margin="0,0,0,10"
-                         Background="#1B202C" Foreground="#8B7CFF" BorderThickness="0" ToolTip="Animated while ReelShelf is working"/>
+                         Background="#1B202C" Foreground="#8B7CFF" BorderThickness="0" ToolTip="Animated while EasyFlix is working"/>
             <WrapPanel HorizontalAlignment="Right">
                 <Button Content="Cancel current task" Command="{Binding CancelCommand}" Background="#623643"/>
                 <Button Content="Audit subtitles" Command="{Binding AuditCommand}"/>

@@ -15,10 +15,10 @@
         <DockPanel>
             <StackPanel>
                 <TextBlock Text="Subtitle activity" FontSize="25" FontWeight="SemiBold"/>
-                <TextBlock x:Name="SummaryText" Text="Loading recent workΓÇª" Foreground="#B4BDCC" Margin="0,6,0,0"/>
+                <TextBlock x:Name="SummaryText" Text="Loading recent work…" Foreground="#B4BDCC" Margin="0,6,0,0"/>
             </StackPanel>
             <Border DockPanel.Dock="Right" Background="#17251F" CornerRadius="10" Padding="14,8" VerticalAlignment="Center">
-                <TextBlock Text="Resumable ┬╖ no overwrite" Foreground="#9BE8C4"/>
+                <TextBlock Text="Resumable · no overwrite" Foreground="#9BE8C4"/>
             </Border>
         </DockPanel>
         <DataGrid Grid.Row="2" x:Name="ActivityGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"

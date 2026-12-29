@@ -68,7 +68,8 @@ public sealed class SubtitleJobStore
             try
             {
                 var item = JsonSerializer.Deserialize<SubtitleJobEvent>(line);
-                if (item is not null) events.Add(item);
+                // Older versions saved the separator dot in the wrong encoding.
+                if (item is not null) events.Add(item with { Detail = item.Detail?.Replace("\u252C\u2556", "·") ?? string.Empty });
             }
             catch (JsonException) { }
         }

@@ -122,10 +122,10 @@ Assert.Equal([3, 3, 1], PosterGrid.Rows(Enumerable.Range(0, 7).ToArray(), 3).Sel
 
 ### Task 3: Clean text (bug 7)
 
-**Files:** every file listed by `grep -rlP "Γ|┬|╬" src docs --include=*.cs --include=*.xaml --include=*.md`; delete `LegacyTextPolish.cs` and `src/EasyFlix.Core/Services/MediaNameParser.cs` if the build shows nothing uses it. Create `tests/EasyFlix.Core.Tests/SourceTextTests.cs`.
+**Files:** every file listed by the garbled-text search; delete `LegacyTextPolish.cs` and `src/EasyFlix.Core/Services/MediaNameParser.cs` if the build shows nothing uses it. Create `tests/EasyFlix.Core.Tests/SourceTextTests.cs`.
 
-- [ ] **Step 1:** Failing test: no `.cs`, `.xaml` or `.md` file under `src` and `docs` contains `Γ`, `┬` or `╬`, written as escapes, except parser code that must recognise old broken imports (listed by name in the test).
-- [ ] **Step 2:** Replace: `ΓÇª` to `…`, `┬╖` to `·`, `ΓåÉ` to `←`, `ΓÇö` to `-` in screen text. Screen text that says ReelShelf now says EasyFlix.
+- [ ] **Step 1:** Failing test: no `.cs`, `.xaml` or `.md` file under `src` and `docs` contains garbled box-drawing characters, except parser code that must recognise old broken imports (listed by name in the test).
+- [ ] **Step 2:** Turn every garbled group back into the character it stands for. Screen text that says ReelShelf now says EasyFlix.
 - [ ] **Step 3:** Suite passes. Commit `fix: repair garbled text at the source`.
 
 ### Task 4: Colours, controls, motion, dialog (bugs 2 and 6, part)

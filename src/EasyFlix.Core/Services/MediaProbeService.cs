@@ -7,7 +7,7 @@ namespace EasyFlix.Core.Services;
 
 public sealed record MediaAudit(int Videos, int EnglishSubtitles, int JapaneseSubtitles, IReadOnlyCollection<string> AudioLanguages)
 {
-    public string Summary => $"EN {EnglishSubtitles}/{Videos} ┬╖ JA {JapaneseSubtitles}/{Videos}";
+    public string Summary => $"EN {EnglishSubtitles}/{Videos} · JA {JapaneseSubtitles}/{Videos}";
 }
 
 public sealed record AudioStreamInfo(int Index, string? Language);

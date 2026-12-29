@@ -21,8 +21,8 @@ public partial class ActivityWindow : Window
         ActivityGrid.ItemsSource = recent;
         FolderText.Text = _store.Folder;
         SummaryText.Text = recent.Count == 0
-            ? "No ReelShelf subtitle events recorded yet."
-            : $"Showing {recent.Count:N0} recent events ┬╖ {recent.Count(item => item.Status is "Installed" or "Generated"):N0} successful ┬╖ {recent.Count(item => item.Status == "Failed"):N0} failed";
+            ? "No EasyFlix subtitle events recorded yet."
+            : $"Showing {recent.Count:N0} recent events · {recent.Count(item => item.Status is "Installed" or "Generated"):N0} successful · {recent.Count(item => item.Status == "Failed"):N0} failed";
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)

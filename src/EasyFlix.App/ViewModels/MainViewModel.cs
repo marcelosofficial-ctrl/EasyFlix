@@ -219,7 +219,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             {
                 try { subDl = await _subDlSubtitles.DownloadMissingAsync(selected, SplitPaths(ExcludedPaths), subDlKey, maximumDownloads: 45, progress, cancellationToken); }
                 catch (OperationCanceledException) { throw; }
-                catch { Status = "SubDL unavailable; trying OpenSubtitles safelyΓÇª"; }
+                catch { Status = "SubDL unavailable; trying OpenSubtitles safely…"; }
             }
             if (openCredentials is not null)
             {
@@ -234,7 +234,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             var searches = (subDl?.Searches ?? 0) + (open?.Searches ?? 0);
             var deferred = (subDl?.Deferred ?? 0) + (open?.Deferred ?? 0);
             Status = $"Subtitle run finished: {installed} installed, {rejected} rejected, {searches} searches, {deferred} recent no-match checks deferred" +
-                     (subDl?.RateLimited == true || open?.RateLimited == true ? " ┬╖ a provider limit was reached" : string.Empty);
+                     (subDl?.RateLimited == true || open?.RateLimited == true ? " · a provider limit was reached" : string.Empty);
         }
         catch (OperationCanceledException) { Status = "Subtitle search canceled safely. Installed SRTs were kept."; }
         catch (Exception exception)
@@ -261,7 +261,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             var progress = new Progress<string>(message => Status = message);
             var summary = await _localSubtitles.GenerateMissingAsync(selected, SplitPaths(ExcludedPaths), progress, cancellationToken);
-            Status = $"Local subtitles complete ┬╖ {summary.Generated} generated ┬╖ {summary.Skipped} already present ┬╖ {summary.DraftTranslationsPaused} draft translations safely paused ┬╖ {summary.JapaneseUnavailable} lacked Japanese audio ┬╖ {summary.Failed} failed";
+            Status = $"Local subtitles complete · {summary.Generated} generated · {summary.Skipped} already present · {summary.DraftTranslationsPaused} draft translations safely paused · {summary.JapaneseUnavailable} lacked Japanese audio · {summary.Failed} failed";
         }
         catch (OperationCanceledException) { Status = "Local subtitle generation canceled safely. Finished SRTs were kept; run again to resume."; }
         catch (Exception exception)
@@ -289,12 +289,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
             : "The local Whisper model (about 460 MB) will be downloaded once.";
         if (MessageBox.Show(
             $"Process {selected.Length:N0} selected library items ({videoCount:N0} video files) in one unattended run?\n" +
-            $"Removable-drive items: {removableCount:N0} ┬╖ currently unavailable: {unavailableCount:N0}\n\n" +
-            "ΓÇó Audit existing embedded and sidecar subtitles\n" +
-            "ΓÇó Find and cache confident cover artwork\n" +
-            $"ΓÇó {subtitlePlan}\n" +
-            $"ΓÇó Generate same-language gaps locally. {modelPlan}\n" +
-            "ΓÇó Create missing shortcuts and repair stale targets/artwork\n\n" +
+            $"Removable-drive items: {removableCount:N0} · currently unavailable: {unavailableCount:N0}\n\n" +
+            "• Audit existing embedded and sidecar subtitles\n" +
+            "• Find and cache confident cover artwork\n" +
+            $"• {subtitlePlan}\n" +
+            $"• Generate same-language gaps locally. {modelPlan}\n" +
+            "• Create missing shortcuts and repair stale targets/artwork\n\n" +
             "Local generation may take hours and use substantial CPU. EasyFlix keeps Windows awake and records resumable progress. Original videos and existing subtitles will never be overwritten.",
             "Run unattended workflow", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
@@ -310,7 +310,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var item = selected[index];
-                Status = $"Step 1/4 ┬╖ Finding covers {index + 1:N0}/{selected.Length:N0}: {item.SuggestedName}";
+                Status = $"Step 1/4 · Finding covers {index + 1:N0}/{selected.Length:N0}: {item.SuggestedName}";
                 try
                 {
                     await _artwork.SearchAndCacheAsync(item, LibraryPath, cancellationToken);
@@ -329,27 +329,27 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 {
                     try
                     {
-                        Status = "Step 2/4 ┬╖ Checking SubDL for verified English/Japanese SRTsΓÇª";
-                        var progress = new Progress<string>(message => Status = $"Step 2/4 ┬╖ {message}");
+                        Status = "Step 2/4 · Checking SubDL for verified English/Japanese SRTs…";
+                        var progress = new Progress<string>(message => Status = $"Step 2/4 · {message}");
                         subDlSubtitles = await _subDlSubtitles.DownloadMissingAsync(
                             selected, SplitPaths(ExcludedPaths), subDlKey, maximumDownloads: 45, progress, cancellationToken);
                         subtitleFilesChecked = Math.Max(subtitleFilesChecked, subDlSubtitles.FilesChecked);
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch { Status = "Step 2/4 ┬╖ SubDL unavailable; trying the next configured provider."; }
+                    catch { Status = "Step 2/4 · SubDL unavailable; trying the next configured provider."; }
                 }
                 if (openCredentials is not null)
                 {
                     try
                     {
-                        Status = "Step 2/4 ┬╖ Checking exact media matches on OpenSubtitlesΓÇª";
-                        var progress = new Progress<string>(message => Status = $"Step 2/4 ┬╖ {message}");
+                        Status = "Step 2/4 · Checking exact media matches on OpenSubtitles…";
+                        var progress = new Progress<string>(message => Status = $"Step 2/4 · {message}");
                         openSubtitles = await _openSubtitles.DownloadMissingAsync(
                             selected, SplitPaths(ExcludedPaths), openCredentials, maximumDownloads: 20, progress, cancellationToken);
                         subtitleFilesChecked = Math.Max(subtitleFilesChecked, openSubtitles.FilesChecked);
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch { Status = "Step 2/4 ┬╖ OpenSubtitles unavailable; continuing safely."; }
+                    catch { Status = "Step 2/4 · OpenSubtitles unavailable; continuing safely."; }
                 }
             }
             else if (probeAvailable)
@@ -358,7 +358,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var item = selected[index];
-                    Status = $"Step 2/4 ┬╖ Auditing {index + 1:N0}/{selected.Length:N0}: {item.SuggestedName}";
+                    Status = $"Step 2/4 · Auditing {index + 1:N0}/{selected.Length:N0}: {item.SuggestedName}";
                     try
                     {
                         var audit = await _probe.AuditAsync(item, cancellationToken: cancellationToken);
@@ -381,16 +381,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
             {
                 try
                 {
-                    Status = "Step 3/4 ┬╖ Preparing offline subtitle fallbackΓÇª";
-                    var progress = new Progress<string>(message => Status = $"Step 3/4 ┬╖ {message}");
+                    Status = "Step 3/4 · Preparing offline subtitle fallback…";
+                    var progress = new Progress<string>(message => Status = $"Step 3/4 · {message}");
                     local = await _localSubtitles.GenerateMissingAsync(selected, SplitPaths(ExcludedPaths), progress, cancellationToken);
                 }
                 catch (OperationCanceledException) { throw; }
-                catch { Status = "Step 3/4 ┬╖ Offline subtitle fallback unavailable; continuing safely."; }
+                catch { Status = "Step 3/4 · Offline subtitle fallback unavailable; continuing safely."; }
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            Status = "Step 4/4 ┬╖ Creating missing shortcutsΓÇª";
+            Status = "Step 4/4 · Creating missing shortcuts…";
             var shortcutSummary = _library.Apply(_planner.BuildPlan(selected, LibraryPath), LibraryPath, cancellationToken);
             var subtitleResult = subDlSubtitles is null && openSubtitles is null
                 ? "subtitle download skipped"
@@ -400,8 +400,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             var localResult = local is null
                 ? "offline generation skipped"
                 : $"{local.Generated} SRTs generated locally, {local.DraftTranslationsPaused} draft translations safely paused, {local.JapaneseUnavailable} Japanese gaps lacked Japanese audio, {local.Failed} failed";
-            Status = $"Workflow complete ┬╖ {subtitleFilesChecked} subtitle files checked ({auditFailed} items unavailable) ┬╖ " +
-                $"{coversReady} covers ({coverFailed} failed) ┬╖ {subtitleResult} ┬╖ {localResult} ┬╖ " +
+            Status = $"Workflow complete · {subtitleFilesChecked} subtitle files checked ({auditFailed} items unavailable) · " +
+                $"{coversReady} covers ({coverFailed} failed) · {subtitleResult} · {localResult} · " +
                 $"{shortcutSummary.Created} shortcuts created, {shortcutSummary.Updated} refreshed, {shortcutSummary.Skipped} already current";
         }
         catch (OperationCanceledException)
@@ -455,7 +455,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void CancelOperation()
     {
-        Status = "Canceling safely after the current fileΓÇª";
+        Status = "Canceling safely after the current file…";
         _operationCancellation?.Cancel();
     }
 

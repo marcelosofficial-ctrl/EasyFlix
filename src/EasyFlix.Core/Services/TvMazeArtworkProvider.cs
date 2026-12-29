@@ -42,7 +42,7 @@ internal static class TitleSimilarity
     }
 
     private static HashSet<string> Tokens(string value) => value.ToLowerInvariant()
-        .Split([' ', '-', ':', '.', ',', 'ΓÇô'], StringSplitOptions.RemoveEmptyEntries)
+        .Split([' ', '-', ':', '.', ',', '\u2013'], StringSplitOptions.RemoveEmptyEntries)
         .Where(token => token is not ("the" or "a" or "an" or "and"))
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
 }

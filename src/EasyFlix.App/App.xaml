@@ -175,7 +175,7 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="ReelShelfScrollThumb" TargetType="{x:Type Thumb}">
+        <Style x:Key="EasyFlixScrollThumb" TargetType="{x:Type Thumb}">
             <Setter Property="Background" Value="#56647A"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -193,7 +193,7 @@
             <Grid Background="#111620">
                 <Track x:Name="PART_Track" IsDirectionReversed="True" Focusable="False">
                     <Track.DecreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
-                    <Track.Thumb><Thumb Style="{StaticResource ReelShelfScrollThumb}" MinHeight="34"/></Track.Thumb>
+                    <Track.Thumb><Thumb Style="{StaticResource EasyFlixScrollThumb}" MinHeight="34"/></Track.Thumb>
                     <Track.IncreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
                 </Track>
             </Grid>
@@ -202,7 +202,7 @@
             <Grid Background="#111620">
                 <Track x:Name="PART_Track" IsDirectionReversed="False" Focusable="False">
                     <Track.DecreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageLeftCommand}" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
-                    <Track.Thumb><Thumb Style="{StaticResource ReelShelfScrollThumb}" MinWidth="34"/></Track.Thumb>
+                    <Track.Thumb><Thumb Style="{StaticResource EasyFlixScrollThumb}" MinWidth="34"/></Track.Thumb>
                     <Track.IncreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
                 </Track>
             </Grid>

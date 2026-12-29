@@ -352,7 +352,7 @@
                 </Grid.ColumnDefinitions>
                 <Button x:Name="BrowseHomeButton"
                         Visibility="{Binding ShowBrowseNavigation, Converter={StaticResource BoolToVisibility}}"
-                        Click="BrowseHome_Click" Content="ΓåÉ Home"
+                        Click="BrowseHome_Click" Content="← Home"
                         Width="92" Height="34" Margin="0,0,14,0"
                         ToolTip="Return to Home (Esc)"/>
                 <TextBlock Grid.Column="1" Text="{Binding SectionTitle}" Foreground="#F7F9FC" FontSize="24"
@@ -595,7 +595,7 @@
                             BorderThickness="0,0,0,1" Padding="20,12">
                         <DockPanel>
                             <Button x:Name="FocusedBackButton" DockPanel.Dock="Left"
-                                    Click="BackFromDetails_Click" Content="ΓåÉ Back"
+                                    Click="BackFromDetails_Click" Content="← Back"
                                     Width="96" Height="36" HorizontalAlignment="Left"/>
                             <TextBlock Text="Title details" Foreground="#9AA6B7" FontSize="12"
                                        VerticalAlignment="Center" HorizontalAlignment="Right"/>

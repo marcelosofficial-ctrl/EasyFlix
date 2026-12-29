@@ -29,7 +29,6 @@ public partial class App : Application
             return;
         }
 
-        LegacyTextPolish.Enable();
         WindowChromeService.Enable();
 
         var settings = new AppSettingsService().Load();

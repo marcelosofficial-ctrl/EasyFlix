@@ -49,7 +49,7 @@ public static class MediaIntakeGuide
             "07  METADATA",
             "Supplied metadata wins without a network sync",
             "Descriptions, title/year/kind, artwork paths, and explicit TMDB/TVMaze IDs in the handoff are treated as user-supplied intent. Provider IDs identify the title; they are not permission to fetch data. Sync metadata remains a separate explicit action.",
-            "Exact match: TMDB 12345 ΓÇö https://..."),
+            "Exact match: TMDB 12345 — https://..."),
         new(
             "08  ARTWORK",
             "Local artwork is cached and center-framed",
@@ -140,7 +140,7 @@ public static class MediaIntakeGuide
         builder.AppendLine();
         builder.AppendLine("TV SHOWS");
         builder.AppendLine();
-        builder.AppendLine("Example Series (2024) ΓÇö Season 1 [1080p]");
+        builder.AppendLine("Example Series (2024) — Season 1 [1080p]");
         builder.AppendLine("Description: Brief user-approved description.");
         builder.AppendLine(@"Media: X:\Sample Media\TV Shows\Example Series S01");
         builder.AppendLine(@"Shortcut: C:\Library\TV Shows\Example Series - Season 1 [1080p].lnk");
@@ -148,7 +148,7 @@ public static class MediaIntakeGuide
         builder.AppendLine("Files: 10 episodes");
         builder.AppendLine("Audio: English.");
         builder.AppendLine("Subtitles: English.");
-        builder.AppendLine("Exact match: TVMaze 12345 ΓÇö https://www.tvmaze.com/shows/12345/example");
+        builder.AppendLine("Exact match: TVMaze 12345 — https://www.tvmaze.com/shows/12345/example");
         builder.AppendLine();
         builder.AppendLine("MULTI-SEASON RECORD");
         builder.AppendLine("Use Season 1 media / Season 1 shortcut, Season 2 media / Season 2 shortcut, etc. EasyFlix pairs them automatically.");
