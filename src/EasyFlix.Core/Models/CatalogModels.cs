@@ -22,6 +22,11 @@ public sealed record CatalogTitleSummary(
     DateTimeOffset UpdatedUtc,
     string? RequiredRootPath = null)
 {
+    /// <summary>When its newest file first appeared in the library. A folder check does not change it.</summary>
+    public DateTimeOffset AddedUtc { get; init; }
+
+    public DateTimeOffset NewestFileUtc { get; init; }
+
     public string KindLabel => Kind switch
     {
         MediaKind.TvShow => "TV Show",

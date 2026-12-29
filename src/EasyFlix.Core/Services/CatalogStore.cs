@@ -479,7 +479,7 @@ public sealed class CatalogStore
                 END AS Availability,
                 COUNT(DISTINCT f.SeasonId) AS SeasonCount,
                 COUNT(DISTINCT f.EpisodeId) AS EpisodeCount,
-                t.UpdatedUtc
+                t.UpdatedUtc, MAX(f.AddedUtc), MAX(f.LastWriteUtc)
             FROM MediaTitle t
             LEFT JOIN MediaFile f ON f.TitleId = t.Id AND {Shown(command, "f")}
             GROUP BY t.Id
@@ -516,7 +516,7 @@ public sealed class CatalogStore
                     END AS Availability,
                     COUNT(DISTINCT CASE WHEN f.Id IS NOT NULL THEN s.Id END) AS SeasonCount,
                     COUNT(DISTINCT CASE WHEN f.Id IS NOT NULL THEN e.Id END) AS EpisodeCount,
-                    t.UpdatedUtc
+                    t.UpdatedUtc, MAX(f.AddedUtc), MAX(f.LastWriteUtc)
                 FROM MediaTitle t
                 LEFT JOIN MediaFile f ON f.TitleId = t.Id AND {Shown(command, "f")}
                 LEFT JOIN Season s ON s.Id = f.SeasonId
@@ -795,9 +795,34 @@ public sealed class CatalogStore
         return await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<UpNextEntry>> LoadUpNextAsync(
+    public Task<IReadOnlyList<UpNextEntry>> LoadUpNextAsync(
         int limit = 20,
         CancellationToken cancellationToken = default)
+        => LoadUpNextAsync(null, limit, cancellationToken);
+
+    /// <summary>
+    /// The file Play should start: the one opened last, the episode after it when it is finished,
+    /// or the first one that is available. Null when nothing can be played.
+    /// </summary>
+    public async Task<string?> LoadPlayTargetAsync(string titleId, CancellationToken cancellationToken = default)
+    {
+        var last = await LoadLatestProgressAsync(titleId, cancellationToken);
+        if (last is not null && !PlaybackProgressPolicy.IsCompleted(last.PositionSeconds, last.DurationSeconds))
+            return last.MediaFileId;
+
+        if (last is not null && (await LoadUpNextAsync(titleId, 1, cancellationToken)).FirstOrDefault() is { } next)
+            return next.MediaFileId;
+
+        var details = await LoadTitleDetailsAsync(titleId, cancellationToken);
+        return details?.Seasons.SelectMany(season => season.Episodes).Select(episode => episode.File)
+            .Concat(details.MovieFiles)
+            .FirstOrDefault(file => file.Availability == CatalogAvailability.Online)?.Id;
+    }
+
+    private async Task<IReadOnlyList<UpNextEntry>> LoadUpNextAsync(
+        string? onlyTitleId,
+        int limit,
+        CancellationToken cancellationToken)
     {
         if (limit <= 0) return [];
 
@@ -820,8 +845,10 @@ public sealed class CatalogStore
                 WHERE f.Availability = $online AND {Shown(command, "f")}
                   AND f.EpisodeId IS NOT NULL
                   AND t.Kind <> $movie
+                  AND ($title IS NULL OR f.TitleId = $title)
                 ORDER BY p.UpdatedUtc DESC;
                 """;
+            command.Parameters.AddWithValue("$title", (object?)onlyTitleId ?? DBNull.Value);
             command.Parameters.AddWithValue("$online", (int)CatalogAvailability.Online);
             command.Parameters.AddWithValue("$movie", (int)MediaKind.Movie);
 
@@ -1033,6 +1060,14 @@ public sealed class CatalogStore
     public async Task<PlaybackProgressEntry?> LoadLatestResumableProgressForTitleAsync(
         string titleId,
         CancellationToken cancellationToken = default)
+        => await LoadLatestProgressAsync(titleId, cancellationToken) is { } entry
+            && PlaybackProgressPolicy.IsContinueWatching(entry.PositionSeconds, entry.DurationSeconds)
+            ? entry
+            : null;
+
+    private async Task<PlaybackProgressEntry?> LoadLatestProgressAsync(
+        string titleId,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(titleId))
             throw new ArgumentException("Title id is required.", nameof(titleId));
@@ -1063,18 +1098,12 @@ public sealed class CatalogStore
         if (!DateTimeOffset.TryParse(reader.GetString(4), out var updatedUtc))
             updatedUtc = DateTimeOffset.MinValue;
 
-        var entry = new PlaybackProgressEntry(
+        return new PlaybackProgressEntry(
             reader.GetString(0),
             reader.GetString(1),
             reader.GetDouble(2),
             reader.IsDBNull(3) ? null : reader.GetDouble(3),
             updatedUtc);
-
-        return PlaybackProgressPolicy.IsContinueWatching(
-            entry.PositionSeconds,
-            entry.DurationSeconds)
-            ? entry
-            : null;
     }
 
 
@@ -1291,7 +1320,11 @@ public sealed class CatalogStore
             Convert.ToInt32(reader.GetInt64(10)),
             Convert.ToInt32(reader.GetInt64(11)),
             DateTimeOffset.Parse(reader.GetString(12)),
-            reader.IsDBNull(8) ? null : reader.GetString(8));
+            reader.IsDBNull(8) ? null : reader.GetString(8))
+        {
+            AddedUtc = reader.IsDBNull(13) ? default : DateTimeOffset.Parse(reader.GetString(13)),
+            NewestFileUtc = reader.IsDBNull(14) ? default : DateTimeOffset.Parse(reader.GetString(14))
+        };
 
     private static CatalogMediaFileSummary ReadMediaFile(SqliteDataReader reader, int idOrdinal, int pathOrdinal)
         => new(

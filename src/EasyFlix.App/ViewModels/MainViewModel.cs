@@ -424,9 +424,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void RefreshCounts()
     {
-        MovieCount = Items.Count(item => item.Kind == MediaKind.Movie);
-        TvCount = Items.Count(item => item.Kind == MediaKind.TvShow);
-        AnimeCount = Items.Count(item => item.Kind == MediaKind.Anime);
+        MovieCount = LibraryView.CountTitles(Items, MediaKind.Movie);
+        TvCount = LibraryView.CountTitles(Items, MediaKind.TvShow);
+        AnimeCount = LibraryView.CountTitles(Items, MediaKind.Anime);
     }
 
     private bool MatchesSearch(object value)
