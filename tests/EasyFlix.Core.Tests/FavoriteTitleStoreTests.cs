@@ -46,9 +46,7 @@ public sealed class FavoriteTitleStoreTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
-            if (Directory.Exists(directory))
-                Directory.Delete(directory, recursive: true);
+            TestDatabase.Delete(directory, databasePath);
         }
     }
 

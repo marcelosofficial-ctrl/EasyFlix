@@ -1,7 +1,6 @@
 using EasyFlix.Core;
 using EasyFlix.Core.Models;
 using EasyFlix.Core.Services;
-using Microsoft.Data.Sqlite;
 
 namespace EasyFlix.Core.Tests;
 
@@ -139,9 +138,5 @@ public sealed class LibraryFoldersTests : IDisposable
         return (titleId, fileId);
     }
 
-    public void Dispose()
-    {
-        SqliteConnection.ClearAllPools();
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
-    }
+    public void Dispose() => TestDatabase.Delete(_folder, Path.Combine(_folder, "catalog.db"));
 }

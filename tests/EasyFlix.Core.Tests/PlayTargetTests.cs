@@ -1,6 +1,5 @@
 using EasyFlix.Core.Models;
 using EasyFlix.Core.Services;
-using Microsoft.Data.Sqlite;
 
 namespace EasyFlix.Core.Tests;
 
@@ -84,9 +83,5 @@ public sealed class PlayTargetTests : IDisposable
             $"f{n}", Title, "s1", $"e{n}", _folder, Path.Combine(_folder, $"part {n}.mkv"), "1080p", 1,
             new DateTimeOffset(2024, 5, n, 0, 0, 0, TimeSpan.Zero)))]));
 
-    public void Dispose()
-    {
-        SqliteConnection.ClearAllPools();
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
-    }
+    public void Dispose() => TestDatabase.Delete(_folder, Path.Combine(_folder, "catalog.db"));
 }
