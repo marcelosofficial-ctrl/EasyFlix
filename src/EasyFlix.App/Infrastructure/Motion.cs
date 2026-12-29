@@ -1,0 +1,162 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+
+namespace EasyFlix.App.Infrastructure;
+
+/// <summary>
+/// All movement in EasyFlix. Every animation starts from the value on screen, so a new one can take over halfway.
+/// With Windows "animation effects" off, fades stay and position and size change at once.
+/// </summary>
+public static class Motion
+{
+    public const int PressMs = 120;
+    public const int ChromeMs = 220;
+    public const int FocusMs = 260;
+    public const int StartMs = 240;
+
+    private static readonly IEasingFunction Small = Frozen(new QuinticEase { EasingMode = EasingMode.EaseOut });
+    private static readonly IEasingFunction Large = Frozen(new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 7 });
+
+    static Motion() => SystemParameters.StaticPropertyChanged += (_, e) =>
+    {
+        if (e.PropertyName == nameof(SystemParameters.ClientAreaAnimation)) Changed?.Invoke();
+    };
+
+    public static event Action? Changed;
+
+    public static bool On => SystemParameters.ClientAreaAnimation;
+
+    /// <summary>Decoration such as the poster light also needs a graphics card.</summary>
+    public static bool Rich => On && RenderCapability.Tier >> 16 >= 2 && !SystemParameters.HighContrast;
+
+    public static void Fade(UIElement element, double to, int ms = ChromeMs, Action? done = null)
+        => Run(element, UIElement.OpacityProperty, to, ms, Small, done);
+
+    public static void Move(TranslateTransform transform, DependencyProperty axis, double to, int ms = ChromeMs)
+        => RunOrSet(transform, axis, to, ms);
+
+    public static void Scale(ScaleTransform transform, double to, int ms)
+    {
+        RunOrSet(transform, ScaleTransform.ScaleXProperty, to, ms);
+        RunOrSet(transform, ScaleTransform.ScaleYProperty, to, ms);
+    }
+
+    public static void Set(IAnimatable target, DependencyProperty property, double value)
+    {
+        target.BeginAnimation(property, null);
+        ((DependencyObject)target).SetCurrentValue(property, value);
+    }
+
+    /// <summary>A new page fades in and rises a little.</summary>
+    public static void Enter(FrameworkElement page)
+    {
+        if (page.RenderTransform is not TranslateTransform rise || rise.IsFrozen)
+            page.RenderTransform = rise = new TranslateTransform();
+        Set(rise, TranslateTransform.YProperty, On ? 8 : 0);
+        Set(page, UIElement.OpacityProperty, 0);
+        Fade(page, 1);
+        Move(rise, TranslateTransform.YProperty, 0);
+    }
+
+    private static void RunOrSet(IAnimatable target, DependencyProperty property, double to, int ms)
+    {
+        if (On) Run(target, property, to, ms, ms >= FocusMs ? Large : Small, null);
+        else Set(target, property, to);
+    }
+
+    private static void Run(IAnimatable target, DependencyProperty property, double to, int ms, IEasingFunction easing, Action? done)
+    {
+        var animation = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = easing };
+        if (done is not null) animation.Completed += (_, _) => done();
+        target.BeginAnimation(property, animation);
+    }
+
+    private static IEasingFunction Frozen(EasingFunctionBase easing)
+    {
+        easing.Freeze();
+        return easing;
+    }
+}
+
+/// <summary>Shrinks its content a little while <see cref="IsDown"/> is true.</summary>
+public sealed class Pressable : Decorator
+{
+    public static readonly DependencyProperty IsDownProperty = DependencyProperty.Register(
+        nameof(IsDown), typeof(bool), typeof(Pressable), new PropertyMetadata(false, (d, _) => ((Pressable)d).Update()));
+
+    private readonly ScaleTransform _scale = new(1, 1);
+
+    public Pressable()
+    {
+        RenderTransform = _scale;
+        RenderTransformOrigin = new Point(0.5, 0.5);
+    }
+
+    public bool IsDown { get => (bool)GetValue(IsDownProperty); set => SetValue(IsDownProperty, value); }
+
+    private void Update() => Motion.Scale(_scale, IsDown && Motion.On ? 0.97 : 1, Motion.PressMs);
+}
+
+/// <summary>A layer that fades in while <see cref="Shown"/> is true, such as a hover or selection fill.</summary>
+public sealed class Reveal : Border
+{
+    public static readonly DependencyProperty ShownProperty = DependencyProperty.Register(
+        nameof(Shown), typeof(bool), typeof(Reveal), new PropertyMetadata(false, (d, _) => ((Reveal)d).Update()));
+
+    public Reveal()
+    {
+        Opacity = 0;
+        IsHitTestVisible = false;
+    }
+
+    public bool Shown { get => (bool)GetValue(ShownProperty); set => SetValue(ShownProperty, value); }
+
+    private void Update()
+    {
+        if (IsLoaded) Motion.Fade(this, Shown ? 1 : 0, Motion.PressMs);
+        else Motion.Set(this, OpacityProperty, Shown ? 1 : 0);
+    }
+}
+
+/// <summary>Menus and lists grow out of the edge they belong to.</summary>
+public sealed class GrowIn : Decorator
+{
+    private readonly ScaleTransform _scale = new(1, 1);
+
+    public GrowIn()
+    {
+        RenderTransform = _scale;
+        RenderTransformOrigin = new Point(0.5, 0);
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) return;
+            Motion.Set(this, OpacityProperty, 0);
+            Motion.Set(_scale, ScaleTransform.ScaleXProperty, Motion.On ? 0.96 : 1);
+            Motion.Set(_scale, ScaleTransform.ScaleYProperty, Motion.On ? 0.96 : 1);
+            Motion.Fade(this, 1, 150);
+            Motion.Scale(_scale, 1, 150);
+        };
+    }
+}
+
+/// <summary>Breathes slowly while visible: something is happening, but nobody knows how long it takes.</summary>
+public sealed class Pulse : Decorator
+{
+    public Pulse() => IsVisibleChanged += (_, _) =>
+    {
+        if (!IsVisible || !Motion.On)
+        {
+            Motion.Set(this, OpacityProperty, 1);
+            return;
+        }
+
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(900))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        });
+    };
+}

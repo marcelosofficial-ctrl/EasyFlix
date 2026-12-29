@@ -30,6 +30,11 @@ public partial class App : Application
         }
 
         WindowChromeService.Enable();
+        UseWindowsColors();
+        SystemParameters.StaticPropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(SystemParameters.HighContrast)) UseWindowsColors();
+        };
 
         var settings = new AppSettingsService().Load();
         if (string.IsNullOrWhiteSpace(settings.SourceRoots))
@@ -39,6 +44,13 @@ public partial class App : Application
         MainWindow = browse;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         browse.Show();
+    }
+
+    private void UseWindowsColors()
+    {
+        var source = new Uri(SystemParameters.HighContrast ? "Theme/HighContrast.xaml" : "Theme/Colors.xaml", UriKind.Relative);
+        if (Resources.MergedDictionaries[0].Source != source)
+            Resources.MergedDictionaries[0] = new ResourceDictionary { Source = source };
     }
 
     private static async Task<MediaImportCommandResult> RunImportHandoffCliAsync(string[] args)
