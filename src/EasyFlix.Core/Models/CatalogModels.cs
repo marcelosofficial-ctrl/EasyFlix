@@ -131,3 +131,5 @@ public sealed record CatalogTitleDetails(
     IReadOnlyList<CatalogMediaFileSummary> MovieFiles);
 
 public sealed record CatalogRootState(string Path, bool IsOnline, DateTimeOffset LastSeenUtc);
+
+public sealed record CatalogRootSummary(string Path, bool IsOnline, int Movies, int TvShows, int Anime);

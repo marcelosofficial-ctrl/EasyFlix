@@ -104,7 +104,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         try
         {
             var options = new ScanOptions(SplitPaths(SourceRoots), SplitPaths(ExcludedPaths), LibraryPath);
-            _settings.Save(new AppSettings(SourceRoots, ExcludedPaths, LibraryPath));
+            _settings.Save(_settings.Load() with { SourceRoots = SourceRoots, ExcludedPaths = ExcludedPaths, LibraryPath = LibraryPath });
             var progress = new Progress<string>(message => Status = message);
             var found = await _scanner.ScanAsync(options, progress, cancellationToken);
             Items.Clear();

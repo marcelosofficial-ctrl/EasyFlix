@@ -16,6 +16,22 @@ public sealed class CatalogStore
 
     public string DatabasePath => _databasePath;
 
+    /// <summary>Folders the user took out of the library. Their files stay in the catalog but are never returned.</summary>
+    public IReadOnlyCollection<string> HiddenRoots { get; set; } = [];
+
+    /// <summary>SQL condition that is true for files outside <see cref="HiddenRoots"/>. Alias is the MediaFile alias.</summary>
+    private string Shown(SqliteCommand command, string alias)
+    {
+        var names = new List<string>();
+        foreach (var root in HiddenRoots)
+        {
+            names.Add($"$hidden{names.Count}");
+            command.Parameters.AddWithValue(names[^1], PathSafety.Normalize(root));
+        }
+
+        return names.Count == 0 ? "1 = 1" : $"{alias}.RootPath COLLATE NOCASE NOT IN ({string.Join(", ", names)})";
+    }
+
     private const string FavoriteFieldName = "favorite";
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -238,6 +254,39 @@ public sealed class CatalogStore
             .ToArray();
     }
 
+    public async Task<IReadOnlyList<CatalogRootSummary>> LoadRootSummariesAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT
+                roots.Path,
+                COALESCE((SELECT IsOnline FROM LibraryRoot WHERE Path = roots.Path), 0),
+                COUNT(DISTINCT CASE WHEN t.Kind = {(int)MediaKind.Movie} THEN t.Id END),
+                COUNT(DISTINCT CASE WHEN t.Kind = {(int)MediaKind.TvShow} THEN t.Id END),
+                COUNT(DISTINCT CASE WHEN t.Kind = {(int)MediaKind.Anime} THEN t.Id END)
+            FROM (
+                SELECT Path FROM LibraryRoot
+                UNION
+                SELECT RootPath FROM MediaFile WHERE TRIM(RootPath) <> ''
+            ) roots
+            LEFT JOIN MediaFile f ON f.RootPath = roots.Path
+            LEFT JOIN MediaTitle t ON t.Id = f.TitleId
+            GROUP BY roots.Path
+            ORDER BY roots.Path COLLATE NOCASE;
+            """;
+
+        var result = new List<CatalogRootSummary>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            result.Add(new CatalogRootSummary(
+                reader.GetString(0), reader.GetInt64(1) != 0, reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4)));
+        }
+        return result;
+    }
+
     public async Task MarkRootOfflineAsync(string rootPath, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
@@ -418,7 +467,7 @@ public sealed class CatalogStore
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT
                 t.Id, t.Kind, t.DisplayTitle, t.Year, t.Description, t.Quality,
                 t.ArtworkPath, t.BackdropPath,
@@ -432,7 +481,7 @@ public sealed class CatalogStore
                 COUNT(DISTINCT f.EpisodeId) AS EpisodeCount,
                 t.UpdatedUtc
             FROM MediaTitle t
-            LEFT JOIN MediaFile f ON f.TitleId = t.Id
+            LEFT JOIN MediaFile f ON f.TitleId = t.Id AND {Shown(command, "f")}
             GROUP BY t.Id
             HAVING COUNT(f.Id) > 0
             ORDER BY t.SortTitle COLLATE NOCASE;
@@ -455,7 +504,7 @@ public sealed class CatalogStore
         CatalogTitleSummary? title = null;
         await using (var command = connection.CreateCommand())
         {
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT
                     t.Id, t.Kind, t.DisplayTitle, t.Year, t.Description, t.Quality,
                     t.ArtworkPath, t.BackdropPath,
@@ -469,7 +518,7 @@ public sealed class CatalogStore
                     COUNT(DISTINCT CASE WHEN f.Id IS NOT NULL THEN e.Id END) AS EpisodeCount,
                     t.UpdatedUtc
                 FROM MediaTitle t
-                LEFT JOIN MediaFile f ON f.TitleId = t.Id
+                LEFT JOIN MediaFile f ON f.TitleId = t.Id AND {Shown(command, "f")}
                 LEFT JOIN Season s ON s.Id = f.SeasonId
                 LEFT JOIN Episode e ON e.Id = f.EpisodeId
                 WHERE t.Id = $id
@@ -486,10 +535,10 @@ public sealed class CatalogStore
         var movieFiles = new List<CatalogMediaFileSummary>();
         await using (var command = connection.CreateCommand())
         {
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT Id, EpisodeId, Path, RootPath, Quality, Availability, SizeBytes, LastWriteUtc
                 FROM MediaFile
-                WHERE TitleId = $id
+                WHERE TitleId = $id AND {Shown(command, "MediaFile")}
                 ORDER BY Path COLLATE NOCASE;
                 """;
             command.Parameters.AddWithValue("$id", titleId);
@@ -758,7 +807,7 @@ public sealed class CatalogStore
         var completed = new List<(string TitleId, string MediaFileId, DateTimeOffset UpdatedUtc)>();
         await using (var command = connection.CreateCommand())
         {
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT
                     f.TitleId,
                     p.MediaFileId,
@@ -768,7 +817,7 @@ public sealed class CatalogStore
                 FROM PlaybackProgress p
                 INNER JOIN MediaFile f ON f.Id = p.MediaFileId
                 INNER JOIN MediaTitle t ON t.Id = f.TitleId
-                WHERE f.Availability = $online
+                WHERE f.Availability = $online AND {Shown(command, "f")}
                   AND f.EpisodeId IS NOT NULL
                   AND t.Kind <> $movie
                 ORDER BY p.UpdatedUtc DESC;
@@ -800,7 +849,7 @@ public sealed class CatalogStore
         foreach (var source in completed)
         {
             await using var command = connection.CreateCommand();
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT
                     e.Id,
                     f.Id,
@@ -811,7 +860,7 @@ public sealed class CatalogStore
                 INNER JOIN Season s ON s.Id = e.SeasonId
                 INNER JOIN MediaFile f ON f.EpisodeId = e.Id
                 WHERE e.TitleId = $titleId
-                  AND f.Availability = $online
+                  AND f.Availability = $online AND {Shown(command, "f")}
                 ORDER BY
                     COALESCE(s.SeasonNumber, 9999),
                     s.Label COLLATE NOCASE,
@@ -876,7 +925,7 @@ public sealed class CatalogStore
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT
                 f.TitleId,
                 p.MediaFileId,
@@ -889,6 +938,7 @@ public sealed class CatalogStore
             INNER JOIN MediaFile f ON f.Id = p.MediaFileId
             LEFT JOIN Season s ON s.Id = f.SeasonId
             LEFT JOIN Episode e ON e.Id = f.EpisodeId
+            WHERE {Shown(command, "f")}
             ORDER BY p.UpdatedUtc DESC;
             """;
 
@@ -936,7 +986,7 @@ public sealed class CatalogStore
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT
                 f.TitleId,
                 p.MediaFileId,
@@ -949,7 +999,7 @@ public sealed class CatalogStore
             INNER JOIN MediaFile f ON f.Id = p.MediaFileId
             LEFT JOIN Season s ON s.Id = f.SeasonId
             LEFT JOIN Episode e ON e.Id = f.EpisodeId
-            WHERE f.Availability = $online
+            WHERE f.Availability = $online AND {Shown(command, "f")}
             ORDER BY p.UpdatedUtc DESC;
             """;
         command.Parameters.AddWithValue("$online", (int)CatalogAvailability.Online);
@@ -990,7 +1040,7 @@ public sealed class CatalogStore
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT
                 f.TitleId,
                 p.MediaFileId,
@@ -1000,7 +1050,7 @@ public sealed class CatalogStore
             FROM PlaybackProgress p
             INNER JOIN MediaFile f ON f.Id = p.MediaFileId
             WHERE f.TitleId = $titleId
-              AND f.Availability = $online
+              AND f.Availability = $online AND {Shown(command, "f")}
             ORDER BY p.UpdatedUtc DESC
             LIMIT 1;
             """;

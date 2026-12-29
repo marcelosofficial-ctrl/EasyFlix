@@ -34,24 +34,31 @@ public sealed class LocalCatalogRefreshService
             ? new LegacyLibraryImportCoordinator(store)
             : null;
         _mediaIntake = new MediaIntakeManifestService(store, runtimeOptions.IntakeRoot);
+        ApplyRemovedFolders(LoadSettings());
+    }
+
+    private AppSettings LoadSettings() => _settingsOverride ?? _settingsService.Load();
+
+    // Runs before the first catalog read, so a removed folder never flashes up at startup.
+    private string[] ApplyRemovedFolders(AppSettings settings)
+    {
+        var removed = LibraryFolders.Parse(settings.RemovedRoots);
+        _store.HiddenRoots = removed;
+        return removed;
     }
 
     public async Task<ScanOptions> BuildScanOptionsAsync(CancellationToken cancellationToken = default)
     {
-        var settings = _settingsOverride ?? _settingsService.Load();
+        var settings = LoadSettings();
         await _store.InitializeAsync(cancellationToken);
-        var configuredRoots = ParsePaths(settings.SourceRoots);
-        var knownRoots = await _store.LoadKnownRootPathsAsync(cancellationToken);
-        var roots = configuredRoots
-            .Concat(knownRoots)
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Select(PathSafety.Normalize)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        var roots = LibraryFolders.Effective(
+            LibraryFolders.Parse(settings.SourceRoots),
+            await _store.LoadKnownRootPathsAsync(cancellationToken),
+            ApplyRemovedFolders(settings));
 
         return new ScanOptions(
             roots,
-            ParsePaths(settings.ExcludedPaths),
+            LibraryFolders.Parse(settings.ExcludedPaths),
             settings.LibraryPath);
     }
 
@@ -72,10 +79,4 @@ public sealed class LocalCatalogRefreshService
         await _mediaIntake.ApplySavedAsync(cancellationToken);
         return new(scanOptions, summary, legacy);
     }
-
-    private static string[] ParsePaths(string value)
-        => value.Split(['\r', '\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(PathSafety.Normalize)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
 }
