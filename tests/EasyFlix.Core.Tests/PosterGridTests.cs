@@ -29,6 +29,16 @@ public sealed class PosterGridTests
         Assert.True(fit.Gap >= 0);
     }
 
+    // Windows makes a maximized window a little too large first, so a wall goes from 6 to 7 columns and back at once.
+    [Fact]
+    public void KeepPlace_ComesBackToTheSamePlaceAfterAnotherNumberOfColumns()
+    {
+        var seven = PosterGrid.KeepPlace(offset: 420, before: 6, after: 7);
+
+        Assert.Equal(360, seven, precision: 6);
+        Assert.Equal(420, PosterGrid.KeepPlace(seven, before: 7, after: 6), precision: 6);
+    }
+
     [Fact]
     public void Rows_KeepOrderAndPutTheRestInTheLastRow()
     {

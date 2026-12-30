@@ -66,13 +66,11 @@ public partial class LibraryPage : UserControl
         var before = PosterRow.GetColumns(Wall);
         if (columns == before) return;
 
-        // Keep the same titles in view when the window changes size.
         var viewer = SmoothScroll.FindViewer(Wall);
-        var rowHeight = _rows.Count > 0 && viewer is not null ? viewer.ExtentHeight / _rows.Count : 0;
-        var firstTitle = rowHeight > 0 ? (int)(viewer!.VerticalOffset / rowHeight) * before : 0;
+        var offset = viewer?.VerticalOffset ?? 0;
         PosterRow.SetColumns(Wall, columns);
         Fill();
-        if (firstTitle > 0) viewer!.ScrollToVerticalOffset(firstTitle / columns * rowHeight);
+        if (offset > 0) viewer!.ScrollToVerticalOffset(PosterGrid.KeepPlace(offset, before, columns));
     }
 
     private void Fill()

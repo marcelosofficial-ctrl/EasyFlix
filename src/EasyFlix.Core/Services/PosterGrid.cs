@@ -12,6 +12,9 @@ public static class PosterGrid
         return (columns, (width - columns * card) / (columns - 1));
     }
 
+    /// <summary>Where to scroll so the same titles stay in view when the number of columns changes. Rounding to rows would lose the place.</summary>
+    public static double KeepPlace(double offset, int before, int after) => offset * before / after;
+
     public static IReadOnlyList<IReadOnlyList<T>> Rows<T>(IReadOnlyList<T> items, int columns)
         => items.Chunk(Math.Max(1, columns)).ToArray();
 }
