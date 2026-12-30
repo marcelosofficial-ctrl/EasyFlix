@@ -10,6 +10,7 @@ using EasyFlix.App.Infrastructure;
 using EasyFlix.App.ViewModels;
 using EasyFlix.App.Views;
 using EasyFlix.Core.Models;
+using EasyFlix.Core.Services;
 
 namespace EasyFlix.App;
 
@@ -21,6 +22,7 @@ public partial class BrowseWindow : Window
     private readonly BrowseViewModel _viewModel = new();
     private readonly HomePage _home;
     private readonly LibraryPage _library;
+    private readonly AddMediaPage _addMedia;
     private readonly DispatcherTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(6) };
     private Action? _messageAction;
     private FrameworkElement? _openedFrom;
@@ -37,10 +39,16 @@ public partial class BrowseWindow : Window
 
         _home = new HomePage(this, _viewModel);
         _library = new LibraryPage(this, _viewModel);
+        _addMedia = new AddMediaPage(this, _viewModel);
         PageHost.Child = _home;
 
         _viewModel.Said += message => Say(message);
-        _viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BrowseViewModel.Activity)) ShowActivity(); };
+        _viewModel.PropertyChanged += (_, e) => 
+        {
+            if (e.PropertyName == nameof(BrowseViewModel.Activity)) ShowActivity();
+            // An empty library opens on the question where the movies are, and turns into Home once there are some.
+            else if (e.PropertyName == nameof(BrowseViewModel.HasTitles) && _page == AppPage.Home && !_viewModel.IsSearchActive) Place(PageFor(_page), animate: false);
+        };
         ShowActivity();
         _messageTimer.Tick += (_, _) => { if (!Message.IsMouseOver && !Message.IsKeyboardFocusWithin) HideMessage(); };
         ContentRendered += BrowseWindow_ContentRendered;
@@ -91,7 +99,7 @@ public partial class BrowseWindow : Window
 
     public void ShowPage(AppPage page)
     {
-        if (page is AppPage.AddMedia or AppPage.History or AppPage.Settings)
+        if (page is AppPage.History or AppPage.Settings)
         {
             OpenOldWindow(page);
             return;
@@ -104,7 +112,7 @@ public partial class BrowseWindow : Window
         var changed = _viewModel.SelectedSection != section;
         _viewModel.SelectSection(section);
         if (page == AppPage.Home) _home.ScrollToTop();
-        Place(page == AppPage.Home ? _home : _library, animate: changed);
+        Place(PageFor(page), animate: changed);
         foreach (var item in NavItems()) item.IsChecked = Equals(item.Tag, page.ToString());
         MoveMarker(animate: true);
     }
@@ -113,12 +121,11 @@ public partial class BrowseWindow : Window
     private void OpenOldWindow(AppPage page)
     {
         foreach (var item in NavItems()) item.IsChecked = Equals(item.Tag, _page.ToString());
-        if (page == AppPage.AddMedia) new MediaIntakeWindow { Owner = this }.ShowDialog();
-        else if (page == AppPage.History) History_Click(this, new RoutedEventArgs());
+        if (page == AppPage.History) History_Click(this, new RoutedEventArgs());
         else
         {
             var menu = new ContextMenu { PlacementTarget = Sidebar, Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse };
-            foreach (var (name, open) in new (string, RoutedEventHandler)[] { ("Folders", Setup_Click), ("Library tools", Library_Click), ("Update artwork", async (_, _) => await _viewModel.SyncMetadataAsync()) })
+            foreach (var (name, open) in new (string, RoutedEventHandler)[] { ("Library tools", Library_Click), ("Update artwork", async (_, _) => await _viewModel.SyncMetadataAsync()) })
             {
                 var item = new MenuItem { Header = name };
                 item.Click += open;
@@ -136,23 +143,34 @@ public partial class BrowseWindow : Window
         await _viewModel.RefreshUpNextAsync();
     }
 
-    private async void Setup_Click(object sender, RoutedEventArgs e)
-    {
-        new FirstRunWindow { Owner = this }.ShowDialog();
-        await _viewModel.RefreshAsync();
-    }
-
     private async void Library_Click(object sender, RoutedEventArgs e)
     {
         new LibraryMaintenanceWindow { Owner = this }.ShowDialog();
         await _viewModel.RefreshAsync();
     }
 
+    private UserControl PageFor(AppPage page) => page switch
+    {
+        AppPage.Home when _viewModel.HasTitles => _home,
+        AppPage.Home or AppPage.AddMedia => _addMedia,
+        _ => _library
+    };
+
     private void Place(UserControl page, bool animate)
     {
         if (PageHost.Child == page && !animate) return;
+        var hadFocus = PageHost.IsKeyboardFocusWithin;
         PageHost.Child = page;
+        ShowSearch();
         Motion.Enter(page);
+        if (hadFocus) Dispatcher.BeginInvoke(() => page.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>The library with the newest files first, for "12 titles added".</summary>
+    public void ShowNewest()
+    {
+        ShowPage(AppPage.Library);
+        _library.ShowNewestFirst();
     }
 
     // Screen readers select an item without clicking it, and a click on the current item closes an open title.
@@ -196,6 +214,9 @@ public partial class BrowseWindow : Window
 
     // ---- Search ----
 
+    private void ShowSearch()
+        => Search.Visibility = !IsTitleOpen && (PageHost.Child == _home || PageHost.Child == _library) ? Visibility.Visible : Visibility.Collapsed;
+
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         var typed = SearchBox.Text.Length > 0;
@@ -205,7 +226,7 @@ public partial class BrowseWindow : Window
 
         CloseTitle(restore: false);
         _viewModel.SearchText = SearchBox.Text;
-        Place(_viewModel.IsHome ? _home : _library, animate: false);
+        Place(_viewModel.IsSearchActive ? _library : PageFor(_page), animate: false);
     }
 
     private void ClearSearch_Click(object sender, RoutedEventArgs e)
@@ -227,6 +248,7 @@ public partial class BrowseWindow : Window
         if (e.Key is Key.K or Key.F && Keyboard.Modifiers == ModifierKeys.Control)
         {
             CloseTitle(restore: false);
+            if (!Search.IsVisible) ShowPage(AppPage.Library);
             SearchBox.Focus();
             SearchBox.SelectAll();
             e.Handled = true;
@@ -271,7 +293,7 @@ public partial class BrowseWindow : Window
         TitleHost.Child = details;
         TitleHost.Visibility = Visibility.Visible;
         PageHost.IsHitTestVisible = false;
-        Search.Visibility = Visibility.Collapsed;
+        ShowSearch();
         var opened = details.OpenAsync(from);
         _ = HidePageOnceCovered(opened, details);
         try
@@ -298,7 +320,7 @@ public partial class BrowseWindow : Window
         OpenedTitle = null;
         PageHost.Visibility = Visibility.Visible;
         PageHost.IsHitTestVisible = true;
-        Search.Visibility = Visibility.Visible;
+        ShowSearch();
         if (!restore)
         {
             details.Release();
@@ -325,6 +347,71 @@ public partial class BrowseWindow : Window
     {
         new PlaybackSettingsWindow { Owner = this }.ShowDialog();
         OpenedTitle?.RefreshPlayer();
+    }
+
+    // ---- Dropping files on the window ----
+
+    private bool _dragging;
+
+    private void Window_DragOver(object sender, DragEventArgs e)
+    {
+        var files = e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = files ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+        if (!files || _dragging) return;
+        _dragging = true;
+        var dropped = DroppedMedia.Read((string[])e.Data.GetData(DataFormats.FileDrop));
+        DropText.Text = dropped switch
+        {
+            { List: not null } => "Drop to import this list",
+            { Video: not null } => "Drop to add the folder of this video",
+            { Folders.Count: 1 } => "Drop to add this folder",
+            { Folders.Count: > 1 } => $"Drop to add {dropped.Folders.Count} folders",
+            _ => "EasyFlix can add folders, videos and prepared lists"
+        };
+        Motion.Fade(DropHint, 1, 150);
+    }
+
+    // Also raised when the pointer goes from one control to the next; then the drag continues right away.
+    private void Window_DragLeave(object sender, DragEventArgs e)
+    {
+        _dragging = false;
+        Dispatcher.BeginInvoke(() => { if (!_dragging) Motion.Fade(DropHint, 0, 150); }, DispatcherPriority.Background);
+    }
+
+    private void Window_Drop(object sender, DragEventArgs e)
+    {
+        _dragging = false;
+        Motion.Fade(DropHint, 0, 150);
+        e.Handled = true;
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        // The program the files come from waits until this returns, so questions come afterwards.
+        Dispatcher.BeginInvoke(async () => await AddDroppedAsync(DroppedMedia.Read(paths)));
+    }
+
+    private async Task AddDroppedAsync(DroppedMedia dropped)
+    {
+        Activate();
+        if (dropped.List is { } list)
+        {
+            ShowPage(AppPage.AddMedia);
+            await _addMedia.ImportAsync(list);
+        }
+        else if (dropped.Folders.Count == 0)
+        {
+            Say("EasyFlix can add folders, videos and prepared lists.");
+        }
+        else
+        {
+            var onPage = _addMedia.IsVisible && dropped.Video is null;
+            await _addMedia.AddAsync(dropped.Folders, onPage ? null : Ask);
+        }
+
+        bool Ask() => AppDialog.Ask(this,
+            dropped.Video is not null ? "Add the folder of this video?" : dropped.Folders.Count == 1 ? "Add this folder?" : $"Add {dropped.Folders.Count} folders?",
+            (dropped.Video is not null ? $"EasyFlix adds whole folders. {dropped.Video} is in:\n" : string.Empty)
+            + string.Join("\n", dropped.Folders) + "\n\nYour files stay exactly as they are.",
+            dropped.Folders.Count == 1 ? "Add folder" : "Add folders");
     }
 
     // ---- Short messages ----

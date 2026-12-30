@@ -33,6 +33,21 @@ public sealed class CatalogReconcilerTimingTests : IDisposable
         Assert.Null(typeof(CatalogRootReconcileTiming).GetProperty("RootPath"));
     }
 
+    [Fact]
+    public async Task ReconcileAsync_TellsAfterEachFolder_WhenItsTitlesCanBeShown()
+    {
+        var roots = new[] { "one", "two" }.Select(name => Directory.CreateDirectory(Path.Combine(_temp, name)).FullName).ToArray();
+        foreach (var root in roots)
+            await File.WriteAllTextAsync(Path.Combine(root, $"Film {Path.GetFileName(root)} (2024).mkv"), "test");
+        var store = new CatalogStore(Path.Combine(_temp, "catalog", "test.db"));
+        var shown = new List<int>();
+
+        await new CatalogReconciler(store).ReconcileAsync(new ScanOptions(roots, [], _temp),
+            folderSaved: async () => shown.Add((await store.LoadTitleSummariesAsync()).Count));
+
+        Assert.Equal([1, 2], shown);
+    }
+
     public void Dispose()
     {
         try

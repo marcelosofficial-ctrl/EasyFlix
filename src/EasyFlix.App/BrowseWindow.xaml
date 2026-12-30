@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:EasyFlix.App.Infrastructure"
-        Style="{StaticResource AppWindow}" Title="EasyFlix" MinWidth="720" MinHeight="520" WindowStartupLocation="CenterScreen">
+        Style="{StaticResource AppWindow}" Title="EasyFlix" MinWidth="720" MinHeight="520" WindowStartupLocation="CenterScreen"
+        AllowDrop="True" PreviewDragEnter="Window_DragOver" PreviewDragOver="Window_DragOver" PreviewDragLeave="Window_DragLeave" PreviewDrop="Window_Drop">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
@@ -83,6 +84,14 @@
                            HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"/>
                 <Button x:Name="SearchClear" Style="{StaticResource IconButton}" ui:Look.Icon="&#xE8BB;" ui:Look.IconSize="11.5" Width="30" Height="30" Margin="0,0,3,0"
                         HorizontalAlignment="Right" Visibility="Collapsed" Click="ClearSearch_Click" AutomationProperties.Name="Clear search"/>
+            </Grid>
+
+            <Grid x:Name="DropHint" Background="{DynamicResource Scrim}" Opacity="0" IsHitTestVisible="False">
+                <Rectangle Margin="14" RadiusX="16" RadiusY="16" Fill="{DynamicResource Glass}" Stroke="{DynamicResource AccentSoft}" StrokeThickness="1.5" StrokeDashArray="4 3"/>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="36" Foreground="{DynamicResource AccentSoft}" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="DropText" Style="{StaticResource SectionHeading}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0"/>
+                </StackPanel>
             </Grid>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">

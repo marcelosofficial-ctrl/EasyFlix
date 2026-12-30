@@ -36,10 +36,6 @@ public partial class App : Application
             if (change.PropertyName == nameof(SystemParameters.HighContrast)) UseWindowsColors();
         };
 
-        var settings = new AppSettingsService().Load();
-        if (string.IsNullOrWhiteSpace(settings.SourceRoots))
-            new FirstRunWindow().ShowDialog();
-
         var browse = new BrowseWindow();
         MainWindow = browse;
         ShutdownMode = ShutdownMode.OnMainWindowClose;

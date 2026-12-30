@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using EasyFlix.App.Infrastructure;
@@ -38,11 +39,15 @@ public sealed record UpNextItem(CatalogTitleSummary Title, UpNextEntry Next)
     public string Spoken => $"Play {Title.DisplayTitle}, {Caption}";
 }
 
+/// <param name="Problem">Why something was not added, or null.</param>
+public sealed record FoldersAdded(int Folders, int Titles, string? Problem);
+
 public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly CatalogStore _store = new(CatalogLocation.DatabasePath);
     private readonly LocalCatalogRefreshService _localRefresh;
     private readonly CatalogMetadataEnrichmentService _metadataEnrichment;
+    private readonly AppSettingsService _settings = new();
     private readonly CancellationTokenSource _lifetime = new();
     private IReadOnlyList<CatalogTitleSummary> _allTitles = [];
     private IReadOnlySet<string> _favoriteTitleIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -260,6 +265,44 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
         SelectedSection = section;
     }
 
+    /// <summary>The folder check that is running, or the last one.</summary>
+    public Task Checking => _checking;
+
+    /// <summary>Adds folders to the library and looks through them.</summary>
+    /// <param name="confirm">Asked once it is sure that something can be added.</param>
+    public async Task<FoldersAdded> AddFoldersAsync(IReadOnlyList<string> paths, Func<bool>? confirm = null)
+    {
+        var settings = _settings.Load();
+        IReadOnlyList<string> folders = [.. (await _localRefresh.BuildScanOptionsAsync(_lifetime.Token)).SourceRoots];
+        IReadOnlyList<string> removed = LibraryFolders.Parse(settings.RemovedRoots);
+        var problems = new List<string>();
+        foreach (var path in paths)
+        {
+            var added = LibraryFolders.Add(folders, removed, path);
+            if ((added.Problem ?? await Task.Run(() => WhyEmpty(path))) is { } problem) problems.Add(problem);
+            else (folders, removed) = (added.Folders, added.Removed);
+        }
+
+        var all = problems.Count == 0 ? null : string.Join(Environment.NewLine, problems);
+        if (problems.Count == paths.Count || confirm?.Invoke() == false) return new(0, 0, all);
+
+        _settings.Save(settings with { SourceRoots = LibraryFolders.Format(folders), RemovedRoots = LibraryFolders.Format(removed) });
+        var before = _allTitles.Count;
+        await RefreshAsync();
+        return new(paths.Count - problems.Count, Math.Max(0, _allTitles.Count - before), all);
+    }
+
+    public async Task<bool> CanAddFolderAsync(string path)
+        => Directory.Exists(path)
+            && LibraryFolders.Add([.. (await _localRefresh.BuildScanOptionsAsync(_lifetime.Token)).SourceRoots], [], path).Added;
+
+    private static string? WhyEmpty(string path)
+    {
+        if (!Directory.Exists(path))
+            return Directory.Exists(Path.GetPathRoot(path)) ? $"{path} can't be found." : $"The drive of {path} is not connected.";
+        return MediaScanner.HasVideos(path) ? null : $"EasyFlix found no videos in {path}.";
+    }
+
     /// <summary>Checks the folders and says how it went. For when the user asks; the automatic checks stay quiet.</summary>
     public async Task CheckNowAsync()
     {
@@ -293,7 +336,8 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
             do
             {
                 _checkAgain = false;
-                var result = await _localRefresh.RefreshAsync(new Progress<string>(), _lifetime.Token);
+                // Titles show up folder by folder, not only when the last drive is done.
+                var result = await _localRefresh.RefreshAsync(cancellationToken: _lifetime.Token, folderSaved: () => ReloadCatalogViewAsync(_lifetime.Token));
                 _scanOptions = result.ScanOptions;
                 await ReloadCatalogViewAsync(_lifetime.Token);
                 if (result.Legacy is { ImportedNow: true } legacy)

@@ -38,6 +38,8 @@ public partial class LibraryPage : UserControl
         return FindCard(Wall, id)?.Focus() == true;
     }
 
+    public void ShowNewestFirst() => SortMenu.SelectedIndex = (int)LibrarySort.RecentlyAdded;
+
     public FrameworkElement? CardOf(string id) => FindCard(Wall, id);
 
     private void Library_Changed(object? sender, PropertyChangedEventArgs e)

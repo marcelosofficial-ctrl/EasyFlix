@@ -46,6 +46,10 @@ public static partial class LibraryFolders
             [.. removed.Where(old => !Same(old, path)), spelling]);
     }
 
+    /// <summary>Takes folders off the removed list when a prepared list names files inside them.</summary>
+    public static IReadOnlyList<string> Restore(IReadOnlyList<string> removed, IReadOnlyCollection<string> files)
+        => removed.Where(folder => !files.Any(file => PathSafety.IsSameOrDescendant(file, folder))).ToArray();
+
     public static IReadOnlyList<string> Effective(
         IEnumerable<string> configured,
         IReadOnlyCollection<string> known,

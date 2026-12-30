@@ -22,10 +22,12 @@ public sealed class CatalogReconciler(
     private readonly MediaScanner _scanner = scanner ?? new MediaScanner();
     private readonly CatalogSnapshotBuilder _snapshotBuilder = snapshotBuilder ?? new CatalogSnapshotBuilder();
 
+    /// <param name="folderSaved">Called after each folder, when its titles are in the catalog.</param>
     public async Task<CatalogReconcileSummary> ReconcileAsync(
         ScanOptions options,
         IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<Task>? folderSaved = null)
     {
         await store.InitializeAsync(cancellationToken);
         var roots = options.SourceRoots
@@ -81,6 +83,7 @@ public sealed class CatalogReconciler(
             online++;
             titles += snapshot.Titles.Count;
             files += snapshot.Files.Count;
+            if (folderSaved is not null) await folderSaved();
         }
 
         totalStopwatch.Stop();

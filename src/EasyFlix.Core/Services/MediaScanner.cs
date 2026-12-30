@@ -15,6 +15,11 @@ public sealed class MediaScanner
         @"^MVI(?:[_ -]?\d{3,})$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    /// <summary>Stops at the first video, so it is quick unless there is none.</summary>
+    public static bool HasVideos(string folder)
+        => SafeFilesRecursive(folder, EasyFlixSafetyPolicy.MergeExclusions([]).Select(PathSafety.Normalize).ToArray())
+            .Any(file => IsVideo(file) && !IsIgnoredCameraClip(file));
+
     public async Task<IReadOnlyList<MediaItem>> ScanAsync(
         ScanOptions options,
         IProgress<string>? progress = null,
@@ -168,7 +173,7 @@ public sealed class MediaScanner
         }
     }
 
-    private static bool IsVideo(string path) => VideoExtensions.Contains(Path.GetExtension(path));
+    public static bool IsVideo(string path) => VideoExtensions.Contains(Path.GetExtension(path));
 
     public static bool IsIgnoredCameraClip(string path)
         => CameraClipName.IsMatch(Path.GetFileNameWithoutExtension(path));

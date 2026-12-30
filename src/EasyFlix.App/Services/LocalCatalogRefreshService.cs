@@ -47,6 +47,16 @@ public sealed class LocalCatalogRefreshService
         return removed;
     }
 
+    /// <summary>A prepared list names its files on purpose, so a folder the user once removed comes back with them.</summary>
+    public void BringBackFoldersOf(IReadOnlyCollection<string> files)
+    {
+        if (_settingsOverride is not null) return;
+        var settings = _settingsService.Load();
+        var removed = LibraryFolders.Parse(settings.RemovedRoots);
+        var left = LibraryFolders.Restore(removed, files);
+        if (left.Count < removed.Length) _settingsService.Save(settings with { RemovedRoots = LibraryFolders.Format(left) });
+    }
+
     public async Task<ScanOptions> BuildScanOptionsAsync(CancellationToken cancellationToken = default)
     {
         var settings = LoadSettings();
@@ -64,14 +74,15 @@ public sealed class LocalCatalogRefreshService
 
     public async Task<LocalCatalogRefreshResult> RefreshAsync(
         IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<Task>? folderSaved = null)
     {
         var scanOptions = await BuildScanOptionsAsync(cancellationToken);
         await _historicalBootstrap.ImportIfPresentAsync(cancellationToken);
 
         CatalogReconcileSummary? summary = null;
         if (scanOptions.SourceRoots.Count > 0)
-            summary = await _reconciler.ReconcileAsync(scanOptions, progress, cancellationToken);
+            summary = await _reconciler.ReconcileAsync(scanOptions, progress, cancellationToken, folderSaved);
 
         LegacyLibraryBridgeResult? legacy = null;
         if (_legacyLibrary is not null)

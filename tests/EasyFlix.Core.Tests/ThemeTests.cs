@@ -7,7 +7,7 @@ public sealed class ThemeTests
     // Windows from before the redesign. Each one leaves this list when its page replaces it.
     private static readonly string[] NotMovedYet =
     [
-        "ActivityWindow", "FirstRunWindow", "MainWindow", "MediaIntakeWindow",
+        "ActivityWindow", "MainWindow",
         "PlaybackHistoryWindow", "PlaybackSettingsWindow", "ProviderSettingsWindow"
     ];
 
