@@ -159,12 +159,18 @@ This replaces the current wheel jump on Home, where the first scroll skips past 
 - Only visible rows of posters exist. WPF has no built-in wrapping list that does this, so titles are grouped into rows inside a standard virtualised list. No package.
 - Images are decoded at the size shown, away from the interface thread, in a small shared cache.
 
-| Measured on the same PC, 400 titles | Today | Target |
-| --- | --- | --- |
-| Ready to use after launch | 6.7 s | under 2.5 s |
-| Memory on Home | 976 MB | under 400 MB |
-| Longest freeze opening Library | 3,138 ms | under 200 ms |
-| Frames during scroll and transitions | not measured | 95% within 16.7 ms at 60 Hz |
+| Same PC, same 400 titles | Version 1.4.0 | Target | Measured now |
+| --- | --- | --- | --- |
+| Titles on screen and usable after launch | 4.0 to 6.0 s | under 2.5 s | 1.0 to 1.4 s |
+| Memory on Home | 966 to 976 MB | under 400 MB | 158 to 208 MB |
+| Memory after scrolling through the library | not measured | none set | 386 to 481 MB |
+| Longest freeze opening Library | 3,138 ms | under 200 ms | 26 to 40 ms |
+| Longest freeze, 1,000 episodes in one season | not measured | under 200 ms | 237 ms, missed |
+| Frames on time while scrolling | not measured | 95% | 95 to 97% |
+| Frames on time during page changes | not measured | 95% | 93%, missed |
+| Frames on time while opening and closing a title | not measured | 95% | 90 to 92%, missed |
+
+Measured on 2026-12-29 on a 1920 x 1080 screen at 60 Hz and 125%. Start: three runs of each version, alternating. "On time" means within 17.5 ms, to allow for timer rounding. A window in which nothing happens reaches only 87 to 90% on this PC, so 95% cannot be shown for the short transitions here. The late frames are single ones of 33 ms, mostly while a new page is being built, before it moves. No other PC was measured.
 
 If a target is missed, the real number is reported, not hidden.
 

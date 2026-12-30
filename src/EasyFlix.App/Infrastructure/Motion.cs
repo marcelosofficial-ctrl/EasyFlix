@@ -85,12 +85,14 @@ public static class Motion
     }
 
     /// <summary>A new page fades in and rises a little.</summary>
-    public static void Enter(FrameworkElement page)
+    public static async void Enter(FrameworkElement page)
     {
         if (page.RenderTransform is not TranslateTransform rise || rise.IsFrozen)
             page.RenderTransform = rise = new TranslateTransform();
         Set(rise, TranslateTransform.YProperty, On ? 8 : 0);
         Set(page, UIElement.OpacityProperty, 0);
+        // Building a page takes a frame or two. Started before that, half of the movement would be over unseen.
+        await Drawn();
         Fade(page, 1);
         Move(rise, TranslateTransform.YProperty, 0);
     }
