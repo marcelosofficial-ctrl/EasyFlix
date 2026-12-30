@@ -23,6 +23,7 @@ public partial class BrowseWindow : Window
     private readonly LibraryPage _library;
     private readonly DispatcherTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(6) };
     private Action? _messageAction;
+    private FrameworkElement? _openedFrom;
     private AppPage _page = AppPage.Home;
     private bool _startupInitialized;
 
@@ -225,6 +226,7 @@ public partial class BrowseWindow : Window
     {
         if (e.Key is Key.K or Key.F && Keyboard.Modifiers == ModifierKeys.Control)
         {
+            CloseTitle(restore: false);
             SearchBox.Focus();
             SearchBox.SelectAll();
             e.Handled = true;
@@ -251,7 +253,9 @@ public partial class BrowseWindow : Window
 
     // ---- A title above the page ----
 
-    public bool IsTitleOpen => TitleHost.Visibility == Visibility.Visible;
+    public DetailsPage? OpenedTitle { get; private set; }
+
+    public bool IsTitleOpen => OpenedTitle is not null;
 
     public async Task PlayTitleAsync(CatalogTitleSummary title)
     {
@@ -261,18 +265,66 @@ public partial class BrowseWindow : Window
 
     public async void OpenTitle(CatalogTitleSummary title, string? mediaFileId = null, bool play = false, FrameworkElement? from = null)
     {
-        var details = new TitleDetailsWindow(_viewModel.Store, title.Id, mediaFileId, null, null);
-        TitleHost.Child = await details.PrepareEmbeddedContentAsync(this);
+        (TitleHost.Child as DetailsPage)?.Release();
+        var details = OpenedTitle = new DetailsPage(this, _viewModel, title, mediaFileId);
+        _openedFrom = from;
+        TitleHost.Child = details;
         TitleHost.Visibility = Visibility.Visible;
-        PageHost.Visibility = Visibility.Collapsed;
-        Motion.Enter(TitleHost);
+        PageHost.IsHitTestVisible = false;
+        Search.Visibility = Visibility.Collapsed;
+        var opened = details.OpenAsync(from);
+        _ = HidePageOnceCovered(opened, details);
+        try
+        {
+            await details.LoadAsync(opened);
+            if (play && OpenedTitle == details) await details.PlayAsync();
+        }
+        catch (Exception ex)
+        {
+            if (OpenedTitle == details) Say("The files of this title could not be read. " + ex.Message);
+        }
     }
 
+    private async Task HidePageOnceCovered(Task opened, DetailsPage details)
+    {
+        await opened;
+        if (OpenedTitle == details) PageHost.Visibility = Visibility.Hidden;
+    }
+
+    /// <param name="restore">Go back to the page and the card the title was opened from. Otherwise another page is about to show.</param>
     public void CloseTitle(bool restore)
     {
-        TitleHost.Visibility = Visibility.Collapsed;
-        TitleHost.Child = null;
+        if (OpenedTitle is not { } details) return;
+        OpenedTitle = null;
         PageHost.Visibility = Visibility.Visible;
+        PageHost.IsHitTestVisible = true;
+        Search.Visibility = Visibility.Visible;
+        if (!restore)
+        {
+            details.Release();
+            Remove();
+            return;
+        }
+
+        PageHost.UpdateLayout();
+        var card = _openedFrom is { IsVisible: true } from && (from.DataContext is not CatalogTitleSummary shown || shown.Id == details.TitleId)
+            ? from
+            : PageHost.Child == _library ? _library.CardOf(details.TitleId) : null;
+        details.Close(card, done: Remove);
+        if (card?.Focus() != true) PageHost.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+
+        void Remove()
+        {
+            if (TitleHost.Child != details) return;
+            TitleHost.Child = null;
+            TitleHost.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    public void ShowPlaybackSettings()
+    {
+        new PlaybackSettingsWindow { Owner = this }.ShowDialog();
+        OpenedTitle?.RefreshPlayer();
     }
 
     // ---- Short messages ----

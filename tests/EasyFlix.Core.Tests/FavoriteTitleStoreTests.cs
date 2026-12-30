@@ -56,14 +56,15 @@ public sealed class FavoriteTitleStoreTests
         var root = FindRepositoryRoot();
         var browse = File.ReadAllText(Path.Combine(root, "src", "EasyFlix.App", "BrowseWindow.xaml"));
         var browseViewModel = File.ReadAllText(Path.Combine(root, "src", "EasyFlix.App", "ViewModels", "BrowseViewModel.cs"));
-        var details = File.ReadAllText(Path.Combine(root, "src", "EasyFlix.App", "TitleDetailsWindow.xaml"));
-        var detailsCode = File.ReadAllText(Path.Combine(root, "src", "EasyFlix.App", "TitleDetailsWindow.xaml.cs"));
+        var details = File.ReadAllText(Path.Combine(root, "src", "EasyFlix.App", "Views", "DetailsPage.xaml"));
+        var detailsCode = File.ReadAllText(Path.Combine(root, "src", "EasyFlix.App", "Views", "DetailsPage.xaml.cs"));
 
         Assert.Contains("Tag=\"Favorites\"", browse);
         Assert.Contains("{ SelectedSection: \"Favorites\" } => (\"No favorites yet.\"", File.ReadAllText(Path.Combine(root, "src", "EasyFlix.App", "Views", "LibraryPage.xaml.cs")));
         Assert.Contains("\"Favorites\" => _allTitles.Where(title => _favoriteTitleIds.Contains(title.Id))", browseViewModel);
-        Assert.Contains("Click=\"Favorite_Click\" Content=\"Add to Favorites\"", details);
-        Assert.Contains("_store.SetTitleFavoriteAsync(_titleId, next)", detailsCode);
+        Assert.Contains("x:Name=\"Heart\" Style=\"{StaticResource HeartButton}\"", details);
+        Assert.Contains("_library.SetFavoriteAsync(TitleId, next)", detailsCode);
+        Assert.Contains("_store.SetTitleFavoriteAsync(titleId, favorite", browseViewModel);
     }
 
     private static string FindRepositoryRoot()

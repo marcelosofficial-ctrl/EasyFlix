@@ -18,6 +18,8 @@ public sealed class Artwork : FrameworkElement
         nameof(Radius), typeof(double), typeof(Artwork), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty AnchorProperty = DependencyProperty.Register(
         nameof(Anchor), typeof(double), typeof(Artwork), new FrameworkPropertyMetadata(0.5, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty SoftOnlyProperty = DependencyProperty.Register(
+        nameof(SoftOnly), typeof(bool), typeof(Artwork), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty FailedProperty = DependencyProperty.Register(
         nameof(Failed), typeof(bool), typeof(Artwork), new PropertyMetadata(false));
 
@@ -50,8 +52,17 @@ public sealed class Artwork : FrameworkElement
     public double Radius { get => (double)GetValue(RadiusProperty); set => SetValue(RadiusProperty, value); }
     /// <summary>Where a poster shown whole stands in a wide slot: 0 is left, 1 is right.</summary>
     public double Anchor { get => (double)GetValue(AnchorProperty); set => SetValue(AnchorProperty, value); }
+    /// <summary>For a background next to its own poster: shows the soft copy without the poster on top.</summary>
+    public bool SoftOnly { get => (bool)GetValue(SoftOnlyProperty); set => SetValue(SoftOnlyProperty, value); }
     /// <summary>True when there is no readable picture, so the card can show the name instead.</summary>
     public bool Failed { get => (bool)GetValue(FailedProperty); private set => SetValue(FailedProperty, value); }
+
+    /// <summary>Shows the picture of another slot until its own size is read, so nothing blinks between the two.</summary>
+    public void StartFrom(Artwork other)
+    {
+        _picture ??= other._picture;
+        InvalidateVisual();
+    }
 
     protected override void OnRenderSizeChanged(SizeChangedInfo info)
     {
@@ -70,7 +81,7 @@ public sealed class Artwork : FrameworkElement
         {
             context.DrawImage(soft, Cover(soft, slot));
             context.DrawRectangle(Dim, null, slot);
-            context.DrawImage(picture.Sharp, Inside(picture.Sharp, slot, Anchor));
+            if (!SoftOnly) context.DrawImage(picture.Sharp, Inside(picture.Sharp, slot, Anchor));
         }
         else
         {

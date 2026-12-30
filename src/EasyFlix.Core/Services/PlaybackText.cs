@@ -14,6 +14,14 @@ public static partial class PlaybackText
         return left < 60 ? "Less than a minute left" : $"{Duration(left)} left";
     }
 
+    /// <summary>How far someone got in a file, for the end of a row and its progress bar.</summary>
+    public static (string Text, double Percent) State(double positionSeconds, double? durationSeconds)
+    {
+        if (PlaybackProgressPolicy.IsCompleted(positionSeconds, durationSeconds)) return ("Watched", 100);
+        if (!PlaybackProgressPolicy.IsContinueWatching(positionSeconds, durationSeconds)) return (string.Empty, 0);
+        return (TimeLeft(positionSeconds, durationSeconds), durationSeconds is { } duration ? positionSeconds / duration * 100 : 0);
+    }
+
     public static string Duration(double seconds)
     {
         var minutes = Math.Max(1, (int)Math.Round(seconds / 60, MidpointRounding.AwayFromZero));

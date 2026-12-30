@@ -192,6 +192,46 @@
         </Setter>
     </Style>
 
+    <!-- Rows and tabs inside a page. The page scrolls, not the list. -->
+    <Style x:Key="PlainList" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Once"/>
+        <Setter Property="Template">
+            <Setter.Value><ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate></Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="RowItem" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        <Setter Property="Padding" Value="16,0,10,0"/>
+        <Setter Property="MinHeight" Value="56"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid Background="Transparent">
+                        <ui:Reveal CornerRadius="9" Shown="{TemplateBinding IsMouseOver}" Background="{DynamicResource Hover}"/>
+                        <ui:Reveal CornerRadius="9" Shown="{TemplateBinding IsSelected}" Background="{DynamicResource Selected}"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="TabItemRow" TargetType="ListBoxItem" BasedOn="{StaticResource RowItem}">
+        <Setter Property="Foreground" Value="{DynamicResource TextSoft}"/>
+        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Margin" Value="0,0,6,6"/>
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{DynamicResource Text}"/></Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- A page-long list that only draws what is on screen. -->
     <Style x:Key="LongList" TargetType="ItemsControl">
         <Setter Property="Focusable" Value="False"/>

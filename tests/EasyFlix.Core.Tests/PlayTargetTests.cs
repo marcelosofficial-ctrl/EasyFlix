@@ -12,6 +12,36 @@ public sealed class PlayTargetTests : IDisposable
     public PlayTargetTests() => _store = new CatalogStore(Path.Combine(_folder, "catalog.db"));
 
     [Fact]
+    public async Task ProgressOfATitle_IsListedPerFile()
+    {
+        await AddShowAsync();
+        await _store.SavePlaybackProgressAsync("f1", 2400, 2400);
+        await _store.SavePlaybackProgressAsync("f2", 600, null);
+
+        var progress = await _store.LoadTitleProgressAsync(Title);
+
+        Assert.Equal(2, progress.Count);
+        Assert.Equal((2400d, (double?)2400d), progress["f1"]);
+        Assert.Equal((600d, (double?)null), progress["f2"]);
+        Assert.Empty(await _store.LoadTitleProgressAsync("another-title"));
+    }
+
+    [Fact]
+    public async Task ChangedProgress_IsAnnouncedAfterItIsSaved()
+    {
+        await AddShowAsync();
+        var seen = new List<int>();
+        _store.ProgressChanged += () => seen.Add(_store.LoadTitleProgressAsync(Title).GetAwaiter().GetResult().Count);
+
+        await _store.SavePlaybackProgressAsync("f1", 600, 2400);
+        await _store.SavePlaybackProgressAsync("f2", 600, 2400);
+        await _store.DeletePlaybackProgressAsync("f1");
+        await _store.DeleteAllPlaybackProgressAsync();
+
+        Assert.Equal([1, 2, 1, 0], seen);
+    }
+
+    [Fact]
     public async Task FirstTime_PlaysTheFirstEpisode()
     {
         await AddShowAsync();

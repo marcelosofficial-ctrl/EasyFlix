@@ -32,9 +32,9 @@ public sealed class VlcPlaybackLauncher : IPlaybackLauncher
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(mediaPath) || !File.Exists(mediaPath))
-            return new PlaybackLaunchResult(false, false, false, "The selected media file is not available.");
+            return new PlaybackLaunchResult(false, false, false, Players.FileGone);
         if (string.IsNullOrWhiteSpace(_vlcPath) || !File.Exists(_vlcPath))
-            return new PlaybackLaunchResult(false, false, false, "The configured VLC executable was not found.");
+            return new PlaybackLaunchResult(false, false, false, "VLC is not where it was. Choose your player again in Settings.");
 
         var port = ReserveLoopbackPort();
         var process = new Process
@@ -49,7 +49,7 @@ public sealed class VlcPlaybackLauncher : IPlaybackLauncher
         try
         {
             if (!process.Start())
-                return new PlaybackLaunchResult(false, false, false, "VLC could not be started.");
+                return new PlaybackLaunchResult(false, false, false, "VLC did not start. Try again, or choose another player in Settings.");
 
             using var setupTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             setupTimeout.CancelAfter(TimeSpan.FromSeconds(12));
@@ -99,33 +99,19 @@ public sealed class VlcPlaybackLauncher : IPlaybackLauncher
                 duration);
             monitorOwnsResources = true;
 
-            var notes = new List<string>
-            {
-                "Started with VLC.",
-                "Playback progress is being recorded from VLC's local control interface."
-            };
-
-            if (selection.AudioStreamIndex is not null || selection.SubtitleSelectionSpecified)
-                notes.Add("EasyFlix inspected the requested tracks but does not claim VLC track selection in this profile yet.");
-
-            if (resumeRequested)
-                notes.Add(resumeApplied
-                    ? "The saved Continue Watching position was verified in VLC."
-                    : resumeEligible
-                        ? "VLC started, but EasyFlix could not verify the requested resume position."
-                        : "The saved position is no longer eligible under the Continue Watching policy.");
-
-            return new PlaybackLaunchResult(true, false, false, string.Join(" ", notes));
+            return new PlaybackLaunchResult(true, false, false, resumeRequested && !resumeApplied
+                ? "Playing in VLC. It could not jump to your saved place."
+                : "Playing in VLC. EasyFlix saves your place.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             TryTerminate(process);
-            return new PlaybackLaunchResult(false, false, false, "Timed out while connecting to VLC's local control interface.");
+            return new PlaybackLaunchResult(false, false, false, "VLC did not answer in time. Try again, or choose another player in Settings.");
         }
         catch (Exception ex)
         {
             TryTerminate(process);
-            return new PlaybackLaunchResult(false, false, false, "VLC playback launch failed: " + ex.Message);
+            return new PlaybackLaunchResult(false, false, false, "VLC could not play this file. " + ex.Message);
         }
         finally
         {

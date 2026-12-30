@@ -26,6 +26,13 @@ public sealed class CardTextTests
         => Assert.Equal(expected, CardText.Caption(Title(MediaKind.Movie, "2021", 0, availability, root), Drives));
 
     [Fact]
+    public void Problem_IsEmptyForAFileThatCanPlay()
+    {
+        Assert.Null(CardText.Problem(CatalogAvailability.Online, @"E:\Movies", Drives));
+        Assert.Equal("Drive E: not connected", CardText.Problem(CatalogAvailability.Offline, @"E:\Movies", Drives));
+    }
+
+    [Fact]
     public void Spoken_ReadsLikeASentence()
     {
         Assert.Equal("Harbor Lights, TV show, 3 seasons", CardText.Spoken(Title(MediaKind.TvShow, null, 3), Drives));

@@ -19,6 +19,15 @@ public sealed class PlaybackTextTests
         => Assert.Equal("Resume at 51:40", PlaybackText.TimeLeft(3100, null));
 
     [Theory]
+    [InlineData(10, 6000d, "", 0)]
+    [InlineData(3000, 6000d, "50 min left", 50)]
+    [InlineData(3000, null, "Resume at 50:00", 0)]
+    [InlineData(5950, 6000d, "Watched", 100)]
+    [InlineData(6000, 6000d, "Watched", 100)]
+    public void State_SaysHowFarSomeoneGot(double position, double? duration, string text, double percent)
+        => Assert.Equal((text, percent), PlaybackText.State(position, duration));
+
+    [Theory]
     [InlineData(5, "0:05")]
     [InlineData(3100, "51:40")]
     [InlineData(3723, "1:02:03")]

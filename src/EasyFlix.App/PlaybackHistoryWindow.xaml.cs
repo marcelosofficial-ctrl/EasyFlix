@@ -145,28 +145,11 @@ public partial class PlaybackHistoryWindow : Window
         }
     }
 
-    private async void Open_Click(object sender, RoutedEventArgs e)
+    private void Open_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: PlaybackHistoryItem item })
-            return;
-
-        var resumable = PlaybackProgressPolicy.IsContinueWatching(
-            item.Progress.PositionSeconds,
-            item.Progress.DurationSeconds);
-        double? resumePosition = resumable ? item.Progress.PositionSeconds : null;
-        double? resumeDuration = resumable ? item.Progress.DurationSeconds : null;
-
-        new TitleDetailsWindow(
-            _store,
-            item.Title.Id,
-            item.Progress.MediaFileId,
-            resumePosition,
-            resumeDuration)
-        {
-            Owner = this
-        }.ShowDialog();
-
-        await ReloadAsync();
+        if (sender is not Button { Tag: PlaybackHistoryItem item } || Owner is not BrowseWindow shell) return;
+        Close();
+        shell.OpenTitle(item.Title, item.Progress.MediaFileId);
     }
 
     private async void Clear_Click(object sender, RoutedEventArgs e)

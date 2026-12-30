@@ -10,7 +10,7 @@ public sealed record MediaAudit(int Videos, int EnglishSubtitles, int JapaneseSu
     public string Summary => $"EN {EnglishSubtitles}/{Videos} · JA {JapaneseSubtitles}/{Videos}";
 }
 
-public sealed record AudioStreamInfo(int Index, string? Language);
+public sealed record AudioStreamInfo(int Index, string? Language, int? Channels = null);
 public sealed record MediaStreamInfo(IReadOnlyList<AudioStreamInfo> AudioStreams, IReadOnlySet<string> SubtitleLanguages);
 
 public sealed class MediaProbeService

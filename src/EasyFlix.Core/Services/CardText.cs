@@ -23,11 +23,15 @@ public static class CardText
     };
 
     private static string? Problem(CatalogTitleSummary title, IReadOnlyCollection<string>? drives)
-    {
-        if (title.Availability == CatalogAvailability.Online) return null;
-        if (title.Availability == CatalogAvailability.Missing) return "File not found";
+        => Problem(title.Availability, title.RequiredRootPath, drives);
 
-        var root = Path.GetPathRoot(title.RequiredRootPath);
+    /// <summary>Why something cannot play right now, or null when it can.</summary>
+    public static string? Problem(CatalogAvailability availability, string? rootPath, IReadOnlyCollection<string>? drives = null)
+    {
+        if (availability == CatalogAvailability.Online) return null;
+        if (availability == CatalogAvailability.Missing) return "File not found";
+
+        var root = Path.GetPathRoot(rootPath);
         if (string.IsNullOrEmpty(root)) return "Drive not connected";
         if (root.StartsWith(@"\\", StringComparison.Ordinal)) return $"{root} not connected";
         // The drive is there, so only the folder is gone.

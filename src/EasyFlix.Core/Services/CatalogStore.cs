@@ -746,6 +746,7 @@ public sealed class CatalogStore
             ("$duration", durationSeconds),
             ("$updated", DateTimeOffset.UtcNow.ToString("O")));
         transaction.Commit();
+        ProgressChanged?.Invoke();
     }
 
     public async Task<(double PositionSeconds, double? DurationSeconds)?> LoadPlaybackProgressAsync(
@@ -770,6 +771,32 @@ public sealed class CatalogStore
             reader.IsDBNull(1) ? null : reader.GetDouble(1));
     }
 
+    /// <summary>Raised after progress was saved or removed, on whatever thread did it.</summary>
+    public event Action? ProgressChanged;
+
+    /// <summary>The saved place of every file of a title.</summary>
+    public async Task<IReadOnlyDictionary<string, (double PositionSeconds, double? DurationSeconds)>> LoadTitleProgressAsync(
+        string titleId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT p.MediaFileId, p.PositionSeconds, p.DurationSeconds
+            FROM PlaybackProgress p
+            INNER JOIN MediaFile f ON f.Id = p.MediaFileId
+            WHERE f.TitleId = $id;
+            """;
+        command.Parameters.AddWithValue("$id", titleId);
+
+        var result = new Dictionary<string, (double, double?)>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            result[reader.GetString(0)] = (reader.GetDouble(1), reader.IsDBNull(2) ? null : reader.GetDouble(2));
+        return result;
+    }
+
     public async Task DeletePlaybackProgressAsync(
         string mediaFileId,
         CancellationToken cancellationToken = default)
@@ -783,6 +810,7 @@ public sealed class CatalogStore
         command.CommandText = "DELETE FROM PlaybackProgress WHERE MediaFileId = $id;";
         command.Parameters.AddWithValue("$id", mediaFileId);
         await command.ExecuteNonQueryAsync(cancellationToken);
+        ProgressChanged?.Invoke();
     }
 
     public async Task<int> DeleteAllPlaybackProgressAsync(
@@ -792,7 +820,9 @@ public sealed class CatalogStore
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = "DELETE FROM PlaybackProgress;";
-        return await command.ExecuteNonQueryAsync(cancellationToken);
+        var removed = await command.ExecuteNonQueryAsync(cancellationToken);
+        ProgressChanged?.Invoke();
+        return removed;
     }
 
     public Task<IReadOnlyList<UpNextEntry>> LoadUpNextAsync(

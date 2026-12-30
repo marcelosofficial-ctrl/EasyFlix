@@ -7,9 +7,14 @@ public sealed class ThemeTests
     // Windows from before the redesign. Each one leaves this list when its page replaces it.
     private static readonly string[] NotMovedYet =
     [
-        "ActivityWindow", "BrowseWindow", "FirstRunWindow", "MainWindow", "MediaIntakeWindow",
-        "PlaybackHistoryWindow", "PlaybackSettingsWindow", "ProviderSettingsWindow", "TitleDetailsWindow"
+        "ActivityWindow", "FirstRunWindow", "MainWindow", "MediaIntakeWindow",
+        "PlaybackHistoryWindow", "PlaybackSettingsWindow", "ProviderSettingsWindow"
     ];
+
+    // WPF starts an animation from the value below the "current" one, so with SetCurrentValue nothing would move.
+    [Fact]
+    public void MotionStartValues_AreRealValues()
+        => Assert.DoesNotContain("SetCurrentValue(", RepositoryRoot.Read("src", "EasyFlix.App", "Infrastructure", "Motion.cs"));
 
     [Fact]
     public void Colors_LiveInOneFile()

@@ -59,6 +59,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     private bool _knowsHistory;
     private bool _isBusy;
     private bool _checkAgain;
+    private bool _followsProgress;
     private Task _checking = Task.CompletedTask;
     private string? _metadataProgress;
 
@@ -66,6 +67,26 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     {
         _localRefresh = new LocalCatalogRefreshService(_store);
         _metadataEnrichment = new CatalogMetadataEnrichmentService(_store);
+        _store.ProgressChanged += Store_ProgressChanged;
+    }
+
+    // Continue watching and Up next follow the player. It saves every few seconds, from its own thread.
+    private void Store_ProgressChanged()
+    {
+        if (_followsProgress) return;
+        _followsProgress = true;
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(async () =>
+        {
+            _followsProgress = false;
+            try
+            {
+                await RefreshContinueWatchingAsync(_lifetime.Token);
+                await RefreshUpNextAsync(_lifetime.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     public CatalogStore Store => _store;

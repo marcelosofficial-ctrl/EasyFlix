@@ -1,6 +1,5 @@
-using System.IO;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.CompilerServices;
 using EasyFlix.App.Services;
 using EasyFlix.Core.Models;
@@ -8,59 +7,46 @@ using EasyFlix.Core.Services;
 
 namespace EasyFlix.App.ViewModels;
 
-public sealed record PlayableEntry(string Label, CatalogMediaFileSummary File);
 public sealed record AudioTrackChoice(AudioStreamInfo Stream, string Label);
 public sealed record SubtitleTrackChoice(CatalogSubtitleStreamInfo? Track, string Label);
+public sealed record DetailsSeason(string Label, IReadOnlyList<PlayableEntry> Entries);
 
-public sealed class TitleDetailsViewModel : INotifyPropertyChanged
+/// <summary>One row: an episode, or one file of a movie.</summary>
+public sealed class PlayableEntry(CatalogMediaFileSummary file, string number, string name, string? note, string? problem) : INotifyPropertyChanged
 {
-    private readonly CatalogStore _store;
-    private readonly string _titleId;
+    public CatalogMediaFileSummary File => file;
+    public string Number => number;
+    public string Name => name;
+    /// <summary>What tells two files of the same thing apart: quality and size.</summary>
+    public string? Note => note;
+    /// <summary>Why it cannot play, or null.</summary>
+    public string? Problem => problem;
+    public string State { get; private set; } = problem ?? string.Empty;
+    public double Percent { get; private set; }
+    public double? ResumeAt { get; private set; }
+    public double? Duration { get; private set; }
+    public string Spoken => string.Join(", ", new[] { Name, Note, State }.Where(part => !string.IsNullOrEmpty(part)));
+
+    public void SetProgress((double Position, double? Duration)? progress)
+    {
+        var (text, percent) = progress is { } saved ? PlaybackText.State(saved.Position, saved.Duration) : (string.Empty, 0);
+        (State, Percent, Duration) = (problem ?? text, percent, progress?.Duration);
+        ResumeAt = progress is { } place && PlaybackProgressPolicy.IsContinueWatching(place.Position, place.Duration) ? place.Position : null;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+public sealed class TitleDetailsViewModel(CatalogStore store, CatalogTitleSummary title) : INotifyPropertyChanged
+{
     private readonly CatalogMediaProbeService _probe = new();
-    private IPlaybackLauncher _playbackLauncher;
-    private CatalogTitleDetails? _details;
+    private CancellationTokenSource? _reading;
     private PlayableEntry? _selectedEntry;
-    private AudioTrackChoice? _selectedAudio;
-    private SubtitleTrackChoice? _selectedSubtitle;
-    private string _statusText = "Loading details...";
-    private bool _hasResumeOffer;
-    private string _primaryPlayLabel = "Play";
-    private string _resumeSummary = string.Empty;
 
-    public TitleDetailsViewModel(CatalogStore store, string titleId, IPlaybackLauncher playbackLauncher)
-    {
-        _store = store;
-        _titleId = titleId;
-        _playbackLauncher = playbackLauncher;
-    }
-
-    public ObservableCollection<PlayableEntry> Entries { get; } = [];
-    public ObservableCollection<AudioTrackChoice> AudioTracks { get; } = [];
-    public ObservableCollection<SubtitleTrackChoice> SubtitleTracks { get; } = [];
-
-    public string Title => _details?.Title.DisplayTitle ?? "Title";
-    public string Meta => _details?.Title is { } title
-        ? $"{title.KindLabel} | {title.MetaLine} | {title.AvailabilityLabel}"
-        : string.Empty;
-    public string Description => _details?.Title.DescriptionText ?? string.Empty;
-    public string? ArtworkPath => _details?.Title.ArtworkPath;
-    public string PlaybackNotice
-    {
-        get
-        {
-            var capabilities = new List<string>();
-            if (_playbackLauncher.SupportsAudioSelection && _playbackLauncher.SupportsSubtitleSelection)
-                capabilities.Add("verified audio/subtitle selection");
-            if (_playbackLauncher.SupportsResume)
-                capabilities.Add("verified resume");
-            if (_playbackLauncher.SupportsProgressTracking)
-                capabilities.Add("Continue Watching / history tracking");
-
-            return capabilities.Count > 0
-                ? $"Playback uses {_playbackLauncher.Name}: {string.Join(", ", capabilities)}."
-                : $"Playback uses {_playbackLauncher.Name}. Playback is supported, but this profile does not expose trustworthy resume or progress telemetry to EasyFlix.";
-        }
-    }
+    public CatalogTitleSummary Title { get; private set; } = title;
+    public IReadOnlyList<DetailsSeason> Seasons { get; private set; } = [];
+    public IPlaybackLauncher Player { get; private set; } = Players.Create(store);
 
     public PlayableEntry? SelectedEntry
     {
@@ -71,181 +57,173 @@ public sealed class TitleDetailsViewModel : INotifyPropertyChanged
             _selectedEntry = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasSelectedEntry));
-            OnPropertyChanged(nameof(CanPlay));
-        }
-    }
-
-    public AudioTrackChoice? SelectedAudio
-    {
-        get => _selectedAudio;
-        set
-        {
-            if (Equals(_selectedAudio, value)) return;
-            _selectedAudio = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public SubtitleTrackChoice? SelectedSubtitle
-    {
-        get => _selectedSubtitle;
-        set
-        {
-            if (Equals(_selectedSubtitle, value)) return;
-            _selectedSubtitle = value;
-            OnPropertyChanged();
+            NotifyPlay();
+            _ = InspectSelectedAsync();
         }
     }
 
     public bool HasSelectedEntry => SelectedEntry is not null;
-    public bool CanPlay => SelectedEntry?.File.IsPlayable == true;
-    public bool HasResumeOffer => _hasResumeOffer;
-    public string PrimaryPlayLabel => _primaryPlayLabel;
-    public string ResumeSummary => _resumeSummary;
+    public bool CanPlay => Seasons.Count == 0 ? Title.Availability == CatalogAvailability.Online : SelectedEntry is { Problem: null };
+    public bool CanStartOver => CanPlay && SelectedEntry?.ResumeAt is not null;
+    public string PlayLabel => SelectedEntry is { Problem: null, ResumeAt: { } place } ? $"Resume at {PlaybackText.Position(place)}" : "Play";
+    public string? Problem => Seasons.Count == 0 ? null : SelectedEntry is null ? "No file belongs to this title any more." : SelectedEntry.Problem;
 
-    public string StatusText
+    public string Facts => string.Join("  \u00b7  ", (Title.Kind == MediaKind.Movie
+        ? new[] { Title.Year, Title.KindLabel, RunningTime }
+        : [Title.Year, Count(Title.SeasonCount, "season"), Count(Title.EpisodeCount, "episode")]).Where(fact => !string.IsNullOrWhiteSpace(fact)));
+
+    private string? RunningTime { get; set; }
+
+    // ---- Tracks ----
+
+    public IReadOnlyList<AudioTrackChoice> AudioTracks { get; private set; } = [];
+    public IReadOnlyList<SubtitleTrackChoice> SubtitleTracks { get; private set; } = [];
+    public AudioTrackChoice? SelectedAudio { get; set; }
+    public SubtitleTrackChoice? SelectedSubtitle { get; set; }
+
+    public bool HasTracks => AudioTracks.Count > 0 || SubtitleTracks.Count > 1;
+    public bool CanChooseTracks => HasTracks && Player.SupportsAudioSelection && Player.SupportsSubtitleSelection;
+    public bool ListsTracks => HasTracks && !CanChooseTracks;
+    public string AudioText => AudioTracks.Count == 0 ? "None" : string.Join("\n", AudioTracks.Select(track => track.Label));
+    public string SubtitleText => SubtitleTracks.Count < 2 ? "None" : string.Join("\n", SubtitleTracks.Skip(1).Select(track => track.Label));
+    public string? TrackProblem { get; private set; }
+    public bool IsReading { get; private set; }
+    private string? _tracksOf;
+
+    public string PlayerNote => (Player.SupportsProgressTracking
+        ? $"Plays in {Player.Name}. EasyFlix saves your place."
+        : $"Plays in {Player.Name}. EasyFlix can't save your place there. It can with VLC or mpv.")
+        + (ListsTracks ? $" Choose audio and subtitles in {(Player.SupportsProgressTracking ? Player.Name : "the player")}." : string.Empty);
+
+    public async Task LoadAsync(string? mediaFileId)
     {
-        get => _statusText;
-        private set
-        {
-            if (_statusText == value) return;
-            _statusText = value;
-            OnPropertyChanged();
-        }
+        var details = await store.LoadTitleDetailsAsync(Title.Id);
+        var progress = await store.LoadTitleProgressAsync(Title.Id);
+        mediaFileId ??= await store.LoadPlayTargetAsync(Title.Id);
+
+        // Looking up every file can take a while on a network drive.
+        var seasons = await Task.Run(() => details is null ? [] : Build(details));
+        foreach (var entry in seasons.SelectMany(season => season.Entries))
+            if (progress.TryGetValue(entry.File.Id, out var saved)) entry.SetProgress(saved);
+
+        if (details is not null) Title = details.Title;
+        Seasons = seasons;
+        var all = seasons.SelectMany(season => season.Entries).ToArray();
+        SelectedEntry = all.FirstOrDefault(entry => string.Equals(entry.File.Id, mediaFileId, StringComparison.OrdinalIgnoreCase))
+            ?? all.FirstOrDefault(entry => entry.Problem is null) ?? all.FirstOrDefault();
+        OnPropertyChanged(string.Empty);
     }
 
-    public async Task LoadAsync()
+    private static IReadOnlyList<DetailsSeason> Build(CatalogTitleDetails details)
     {
-        _details = await _store.LoadTitleDetailsAsync(_titleId);
-        Entries.Clear();
+        if (details.MovieFiles.Count > 0)
+            return [new(details.MovieFiles.Count == 1 ? "File" : "Versions",
+                details.MovieFiles.Select(file => new PlayableEntry(file, "", Path.GetFileNameWithoutExtension(file.Path), About(file), ProblemOf(file))).ToArray())];
 
-        if (_details is null)
+        return details.Seasons.Where(season => season.Episodes.Count > 0).Select(season =>
         {
-            StatusText = "This catalog title could not be loaded.";
-            NotifyHeader();
-            return;
-        }
-
-        foreach (var file in _details.MovieFiles)
-            Entries.Add(new PlayableEntry($"{file.Quality} | {Path.GetFileName(file.Path)} | {file.Availability}", file));
-
-        foreach (var season in _details.Seasons)
-        {
-            foreach (var episode in season.Episodes)
-                Entries.Add(new PlayableEntry($"{season.Label} | {episode.EpisodeLabel} | {episode.File.Availability}", episode.File));
-        }
-
-        SelectedEntry = Entries.FirstOrDefault(entry => entry.File.IsPlayable) ?? Entries.FirstOrDefault();
-        StatusText = Entries.Count == 0 ? "No media files are attached to this title." : "Select a file or episode to inspect tracks.";
-        NotifyHeader();
+            var twice = season.Episodes.GroupBy(episode => (episode.EpisodeNumber, episode.DisplayTitle)).Where(same => same.Count() > 1).Select(same => same.Key).ToHashSet();
+            return new DetailsSeason(season.Label, season.Episodes.Select(episode => new PlayableEntry(
+                episode.File, episode.EpisodeNumber?.ToString() ?? "", episode.DisplayTitle,
+                twice.Contains((episode.EpisodeNumber, episode.DisplayTitle)) ? About(episode.File) : null, ProblemOf(episode.File))).ToArray());
+        }).ToArray();
     }
 
+    private static string? ProblemOf(CatalogMediaFileSummary file)
+        => CardText.Problem(file.Availability, file.RootPath) ?? (File.Exists(file.Path) ? null : "File not found");
+
+    private static string About(CatalogMediaFileSummary file)
+        => file.SizeBytes is not > 0 ? file.Quality : $"{file.Quality}, {(file.SizeBytes >= 1L << 30 ? $"{file.SizeBytes.Value / (double)(1L << 30):0.0} GB" : $"{Math.Max(1, file.SizeBytes.Value >> 20)} MB")}";
+
+    private static string? Count(int count, string word) => count switch { 0 => null, 1 => $"1 {word}", _ => $"{count} {word}s" };
+
+    public async Task RefreshProgressAsync()
+    {
+        var progress = await store.LoadTitleProgressAsync(Title.Id);
+        foreach (var entry in Seasons.SelectMany(season => season.Entries))
+            entry.SetProgress(progress.TryGetValue(entry.File.Id, out var saved) ? saved : null);
+        NotifyPlay();
+    }
+
+    /// <summary>Reads the tracks of the selected file. Only the newest request may show its result.</summary>
     public async Task InspectSelectedAsync()
     {
-        AudioTracks.Clear();
-        SubtitleTracks.Clear();
-        SelectedAudio = null;
-        SelectedSubtitle = null;
-
-        if (SelectedEntry?.File is not { } file)
+        StopReading();
+        var reading = _reading = new CancellationTokenSource();
+        if (SelectedEntry is not { Problem: null, File: var file })
         {
-            StatusText = "Select a file or episode first.";
+            ShowTracks(null, [], [], null);
             return;
         }
 
-        if (!file.IsPlayable)
-        {
-            StatusText = file.ReconnectHint;
-            return;
-        }
-
-        if (!await CatalogMediaProbeService.IsAvailableAsync())
-        {
-            StatusText = "FFprobe is not available. Playback can still use your Windows default player.";
-            return;
-        }
+        // The tracks of the file before stay in view until the new ones are known.
+        IsReading = true;
+        NotifyTracks();
 
         try
         {
-            StatusText = "Inspecting audio and subtitle tracks...";
-            var streams = await _probe.InspectAsync(file.Path);
-            await _store.SaveStreamSnapshotAsync(file.Id, streams);
+            // Moving through the list with the arrow keys should not start a read for every row.
+            await Task.Delay(120, reading.Token);
+            if (!await CatalogMediaProbeService.IsAvailableAsync(cancellationToken: reading.Token))
+            {
+                ShowTracks(file, [], [], "Install FFmpeg to see audio and subtitle tracks here. Playing works without it.");
+                return;
+            }
 
-            foreach (var stream in streams.AudioStreams)
-                AudioTracks.Add(new AudioTrackChoice(stream, LanguageDisplay.Audio(stream)));
+            var tracks = _probe.InspectAsync(file.Path, cancellationToken: reading.Token);
+            var length = Title.Kind == MediaKind.Movie ? await CatalogMediaProbeService.DurationAsync(file.Path, cancellationToken: reading.Token) : null;
+            var found = await tracks;
+            if (reading.IsCancellationRequested) return;
 
-            SubtitleTracks.Add(new SubtitleTrackChoice(null, "Off"));
-            foreach (var track in streams.SubtitleTracks)
-                SubtitleTracks.Add(new SubtitleTrackChoice(track, LanguageDisplay.Subtitle(track)));
-
-            SelectedAudio = AudioTracks.FirstOrDefault();
-            SelectedSubtitle = SubtitleTracks.FirstOrDefault();
-            StatusText = $"Found {AudioTracks.Count} audio track(s) and {Math.Max(0, SubtitleTracks.Count - 1)} subtitle option(s).";
+            RunningTime = length is { } time ? PlaybackText.Duration(time.TotalSeconds) : null;
+            OnPropertyChanged(nameof(Facts));
+            ShowTracks(file,
+                found.AudioStreams.Zip(TrackText.Audio(found.AudioStreams), (stream, label) => new AudioTrackChoice(stream, label)).ToArray(),
+                [new(null, "Off"), .. found.SubtitleTracks.Zip(TrackText.Subtitles(found.SubtitleTracks), (track, label) => new SubtitleTrackChoice(track, label))],
+                null);
+            await store.SaveStreamSnapshotAsync(file.Id, found);
         }
-        catch (Exception ex)
+        catch (OperationCanceledException)
         {
-            StatusText = "Track inspection failed: " + ex.Message;
+        }
+        catch (Exception)
+        {
+            if (!reading.IsCancellationRequested) ShowTracks(file, [], [], "The tracks of this file could not be read. Playing may still work.");
         }
     }
 
-    public PlaybackSelection BuildPlaybackSelection(
-        double? resumePositionSeconds = null,
-        double? resumeDurationSeconds = null)
-        => new(
-            SelectedAudio?.Stream.Index,
-            SelectedSubtitle?.Track,
-            SelectedSubtitle is not null,
-            resumePositionSeconds,
-            resumeDurationSeconds);
+    public void StopReading() => _reading?.Cancel();
 
-    public bool SelectEntryByMediaFileId(string mediaFileId)
+    private void ShowTracks(CatalogMediaFileSummary? file, IReadOnlyList<AudioTrackChoice> audio, IReadOnlyList<SubtitleTrackChoice> subtitles, string? problem)
     {
-        var entry = Entries.FirstOrDefault(candidate =>
-            string.Equals(candidate.File.Id, mediaFileId, StringComparison.OrdinalIgnoreCase));
-        if (entry is null) return false;
-        SelectedEntry = entry;
-        return true;
+        (_tracksOf, IsReading) = (file?.Id, false);
+        (AudioTracks, SubtitleTracks, TrackProblem) = (audio, subtitles, problem);
+        (SelectedAudio, SelectedSubtitle) = (audio.FirstOrDefault(), subtitles.FirstOrDefault());
+        NotifyTracks();
     }
 
-    public void SetPlaybackLauncher(IPlaybackLauncher playbackLauncher)
+    public PlaybackSelection BuildPlaybackSelection(double? resumeAt, double? duration)
+        => _tracksOf == SelectedEntry?.File.Id
+            ? new(SelectedAudio?.Stream.Index, SelectedSubtitle?.Track, SelectedSubtitle is not null, resumeAt, duration)
+            : new(null, null, false, resumeAt, duration);
+
+    /// <summary>Looks again, because a player may have been installed or chosen since the page was opened.</summary>
+    public IPlaybackLauncher FindPlayer()
     {
-        _playbackLauncher = playbackLauncher;
-        OnPropertyChanged(nameof(PlaybackNotice));
+        Player = Players.Create(store);
+        NotifyTracks();
+        return Player;
     }
 
-    public void SetPlaybackStatus(string message)
-        => StatusText = message;
-
-    public void SetResumeOffer(double? positionSeconds)
+    private void NotifyPlay()
     {
-        _hasResumeOffer = positionSeconds is not null;
-        _primaryPlayLabel = positionSeconds is { } position
-            ? $"Resume from {FormatPosition(position)}"
-            : "Play";
-        _resumeSummary = positionSeconds is { } resumePosition
-            ? $"Continue Watching is ready at {FormatPosition(resumePosition)} for this exact file."
-            : string.Empty;
-
-        OnPropertyChanged(nameof(HasResumeOffer));
-        OnPropertyChanged(nameof(PrimaryPlayLabel));
-        OnPropertyChanged(nameof(ResumeSummary));
+        foreach (var name in new[] { nameof(CanPlay), nameof(CanStartOver), nameof(PlayLabel), nameof(Problem) }) OnPropertyChanged(name);
     }
 
-    private static string FormatPosition(double seconds)
+    private void NotifyTracks()
     {
-        var value = TimeSpan.FromSeconds(Math.Max(0, seconds));
-        return value.TotalHours >= 1
-            ? $"{(int)value.TotalHours}:{value.Minutes:00}:{value.Seconds:00}"
-            : $"{value.Minutes}:{value.Seconds:00}";
-    }
-
-    private void NotifyHeader()
-    {
-        OnPropertyChanged(nameof(Title));
-        OnPropertyChanged(nameof(Meta));
-        OnPropertyChanged(nameof(Description));
-        OnPropertyChanged(nameof(ArtworkPath));
-        OnPropertyChanged(nameof(PlaybackNotice));
+        foreach (var name in new[] { nameof(AudioTracks), nameof(SubtitleTracks), nameof(SelectedAudio), nameof(SelectedSubtitle), nameof(CanChooseTracks),
+            nameof(ListsTracks), nameof(AudioText), nameof(SubtitleText), nameof(TrackProblem), nameof(IsReading), nameof(PlayerNote) }) OnPropertyChanged(name);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

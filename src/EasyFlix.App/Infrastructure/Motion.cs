@@ -17,7 +17,8 @@ public static class Motion
     public const int StartMs = 240;
 
     private static readonly IEasingFunction Small = Frozen(new QuinticEase { EasingMode = EasingMode.EaseOut });
-    private static readonly IEasingFunction Large = Frozen(new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 7 });
+    // For things that travel. It sets off more gently, so the first frame does not look like a jump.
+    private static readonly KeySpline Travel = Frozen(new KeySpline(0.32, 0.72, 0, 1));
 
     static Motion() => SystemParameters.StaticPropertyChanged += (_, e) =>
     {
@@ -46,7 +47,41 @@ public static class Motion
     public static void Set(IAnimatable target, DependencyProperty property, double value)
     {
         target.BeginAnimation(property, null);
-        ((DependencyObject)target).SetCurrentValue(property, value);
+        ((DependencyObject)target).SetValue(property, value);
+    }
+
+    /// <summary>Carries something across the window to another place and size.</summary>
+    public static void Fly(ScaleTransform size, TranslateTransform place, double width, double height, Point to, int ms)
+    {
+        foreach (var (target, property, value) in new (IAnimatable, DependencyProperty, double)[]
+        {
+            (size, ScaleTransform.ScaleXProperty, width), (size, ScaleTransform.ScaleYProperty, height),
+            (place, TranslateTransform.XProperty, to.X), (place, TranslateTransform.YProperty, to.Y)
+        })
+        {
+            var animation = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(ms) };
+            animation.KeyFrames.Add(new SplineDoubleKeyFrame(value, KeyTime.FromPercent(1), Travel));
+            target.BeginAnimation(property, animation);
+        }
+    }
+
+    /// <summary>
+    /// Waits until what was just built has been drawn. The time that takes would otherwise be cut from the start of
+    /// the animation that follows.
+    /// </summary>
+    public static async Task Drawn()
+    {
+        for (var frame = 0; frame < 2; frame++)
+        {
+            var drawn = new TaskCompletionSource();
+            void Next(object? sender, EventArgs e)
+            {
+                CompositionTarget.Rendering -= Next;
+                drawn.TrySetResult();
+            }
+            CompositionTarget.Rendering += Next;
+            await drawn.Task;
+        }
     }
 
     /// <summary>A new page fades in and rises a little.</summary>
@@ -62,7 +97,7 @@ public static class Motion
 
     private static void RunOrSet(IAnimatable target, DependencyProperty property, double to, int ms)
     {
-        if (On) Run(target, property, to, ms, ms >= FocusMs ? Large : Small, null);
+        if (On) Run(target, property, to, ms, Small, null);
         else Set(target, property, to);
     }
 
@@ -73,7 +108,7 @@ public static class Motion
         target.BeginAnimation(property, animation);
     }
 
-    private static IEasingFunction Frozen(EasingFunctionBase easing)
+    private static T Frozen<T>(T easing) where T : Freezable
     {
         easing.Freeze();
         return easing;
