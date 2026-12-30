@@ -162,22 +162,7 @@ public sealed class MediaIntakeManifestService
         Directory.CreateDirectory(backup);
 
         var databaseBackup = Path.Combine(backup, "easyflix.db");
-        await using (var source = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = _catalogStore.DatabasePath,
-            Mode = SqliteOpenMode.ReadOnly,
-            Cache = SqliteCacheMode.Shared
-        }.ToString()))
-        await using (var destination = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = databaseBackup,
-            Mode = SqliteOpenMode.ReadWriteCreate
-        }.ToString()))
-        {
-            await source.OpenAsync(cancellationToken);
-            await destination.OpenAsync(cancellationToken);
-            source.BackupDatabase(destination);
-        }
+        await _catalogStore.BackupAsync(databaseBackup, cancellationToken);
 
         if (File.Exists(_savedManifestPath))
             File.Copy(_savedManifestPath, Path.Combine(backup, "manifest-before.json"), overwrite: true);
@@ -237,37 +222,47 @@ public sealed class MediaIntakeManifestService
         foreach (var entry in manifest.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ValidateEntry(entry);
+            var mediaPath = entry.MediaPaths?.FirstOrDefault() ?? string.Empty;
+            try
+            {
+                ValidateEntry(entry);
 
-            var cachedArtwork = CacheArtwork(entry, cancellationToken);
-            var update = new SuppliedMediaMetadataUpdate(
-                entry.Title.Trim(),
-                ParseKind(entry.Kind),
-                NullIfBlank(entry.Year),
-                entry.Description?.Trim() ?? string.Empty,
-                entry.MediaPaths.Select(path => path.Trim()).ToArray(),
-                cachedArtwork,
-                NullIfBlank(entry.Provider),
-                NullIfBlank(entry.ProviderId),
-                NullIfBlank(entry.ProviderUrl));
+                var cachedArtwork = CacheArtwork(entry, cancellationToken);
+                var update = new SuppliedMediaMetadataUpdate(
+                    entry.Title.Trim(),
+                    ParseKind(entry.Kind),
+                    NullIfBlank(entry.Year),
+                    entry.Description?.Trim() ?? string.Empty,
+                    entry.MediaPaths!.Select(path => path.Trim()).ToArray(),
+                    cachedArtwork,
+                    NullIfBlank(entry.Provider),
+                    NullIfBlank(entry.ProviderId),
+                    NullIfBlank(entry.ProviderUrl));
 
-            var result = (await _store.ApplyAsync([update], cancellationToken)).Single();
-            var mediaPath = entry.MediaPaths.FirstOrDefault() ?? string.Empty;
-            if (!result.Applied)
+                var result = (await _store.ApplyAsync([update], cancellationToken)).Single();
+                if (!result.Applied)
+                {
+                    unresolved++;
+                    details.Add(new(entry.Title, mediaPath, false, false, result.Reason));
+                    continue;
+                }
+
+                var shortcutResult = RepairShortcuts(entry, cancellationToken);
+                shortcutsCreated += shortcutResult.Created;
+                shortcutsUpdated += shortcutResult.Updated;
+                applied++;
+                if (result.Changed)
+                    changed++;
+                details.Add(new(entry.Title, mediaPath, true, result.Changed, null));
+            }
+            // A picture that can't be read or a shortcut folder that is not connected. Saved entries are applied
+            // again at every folder check, so one of them must not stop the others, or the check itself.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
+                or ArgumentException or OutOfMemoryException or (ExternalException and not SqliteException))
             {
                 unresolved++;
-                details.Add(new(entry.Title, mediaPath, false, false, result.Reason));
-                continue;
+                details.Add(new(entry.Title, mediaPath, false, false, ex.Message));
             }
-
-            applied++;
-            if (result.Changed)
-                changed++;
-
-            var shortcutResult = RepairShortcuts(entry, cancellationToken);
-            shortcutsCreated += shortcutResult.Created;
-            shortcutsUpdated += shortcutResult.Updated;
-            details.Add(new(entry.Title, mediaPath, true, result.Changed, null));
         }
 
         var summary = new MediaIntakeManifestSummary(
@@ -289,13 +284,13 @@ public sealed class MediaIntakeManifestService
         if (extension.Equals(".json", StringComparison.OrdinalIgnoreCase))
             return (LoadManifest(path), "JSON manifest", []);
 
-        if (!extension.Equals(".txt", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("EasyFlix media handoffs must be .txt or .json files.");
+        if (!MediaHandoffLaunchContract.IsTextList(path))
+            throw new InvalidDataException("A prepared list must be an .easyflixhandoff, .txt or .json file.");
 
         var parsed = MediaHandoffTextParser.Parse(File.ReadAllText(path));
         if (parsed.Entries.Count == 0)
             throw new InvalidDataException(
-                "No media entries were recognized in the text handoff. Use the EasyFlix handoff format shown in Add Media Center.");
+                "No titles were found in this list. Copy the instructions under Add media, How prepared lists work.");
 
         var manifest = new MediaIntakeManifestDocument
         {
@@ -551,76 +546,26 @@ public sealed class MediaIntakeManifestService
         MediaIntakeManifestEntry entry,
         CancellationToken cancellationToken)
     {
-        if (entry.ShortcutPaths is null || entry.ShortcutPaths.Length == 0)
-            return (0, 0);
-
         var target = Environment.ExpandEnvironmentVariables(entry.MediaPaths[0].Trim());
-        if (!File.Exists(target) && !Directory.Exists(target))
+        var isFolder = Directory.Exists(target);
+        if (!isFolder && !File.Exists(target))
             return (0, 0);
 
-        var artwork = NullIfBlank(entry.ArtworkPath);
-        if (artwork is not null)
-            artwork = Environment.ExpandEnvironmentVariables(artwork);
-        var iconLocation = artwork is not null
-                           && File.Exists(artwork)
-                           && string.Equals(Path.GetExtension(artwork), ".ico", StringComparison.OrdinalIgnoreCase)
-            ? artwork + ",0"
-            : null;
+        var artwork = Environment.ExpandEnvironmentVariables(entry.ArtworkPath?.Trim() ?? string.Empty);
+        var wanted = new WindowsShortcut(
+            target,
+            isFolder ? target : Path.GetDirectoryName(target)!,
+            "EasyFlix: " + entry.Title.Trim(),
+            File.Exists(artwork) && Path.GetExtension(artwork).Equals(".ico", StringComparison.OrdinalIgnoreCase) ? artwork : null);
 
-        var shellType = Type.GetTypeFromProgID("WScript.Shell")
-            ?? throw new PlatformNotSupportedException("Windows Script Host is unavailable.");
-        dynamic shell = Activator.CreateInstance(shellType)!;
         var created = 0;
         var updated = 0;
-
-        try
+        foreach (var path in (entry.ShortcutPaths ?? []).Where(path => !string.IsNullOrWhiteSpace(path)))
         {
-            foreach (var rawShortcut in entry.ShortcutPaths)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (string.IsNullOrWhiteSpace(rawShortcut))
-                    continue;
-
-                var shortcutPath = Environment.ExpandEnvironmentVariables(rawShortcut.Trim());
-                Directory.CreateDirectory(Path.GetDirectoryName(shortcutPath)!);
-                dynamic shortcut = shell.CreateShortcut(shortcutPath);
-                try
-                {
-                    var existed = File.Exists(shortcutPath);
-                    var workingDirectory = Directory.Exists(target)
-                        ? target
-                        : Path.GetDirectoryName(target)!;
-                    var description = "EasyFlix: " + entry.Title.Trim();
-                    var needsRefresh = !existed
-                        || !SamePath(Convert.ToString(shortcut.TargetPath), target)
-                        || !SamePath(Convert.ToString(shortcut.WorkingDirectory), workingDirectory)
-                        || !string.Equals(Convert.ToString(shortcut.Description), description, StringComparison.Ordinal)
-                        || iconLocation is not null
-                           && !string.Equals(Convert.ToString(shortcut.IconLocation), iconLocation, StringComparison.OrdinalIgnoreCase);
-
-                    if (!needsRefresh)
-                        continue;
-
-                    shortcut.TargetPath = target;
-                    shortcut.WorkingDirectory = workingDirectory;
-                    shortcut.Description = description;
-                    if (iconLocation is not null)
-                        shortcut.IconLocation = iconLocation;
-                    shortcut.Save();
-
-                    if (existed) updated++; else created++;
-                }
-                finally
-                {
-                    if (Marshal.IsComObject(shortcut))
-                        Marshal.FinalReleaseComObject(shortcut);
-                }
-            }
-        }
-        finally
-        {
-            if (Marshal.IsComObject(shell))
-                Marshal.FinalReleaseComObject(shell);
+            cancellationToken.ThrowIfCancellationRequested();
+            var change = wanted.Repair(Environment.ExpandEnvironmentVariables(path.Trim()));
+            if (change == ShortcutChange.Created) created++;
+            else if (change == ShortcutChange.Updated) updated++;
         }
 
         return (created, updated);
@@ -675,24 +620,6 @@ public sealed class MediaIntakeManifestService
         using var output = File.Create(destination);
         output.Write(bytes, best.Value.Offset, best.Value.Size);
         return true;
-    }
-
-    private static bool SamePath(string? left, string? right)
-    {
-        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
-            return false;
-        try
-        {
-            return string.Equals(
-                Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception exception) when (
-            exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return false;
-        }
     }
 
     private static JsonSerializerOptions JsonOptions(bool writeIndented)

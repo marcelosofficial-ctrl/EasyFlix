@@ -52,4 +52,8 @@ public static class MediaHandoffLaunchContract
         var quote = ((char)34).ToString();
         return quote + executablePath + quote + ",0";
     }
+
+    /// <summary>Whether a file is a prepared list written as text. JSON lists are read another way.</summary>
+    public static bool IsTextList(string path)
+        => IsDedicatedHandoffPath(path) || string.Equals(Path.GetExtension(path), ".txt", StringComparison.OrdinalIgnoreCase);
 }

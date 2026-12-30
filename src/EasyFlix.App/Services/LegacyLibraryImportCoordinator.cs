@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.IO;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -175,59 +174,27 @@ public sealed class LegacyLibraryImportCoordinator
             (Category: "TV", Path: Path.Combine(root, "TV Shows"))
         };
 
-        var shellType = Type.GetTypeFromProgID("WScript.Shell")
-            ?? throw new InvalidOperationException("Windows Script Host is unavailable.");
-        var shell = Activator.CreateInstance(shellType)
-            ?? throw new InvalidOperationException("Could not create Windows Script Host.");
         var result = new List<LegacyLibraryEntry>();
-
-        try
+        foreach (var category in categories)
         {
-            foreach (var category in categories)
+            if (!Directory.Exists(category.Path)) continue;
+
+            foreach (var path in Directory.EnumerateFiles(category.Path, "*.lnk", SearchOption.TopDirectoryOnly))
             {
-                if (!Directory.Exists(category.Path)) continue;
-
-                foreach (var shortcutPath in Directory.EnumerateFiles(
-                    category.Path, "*.lnk", SearchOption.TopDirectoryOnly))
+                var (target, icon) = (string.Empty, string.Empty);
+                try
                 {
-                    object? shortcutObject = null;
-                    try
-                    {
-                        dynamic dynamicShell = shell;
-                        shortcutObject = dynamicShell.CreateShortcut(shortcutPath);
-                        dynamic shortcut = shortcutObject;
-
-                        var target = Environment.ExpandEnvironmentVariables(
-                            ((string?)shortcut.TargetPath ?? string.Empty).Trim());
-                        var icon = CleanIconLocation(Environment.ExpandEnvironmentVariables(
-                            ((string?)shortcut.IconLocation ?? string.Empty).Trim()));
-
-                        result.Add(new LegacyLibraryEntry(
-                            category.Category,
-                            Path.GetFileNameWithoutExtension(shortcutPath),
-                            target,
-                            icon));
-                    }
-                    catch
-                    {
-                        result.Add(new LegacyLibraryEntry(
-                            category.Category,
-                            Path.GetFileNameWithoutExtension(shortcutPath),
-                            string.Empty,
-                            string.Empty));
-                    }
-                    finally
-                    {
-                        if (shortcutObject is not null && Marshal.IsComObject(shortcutObject))
-                            Marshal.FinalReleaseComObject(shortcutObject);
-                    }
+                    var shortcut = WindowsShortcut.Load(path);
+                    target = Environment.ExpandEnvironmentVariables(shortcut.Target.Trim());
+                    icon = CleanIconLocation(Environment.ExpandEnvironmentVariables(shortcut.Icon?.Trim() ?? string.Empty));
                 }
+                catch
+                {
+                    // A damaged shortcut still counts, without a target.
+                }
+
+                result.Add(new LegacyLibraryEntry(category.Category, Path.GetFileNameWithoutExtension(path), target, icon));
             }
-        }
-        finally
-        {
-            if (Marshal.IsComObject(shell))
-                Marshal.FinalReleaseComObject(shell);
         }
 
         return result;

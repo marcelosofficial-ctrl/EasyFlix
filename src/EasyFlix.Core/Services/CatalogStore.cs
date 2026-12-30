@@ -44,6 +44,25 @@ public sealed class CatalogStore
         return shown;
     }
 
+    /// <summary>Copies the whole library into another file, also while it is in use.</summary>
+    public async Task BackupAsync(string path, CancellationToken cancellationToken = default)
+    {
+        await using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = _databasePath,
+            // Not the shared cache: it would stay read-only for every connection after this one.
+            Mode = SqliteOpenMode.ReadOnly
+        }.ToString());
+        await using var destination = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = SqliteOpenMode.ReadWriteCreate
+        }.ToString());
+        await source.OpenAsync(cancellationToken);
+        await destination.OpenAsync(cancellationToken);
+        source.BackupDatabase(destination);
+    }
+
     private const string FavoriteFieldName = "favorite";
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)

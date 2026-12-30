@@ -70,6 +70,9 @@ public partial class BrowseWindow : Window
 
     public BrowseViewModel Library => _viewModel;
 
+    /// <summary>True once the library is open and the start screen goes away.</summary>
+    public bool IsReady => !StartupOverlay.IsHitTestVisible;
+
     private async void BrowseWindow_ContentRendered(object? sender, EventArgs e)
     {
         if (_startupInitialized)
@@ -225,17 +228,28 @@ public partial class BrowseWindow : Window
         {
             e.Handled = GoBack();
         }
-        else if (e.Key == Key.Escape && Keyboard.FocusedElement is not (ComboBoxItem or MenuItem or ComboBox { IsDropDownOpen: true }))
+        else if (e.Key == Key.Escape && !IsEditingCell && Keyboard.FocusedElement is not (ComboBoxItem or MenuItem or ComboBox { IsDropDownOpen: true }))
         {
             e.Handled = GoBack();
         }
     }
 
-    /// <summary>One step back: leave the search, close the title, or return to Home.</summary>
+    /// <summary>In a table, Escape takes back what was typed.</summary>
+    private static bool IsEditingCell
+    {
+        get
+        {
+            var part = Keyboard.FocusedElement as DependencyObject;
+            while (part is Visual and not DataGridCell) part = VisualTreeHelper.GetParent(part);
+            return part is DataGridCell { IsEditing: true };
+        }
+    }
+
+    /// <summary>One step back: close the title, leave the search it may have come from, or return to Home.</summary>
     private bool GoBack()
     {
-        if (SearchBox.Text.Length > 0) ClearSearch();
-        else if (IsTitleOpen) CloseTitle(restore: true);
+        if (IsTitleOpen) CloseTitle(restore: true);
+        else if (SearchBox.Text.Length > 0) ClearSearch();
         else if (_page != AppPage.Home) ShowPage(AppPage.Home);
         else return false;
         return true;
@@ -328,9 +342,9 @@ public partial class BrowseWindow : Window
         var files = e.Data.GetDataPresent(DataFormats.FileDrop);
         e.Effects = files ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
-        if (!files || _dragging) return;
+        if (!files || _dragging || e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
         _dragging = true;
-        var dropped = DroppedMedia.Read((string[])e.Data.GetData(DataFormats.FileDrop));
+        var dropped = DroppedMedia.Read(paths);
         DropText.Text = dropped switch
         {
             { List: not null } => "Drop to import this list",

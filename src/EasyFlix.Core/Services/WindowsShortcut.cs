@@ -5,6 +5,8 @@ using System.Text;
 
 namespace EasyFlix.Core.Services;
 
+public enum ShortcutChange { None, Created, Updated }
+
 /// <summary>A .lnk file, through the interface Windows itself uses. WScript.Shell only knows the letters of the PC's code page.</summary>
 [SupportedOSPlatform("windows")]
 public sealed record WindowsShortcut(string Target, string WorkingDirectory, string Description, string? Icon)
@@ -35,6 +37,27 @@ public sealed record WindowsShortcut(string Target, string WorkingDirectory, str
         ((IPersistFile)link).Save(path, true);
         return true;
     });
+
+    /// <summary>Writes the shortcut if it is missing or different. Without an icon of its own it keeps the one that is there.</summary>
+    public ShortcutChange Repair(string path)
+    {
+        if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"{path} does not end in .lnk, so it can't be a shortcut.");
+
+        var before = File.Exists(path) ? Load(path) : null;
+        var wanted = this with { Icon = Icon ?? before?.Icon };
+        if (before is not null && wanted.SameAs(before)) return ShortcutChange.None;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        wanted.Save(path);
+        return before is null ? ShortcutChange.Created : ShortcutChange.Updated;
+    }
+
+    // Windows gives folders back in their own capitals, not in the ones they were saved with.
+    private bool SameAs(WindowsShortcut other) =>
+        Description == other.Description
+        && string.Equals(Target, other.Target, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(WorkingDirectory, other.WorkingDirectory, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(Icon, other.Icon, StringComparison.OrdinalIgnoreCase);
 
     private static T Use<T>(Func<IShellLink, T> action)
     {

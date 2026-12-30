@@ -33,5 +33,35 @@ public sealed class WindowsShortcutTests : IDisposable
         Assert.Null(WindowsShortcut.Load(file).Icon);
     }
 
+    [Fact]
+    public void Repair_WritesOnlyWhatIsMissingOrDifferent()
+    {
+        var file = Path.Combine(_folder, "new folder", "静かな海 (2020).lnk");
+        var shortcut = new WindowsShortcut(_folder, _folder, "EasyFlix: 静かな海", Path.Combine(_folder, "cover.ico"));
+
+        Assert.Equal(ShortcutChange.Created, shortcut.Repair(file));
+        Assert.Equal(ShortcutChange.None, shortcut.Repair(file));
+        // A list may write a folder in other capitals than Windows does.
+        var capitals = shortcut with { Target = _folder.ToUpperInvariant(), WorkingDirectory = _folder.ToUpperInvariant() };
+        capitals.Repair(file);
+        Assert.Equal(ShortcutChange.None, capitals.Repair(file));
+        shortcut.Repair(file);
+        // Without a picture of its own it keeps the one the shortcut has.
+        Assert.Equal(ShortcutChange.None, (shortcut with { Icon = null }).Repair(file));
+        Assert.Equal(ShortcutChange.Updated, (shortcut with { Description = "EasyFlix: Low Tide" }).Repair(file));
+        Assert.Equal(shortcut with { Description = "EasyFlix: Low Tide" }, WindowsShortcut.Load(file));
+    }
+
+    // The path can come from a prepared list. A slip there must not replace a video.
+    [Fact]
+    public void Repair_NeverWritesOverAnotherKindOfFile()
+    {
+        var video = Path.Combine(_folder, "Low Tide.mkv");
+        File.WriteAllText(video, "video");
+
+        Assert.Throws<ArgumentException>(() => new WindowsShortcut(_folder, _folder, "EasyFlix", null).Repair(video));
+        Assert.Equal("video", File.ReadAllText(video));
+    }
+
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 }

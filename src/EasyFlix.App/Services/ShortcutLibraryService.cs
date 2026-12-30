@@ -36,16 +36,16 @@ public sealed class ShortcutLibraryService
         MediaItem item = action.Item;
         if (!File.Exists(item.SourcePath) && !Directory.Exists(item.SourcePath)) return "MissingTarget";
 
-        Directory.CreateDirectory(Path.GetDirectoryName(action.ShortcutPath)!);
-        var existed = File.Exists(action.ShortcutPath);
-        var before = existed ? WindowsShortcut.Load(action.ShortcutPath) : null;
         var wanted = new WindowsShortcut(
             item.SourcePath,
             item.IsFolder ? item.SourcePath : Path.GetDirectoryName(item.SourcePath)!,
             $"EasyFlix: {item.SuggestedName}",
-            File.Exists(item.ArtworkPath) ? item.ArtworkPath : before?.Icon);
-        if (wanted == before) return "Current";
-        wanted.Save(action.ShortcutPath);
-        return existed ? "Updated" : "Created";
+            File.Exists(item.ArtworkPath) ? item.ArtworkPath : null);
+        return wanted.Repair(action.ShortcutPath) switch
+        {
+            ShortcutChange.Created => "Created",
+            ShortcutChange.Updated => "Updated",
+            _ => "Current"
+        };
     }
 }

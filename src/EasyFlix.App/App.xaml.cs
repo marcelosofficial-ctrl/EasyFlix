@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
+using System.Windows.Threading;
 using EasyFlix.App.Services;
 using EasyFlix.Core.Services;
 
@@ -17,6 +18,8 @@ public partial class App : Application
     private async void App_Startup(object sender, StartupEventArgs e)
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        // Windows would also look for ffprobe and ffmpeg in the current folder, which can be a folder of downloads.
+        Environment.SetEnvironmentVariable("NoDefaultCurrentDirectoryInExePath", "1");
 
         if (MediaHandoffLaunchContract.IsImportInvocation(e.Args))
         {
@@ -29,6 +32,7 @@ public partial class App : Application
             return;
         }
 
+        DispatcherUnhandledException += ShowProblem;
         WindowChromeService.Enable();
         UseWindowsColors();
         SystemParameters.StaticPropertyChanged += (_, change) =>
@@ -40,6 +44,22 @@ public partial class App : Application
         MainWindow = browse;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         browse.Show();
+    }
+
+    /// <summary>An error nobody expected must not close the window without a word.</summary>
+    private void ShowProblem(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;
+        if (MainWindow is BrowseWindow { IsReady: true } window)
+        {
+            window.Say("Something went wrong. " + e.Exception.Message);
+            return;
+        }
+
+        AppDialog.Tell(MainWindow, "EasyFlix could not start",
+            $"{e.Exception.Message}\n\nYour videos are not affected. If this happens again, rename the library file and start EasyFlix. "
+            + $"It then builds a new library from your folders. Favorites and history start empty.\n\n{CatalogLocation.DatabasePath}");
+        Shutdown(1);
     }
 
     private void UseWindowsColors()
