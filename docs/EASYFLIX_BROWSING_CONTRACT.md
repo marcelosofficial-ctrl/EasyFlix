@@ -6,11 +6,13 @@ familiar streaming interaction patterns but must not copy Netflix branding or pr
 ## Home
 
 - dark cinematic shell with minimal chrome;
-- top navigation for Home, TV Shows, Movies, Anime, My Library, Search, and Settings;
-- horizontal, virtualized poster/card rows;
+- one window: a fixed sidebar for Home, Library, Movies, TV Shows, Anime and Favorites with counts, and for Add media,
+  History and Settings;
+- search in the page header, also with `Ctrl K` or `Ctrl F`;
+- horizontal rows of posters and cards; a row with nothing in it is not shown;
 - fast startup from the local index while refresh work continues visibly in the background;
-- rows such as Recently Added and category/genre shelves;
-- Continue Watching only after playback progress has a reliable source.
+- rows for Continue watching, Up next, Recently added, Movies, TV Shows and Anime;
+- Continue watching only from playback progress a player has reported.
 
 ## Movie detail
 

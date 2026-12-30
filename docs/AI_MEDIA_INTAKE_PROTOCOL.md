@@ -87,7 +87,7 @@ New media should flow through the existing generic system and inherit:
 - conservative metadata matching;
 - local-first startup/Refresh;
 - explicit provider metadata sync;
-- canonical centered `UniformToFill` 190x286 poster presentation with center-anchored cropping and no per-title offsets;
+- canonical centered `UniformToFill` 168x252 poster presentation with center-anchored cropping and no per-title offsets;
 - playback progress and Continue Watching;
 - Watch History / Up Next where applicable;
 - removable/offline semantics;
@@ -115,7 +115,7 @@ A local AI, script, or automation tool should prefer the native EasyFlix entrypo
 
 `EasyFlix.exe --import-handoff "C:\path\batch.txt"`
 
-The CLI and Add Media Center share the same trusted intake execution path. The required sequence is validate/preview -> backup -> local Refresh -> import/apply -> second local Refresh -> verify every requested entry -> write the final report. Metadata-provider sync is not part of this command.
+The CLI and the Add media page share the same trusted intake execution path. The required sequence is validate/preview -> backup -> local Refresh -> import/apply -> second local Refresh -> verify every requested entry -> write the final report. Metadata-provider sync is not part of this command.
 
 Stable exit codes are:
 
@@ -127,9 +127,9 @@ Stable exit codes are:
 
 The final machine-readable output block contains `RESULT`, `STAGE`, `IMPORTED`, `UPDATED`, `UNRESOLVED`, `REPORT`, and `EXIT_CODE`. Automation must not report success unless `RESULT=PASS`, `EXIT_CODE=0`, and `UNRESOLVED=0`. The `REPORT` path is the durable execution record.
 
-EasyFlix also supports the dedicated .easyflixhandoff extension. A single .easyflixhandoff path passed directly to EasyFlix.exe is treated as the same trusted native import flow, and Add Media Center can explicitly enable or disable a per-user Windows association for that dedicated extension.
+EasyFlix also supports the dedicated .easyflixhandoff extension. A single .easyflixhandoff path passed directly to EasyFlix.exe is treated as the same trusted native import flow, and the Add media page can explicitly enable or disable a per-user Windows association for that dedicated extension.
 
-Never associate EasyFlix with every .txt file. .txt and .json remain supported through Import Media Handoff and --import-handoff, but only .easyflixhandoff receives optional double-click integration.
+Never associate EasyFlix with every .txt file. .txt and .json remain supported through Add media, Import a prepared list, and --import-handoff, but only .easyflixhandoff receives optional double-click integration.
 ## Minimal prompt for a future chat
 
 Send this together with the current downloadable EasyFlix Media Intake AI Handoff and the media/list/files to add:

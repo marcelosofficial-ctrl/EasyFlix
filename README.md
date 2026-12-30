@@ -14,7 +14,9 @@ EasyFlix is a local-first Windows media library for movies, TV and anime. It tur
 - Applies conservative metadata and artwork matching, rejecting weak matches instead of guessing.
 - Tracks playback progress, resume state, Continue Watching, Up Next and Watch History.
 - Supports Favorites / Watchlist plus manual watched and unwatched controls.
-- Provides an Add Media Center and deterministic automation through:
+- Adds a folder by dropping it on the window; posters appear while EasyFlix is still looking through it.
+- Works with the keyboard and screen readers, and follows the Windows settings for animations and contrast themes.
+- Imports prepared lists with titles, descriptions and pictures, in the window or by command:
   `EasyFlix.exe --import-handoff "<handoff-path>"`
 - Supports the dedicated `.easyflixhandoff` file association.
 - Ships as a native per-user Windows installer and a self-contained portable executable.
@@ -28,6 +30,8 @@ Disconnected storage is represented explicitly as Online, Offline or Missing so 
 
 ## Screenshots
 
+The pictures show the current source. The 1.4.0 download below still has the previous design. All titles and artwork are invented.
+
 ### Library
 
 ![EasyFlix library](docs/screenshots/library.jpg)
@@ -35,6 +39,14 @@ Disconnected storage is represented explicitly as Online, Offline or Missing so 
 ### Details
 
 ![EasyFlix details](docs/screenshots/details.jpg)
+
+### First start
+
+![EasyFlix asks where your movies are](docs/screenshots/first-start.jpg)
+
+### Settings
+
+![EasyFlix settings](docs/screenshots/settings.jpg)
 
 ## Download
 
@@ -59,9 +71,9 @@ Verify downloads with `SHA256SUMS.txt`.
 
 The current binaries are not code-signed. Windows may therefore show normal warnings for an unsigned application downloaded from the internet.
 
-## Add Media automation
+## Import a prepared list by command
 
-The GUI and command-line handoff flow share the same trusted backend.
+The Add media page and the command share the same trusted backend.
 
 Canonical flow:
 
