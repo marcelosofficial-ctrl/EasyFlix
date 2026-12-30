@@ -1,94 +1,51 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using System.IO;
+using EasyFlix.Core.Models;
 using EasyFlix.Core.Services;
 
 namespace EasyFlix.App.Services;
 
-public sealed record ApplySummary(int Created, int Updated, int Skipped, string LogPath);
+/// <param name="Failed">Shortcuts Windows did not accept. The others were still made.</param>
+public sealed record ApplySummary(int Created, int Updated, int Skipped, int Missing, int Failed, string LogPath);
 
 public sealed class ShortcutLibraryService
 {
     public ApplySummary Apply(IEnumerable<LibraryAction> plan, string libraryPath, CancellationToken cancellationToken = default)
     {
-        var actions = plan.ToArray();
-        var logRows = new List<object>();
-        var created = 0;
-        var updated = 0;
-        var skipped = 0;
-        var shellType = Type.GetTypeFromProgID("WScript.Shell")
-            ?? throw new PlatformNotSupportedException("Windows Script Host is unavailable.");
-        dynamic shell = Activator.CreateInstance(shellType)!;
-        try
+        var log = new List<(string SourcePath, string ShortcutPath, string Status)>();
+        foreach (var action in plan)
         {
-            foreach (var action in actions)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!File.Exists(action.Item.SourcePath) && !Directory.Exists(action.Item.SourcePath))
-                {
-                    logRows.Add(new { action.Item.SourcePath, action.ShortcutPath, Status = "MissingTarget" });
-                    skipped++;
-                    continue;
-                }
-                Directory.CreateDirectory(Path.GetDirectoryName(action.ShortcutPath)!);
-                dynamic shortcut = shell.CreateShortcut(action.ShortcutPath);
-                try
-                {
-                    var existed = File.Exists(action.ShortcutPath);
-                    var workingDirectory = action.Item.IsFolder
-                        ? action.Item.SourcePath
-                        : Path.GetDirectoryName(action.Item.SourcePath)!;
-                    var description = $"EasyFlix: {action.Item.SuggestedName}";
-                    var desiredIcon = !string.IsNullOrWhiteSpace(action.Item.ArtworkPath) && File.Exists(action.Item.ArtworkPath)
-                        ? $"{action.Item.ArtworkPath},0"
-                        : null;
-                    var needsRefresh = !existed ||
-                        !SamePath(Convert.ToString(shortcut.TargetPath), action.Item.SourcePath) ||
-                        !SamePath(Convert.ToString(shortcut.WorkingDirectory), workingDirectory) ||
-                        !string.Equals(Convert.ToString(shortcut.Description), description, StringComparison.Ordinal) ||
-                        desiredIcon is not null && !string.Equals(Convert.ToString(shortcut.IconLocation), desiredIcon, StringComparison.OrdinalIgnoreCase);
-                    if (!needsRefresh)
-                    {
-                        logRows.Add(new { action.Item.SourcePath, action.ShortcutPath, Status = "Current" });
-                        skipped++;
-                        continue;
-                    }
-                    shortcut.TargetPath = action.Item.SourcePath;
-                    shortcut.WorkingDirectory = workingDirectory;
-                    shortcut.Description = description;
-                    if (desiredIcon is not null) shortcut.IconLocation = desiredIcon;
-                    shortcut.Save();
-                    if (existed) updated++; else created++;
-                    logRows.Add(new { action.Item.SourcePath, action.ShortcutPath, Status = existed ? "Updated" : "Created" });
-                }
-                finally
-                {
-                    if (Marshal.IsComObject(shortcut)) Marshal.FinalReleaseComObject(shortcut);
-                }
-            }
-        }
-        finally
-        {
-            if (Marshal.IsComObject(shell)) Marshal.FinalReleaseComObject(shell);
+            cancellationToken.ThrowIfCancellationRequested();
+            string status;
+            try { status = Apply(action); }
+            catch (Exception ex) when (ex is COMException or ArgumentException or IOException or UnauthorizedAccessException) { status = "Failed: " + ex.Message; }
+            log.Add((action.Item.SourcePath, action.ShortcutPath, status));
         }
 
         var logFolder = Path.Combine(libraryPath, ".reelshelf", "logs");
         Directory.CreateDirectory(logFolder);
         var logPath = Path.Combine(logFolder, $"apply-{DateTime.Now:yyyyMMdd-HHmmss}.json");
-        File.WriteAllText(logPath, JsonSerializer.Serialize(logRows, new JsonSerializerOptions { WriteIndented = true }));
-        return new ApplySummary(created, updated, skipped, logPath);
+        File.WriteAllText(logPath, JsonSerializer.Serialize(log.Select(row => new { row.SourcePath, row.ShortcutPath, row.Status }), new JsonSerializerOptions { WriteIndented = true }));
+        int Count(string status) => log.Count(row => row.Status.StartsWith(status));
+        return new ApplySummary(Count("Created"), Count("Updated"), Count("Current"), Count("MissingTarget"), Count("Failed"), logPath);
     }
 
-    private static bool SamePath(string? left, string? right)
+    private static string Apply(LibraryAction action)
     {
-        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right)) return false;
-        try
-        {
-            return string.Equals(
-                Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+        MediaItem item = action.Item;
+        if (!File.Exists(item.SourcePath) && !Directory.Exists(item.SourcePath)) return "MissingTarget";
+
+        Directory.CreateDirectory(Path.GetDirectoryName(action.ShortcutPath)!);
+        var existed = File.Exists(action.ShortcutPath);
+        var before = existed ? WindowsShortcut.Load(action.ShortcutPath) : null;
+        var wanted = new WindowsShortcut(
+            item.SourcePath,
+            item.IsFolder ? item.SourcePath : Path.GetDirectoryName(item.SourcePath)!,
+            $"EasyFlix: {item.SuggestedName}",
+            File.Exists(item.ArtworkPath) ? item.ArtworkPath : before?.Icon);
+        if (wanted == before) return "Current";
+        wanted.Save(action.ShortcutPath);
+        return existed ? "Updated" : "Created";
     }
 }

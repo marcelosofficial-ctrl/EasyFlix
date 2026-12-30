@@ -321,9 +321,6 @@ public partial class DetailsPage : UserControl
 
     private void Player_Click(object sender, RoutedEventArgs e) => _shell.ShowPlaybackSettings();
 
-    /// <summary>After the player was changed.</summary>
-    public void RefreshPlayer() => _viewModel.FindPlayer();
-
     private async void Heart_Click(object sender, RoutedEventArgs e)
     {
         var next = Heart.IsChecked == true;

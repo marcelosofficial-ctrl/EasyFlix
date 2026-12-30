@@ -44,6 +44,7 @@ public sealed class LocalCatalogRefreshService
     {
         var removed = LibraryFolders.Parse(settings.RemovedRoots);
         _store.HiddenRoots = removed;
+        _store.SkippedFolders = LibraryFolders.Parse(settings.ExcludedPaths);
         return removed;
     }
 

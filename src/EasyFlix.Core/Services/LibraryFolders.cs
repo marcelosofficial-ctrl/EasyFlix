@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using EasyFlix.Core.Models;
 
 namespace EasyFlix.Core.Services;
 
@@ -49,6 +50,32 @@ public static partial class LibraryFolders
     /// <summary>Takes folders off the removed list when a prepared list names files inside them.</summary>
     public static IReadOnlyList<string> Restore(IReadOnlyList<string> removed, IReadOnlyCollection<string> files)
         => removed.Where(folder => !files.Any(file => PathSafety.IsSameOrDescendant(file, folder))).ToArray();
+
+    /// <summary>Why a folder can't go on the list of folders to skip, or null when it can.</summary>
+    public static string? WhyNotSkip(IReadOnlyList<string> folders, IReadOnlyList<string> skipped, string path)
+    {
+        var folder = PathSafety.Normalize(path);
+        if (folders.FirstOrDefault(existing => Same(existing, folder)) is { } same)
+            return $"{same} is one of your folders. Remove it from the list instead.";
+        if (folders.FirstOrDefault(existing => PathSafety.IsSameOrDescendant(existing, folder)) is { } child)
+            return $"This includes {child}, one of your folders. Choose a folder inside it.";
+        if (skipped.FirstOrDefault(old => PathSafety.IsSameOrDescendant(folder, old)) is { } parent)
+            return $"Already skipped with {parent}.";
+        return folders.Any(existing => PathSafety.IsSameOrDescendant(folder, existing))
+            ? null
+            : $"{folder} is not inside one of your folders, so EasyFlix never looks there anyway.";
+    }
+
+    /// <summary>What a folder holds, in one line.</summary>
+    public static string Contents(CatalogRootSummary folder)
+    {
+        var parts = new[] { Count(folder.Movies, "movie", "movies"), Count(folder.TvShows, "show", "shows"), Count(folder.Anime, "anime", "anime") };
+        var text = string.Join(", ", parts.OfType<string>());
+        if (text.Length == 0) return folder.IsOnline ? "No videos found" : "Connect it to see what is inside";
+        return folder.IsOnline ? text : text + ", connect it to play them";
+
+        static string? Count(int number, string one, string many) => number == 0 ? null : $"{number:N0} {(number == 1 ? one : many)}";
+    }
 
     public static IReadOnlyList<string> Effective(
         IEnumerable<string> configured,

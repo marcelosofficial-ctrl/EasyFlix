@@ -8,7 +8,7 @@ public sealed class MediaItem : INotifyPropertyChanged
     private bool _isSelected = true;
     private MediaKind _kind;
     private string _suggestedName = string.Empty;
-    private string _subtitleStatus = "Not audited";
+    private string _subtitleStatus = "Not checked";
     private string _artworkStatus = "Not searched";
     private string? _artworkPath;
 
@@ -35,7 +35,6 @@ public sealed class MediaItem : INotifyPropertyChanged
         _ => "Movie"
     };
     public string SeriesGroup => Kind == MediaKind.Movie ? string.Empty : SeriesTitle;
-    public string SeasonGroup => Kind == MediaKind.Movie ? string.Empty : SeasonLabel;
     public string SubtitleStatus { get => _subtitleStatus; set => SetField(ref _subtitleStatus, value); }
     public string ArtworkStatus { get => _artworkStatus; set => SetField(ref _artworkStatus, value); }
     public string? ArtworkPath { get => _artworkPath; set => SetField(ref _artworkPath, value); }
@@ -57,7 +56,6 @@ public sealed class MediaItem : INotifyPropertyChanged
             OnPropertyChanged(nameof(LibrarySection));
             OnPropertyChanged(nameof(KindLabel));
             OnPropertyChanged(nameof(SeriesGroup));
-            OnPropertyChanged(nameof(SeasonGroup));
         }
     }
 

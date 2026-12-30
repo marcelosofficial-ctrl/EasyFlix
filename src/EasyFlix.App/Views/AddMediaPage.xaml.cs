@@ -98,7 +98,9 @@ public partial class AddMediaPage : UserControl
 
     private static string NameOf(string folder) => Path.GetFileName(folder.TrimEnd('\\')) is { Length: > 0 } name ? name : folder;
 
-    private async void Choose_Click(object sender, RoutedEventArgs e)
+    private async void Choose_Click(object sender, RoutedEventArgs e) => await ChooseAsync();
+
+    public async Task ChooseAsync()
     {
         var dialog = new OpenFolderDialog { Title = "Choose the folder with your movies", Multiselect = true };
         if (dialog.ShowDialog(_shell) == true) await AddAsync(dialog.FolderNames);

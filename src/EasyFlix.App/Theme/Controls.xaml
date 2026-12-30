@@ -259,10 +259,13 @@
                     <Grid>
                         <Border x:Name="Edge" CornerRadius="9" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+                        <TextBlock x:Name="Hint" Text="{TemplateBinding ui:Look.Hint}" Margin="{TemplateBinding Padding}" Foreground="{DynamicResource TextMuted}"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
                         <!-- WPF gives the field's padding to this part by itself. -->
                         <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="ui:Look.IsOn" Value="True"><Setter TargetName="Hint" Property="Visibility" Value="Collapsed"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource LineStrong}"/></Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>

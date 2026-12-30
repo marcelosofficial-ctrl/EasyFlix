@@ -43,6 +43,15 @@ public sealed class PlaybackTextTests
         => Assert.Equal(expected, PlaybackText.Duration(seconds));
 
     [Theory]
+    [InlineData("2026-12-29T08:00", "Today")]
+    [InlineData("2026-12-28T23:59", "Yesterday")]
+    [InlineData("2026-12-24T12:00", "Thursday")]
+    [InlineData("2026-12-22T12:00", "22 December")]
+    [InlineData("2025-12-29T12:00", "29 December 2025")]
+    public void Day_IsSaidTheWayPeopleSayIt(string day, string expected)
+        => Assert.Equal(expected, PlaybackText.Day(DateTime.Parse(day), new DateTime(2026, 12, 29, 21, 0, 0)));
+
+    [Theory]
     [InlineData("Season 1 | E01  Pilot", "Season 1, E01 Pilot")]
     [InlineData("Specials", "Specials")]
     [InlineData(null, "")]

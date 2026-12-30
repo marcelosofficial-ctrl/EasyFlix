@@ -4,12 +4,14 @@ namespace EasyFlix.Core.Tests;
 
 public sealed class ThemeTests
 {
-    // Windows from before the redesign. Each one leaves this list when its page replaces it.
-    private static readonly string[] NotMovedYet =
-    [
-        "ActivityWindow", "MainWindow",
-        "PlaybackHistoryWindow", "PlaybackSettingsWindow", "ProviderSettingsWindow"
-    ];
+    [Fact]
+    public void App_HasOneWindowAndOneDialog()
+    {
+        Assert.Equal(["AppDialog.xaml", "BrowseWindow.xaml"],
+            Screens().Where(file => File.ReadAllText(file).TrimStart('\uFEFF').StartsWith("<Window ")).Select(Path.GetFileName).Order());
+        Assert.Equal([], Directory.EnumerateFiles(Path.Combine(RepositoryRoot.Find(), "src", "EasyFlix.App"), "*.cs", SearchOption.AllDirectories)
+            .Where(file => File.ReadAllText(file).Contains("MessageBox.Show")).Select(Path.GetFileName));
+    }
 
     // WPF starts an animation from the value below the "current" one, so with SetCurrentValue nothing would move.
     [Fact]
@@ -56,6 +58,5 @@ public sealed class ThemeTests
 
     private static IEnumerable<string> Screens() => Directory
         .EnumerateFiles(Path.Combine(RepositoryRoot.Find(), "src", "EasyFlix.App"), "*.xaml", SearchOption.AllDirectories)
-        .Where(file => !Regex.IsMatch(file, @"[\\/](bin|obj)[\\/]"))
-        .Where(file => !NotMovedYet.Contains(Path.GetFileNameWithoutExtension(file)));
+        .Where(file => !Regex.IsMatch(file, @"[\\/](bin|obj)[\\/]"));
 }

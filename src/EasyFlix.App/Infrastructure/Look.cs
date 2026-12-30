@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace EasyFlix.App.Infrastructure;
@@ -15,7 +16,11 @@ public static class Look
     public static readonly DependencyProperty HoverProperty = Register<Brush?>("Hover", null);
 
     /// <summary>Grey text in an empty field.</summary>
-    public static readonly DependencyProperty HintProperty = Register<string?>("Hint", null);
+    public static readonly DependencyProperty HintProperty = DependencyProperty.RegisterAttached("Hint", typeof(string), typeof(Look), new PropertyMetadata((d, _) =>
+    {
+        // A password field does not tell its style that it is empty, so IsOn does.
+        if (d is PasswordBox field) field.PasswordChanged += (_, _) => SetIsOn(field, field.Password.Length > 0);
+    }));
 
     /// <summary>The small number at the end of a sidebar item.</summary>
     public static readonly DependencyProperty CountProperty = Register<string?>("Count", null);

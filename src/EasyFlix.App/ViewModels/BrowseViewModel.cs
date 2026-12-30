@@ -67,6 +67,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     private bool _followsProgress;
     private Task _checking = Task.CompletedTask;
     private string? _metadataProgress;
+    private string? _toolActivity;
 
     public BrowseViewModel()
     {
@@ -184,7 +185,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     public bool IsHome => !IsSearchActive && SelectedSection == "Home";
 
     /// <summary>The quiet line in the sidebar while EasyFlix works in the background.</summary>
-    public string? Activity => _metadataProgress ?? (IsBusy ? "Checking folders" : null);
+    public string? Activity => _metadataProgress ?? _toolActivity ?? (IsBusy ? "Checking folders" : null);
 
     public CatalogTitleSummary? Hero
     {
@@ -273,7 +274,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     public async Task<FoldersAdded> AddFoldersAsync(IReadOnlyList<string> paths, Func<bool>? confirm = null)
     {
         var settings = _settings.Load();
-        IReadOnlyList<string> folders = [.. (await _localRefresh.BuildScanOptionsAsync(_lifetime.Token)).SourceRoots];
+        IReadOnlyList<string> folders = [.. (await FoldersToScanAsync()).SourceRoots];
         IReadOnlyList<string> removed = LibraryFolders.Parse(settings.RemovedRoots);
         var problems = new List<string>();
         foreach (var path in paths)
@@ -292,9 +293,52 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
         return new(paths.Count - problems.Count, Math.Max(0, _allTitles.Count - before), all);
     }
 
+    public Task<ScanOptions> FoldersToScanAsync() => _localRefresh.BuildScanOptionsAsync(_lifetime.Token);
+
+    /// <summary>The folders of the library, in the order of their names.</summary>
+    public async Task<IReadOnlyList<CatalogRootSummary>> LoadFoldersAsync()
+    {
+        var folders = (await FoldersToScanAsync()).SourceRoots;
+        var known = await _store.LoadRootSummariesAsync(_lifetime.Token);
+        return folders
+            .Select(folder => known.FirstOrDefault(root => root.Path.Equals(folder, StringComparison.OrdinalIgnoreCase)) ?? new(folder, false, 0, 0, 0))
+            .OrderBy(folder => folder.Path, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+    }
+
+    /// <summary>Takes a folder out of the library. Its files and what EasyFlix knows about them stay.</summary>
+    /// <returns>Brings the folder back.</returns>
+    public async Task<Func<Task>> RemoveFolderAsync(string path)
+    {
+        var before = _settings.Load();
+        var (folders, removed) = LibraryFolders.Remove([.. (await FoldersToScanAsync()).SourceRoots], LibraryFolders.Parse(before.RemovedRoots), path);
+        await SaveFoldersAsync(settings => settings with { SourceRoots = LibraryFolders.Format(folders), RemovedRoots = LibraryFolders.Format(removed) });
+        return () => SaveFoldersAsync(settings => settings with { SourceRoots = before.SourceRoots, RemovedRoots = before.RemovedRoots });
+    }
+
+    public IReadOnlyList<string> SkippedFolders => LibraryFolders.Parse(_settings.Load().ExcludedPaths);
+
+    /// <returns>Why the folder can't be skipped, or null when it now is.</returns>
+    public async Task<string?> SkipFolderAsync(string path)
+    {
+        var skipped = SkippedFolders;
+        if (LibraryFolders.WhyNotSkip([.. (await FoldersToScanAsync()).SourceRoots], skipped, path) is { } problem) return problem;
+        await SaveFoldersAsync(settings => settings with { ExcludedPaths = LibraryFolders.Format([.. skipped, PathSafety.Normalize(path)]) });
+        return null;
+    }
+
+    public Task StopSkippingAsync(string path)
+        => SaveFoldersAsync(settings => settings with { ExcludedPaths = LibraryFolders.Format(SkippedFolders.Where(folder => folder != path)) });
+
+    private async Task SaveFoldersAsync(Func<AppSettings, AppSettings> change)
+    {
+        _settings.Save(change(_settings.Load()));
+        await RefreshAsync();
+    }
+
     public async Task<bool> CanAddFolderAsync(string path)
         => Directory.Exists(path)
-            && LibraryFolders.Add([.. (await _localRefresh.BuildScanOptionsAsync(_lifetime.Token)).SourceRoots], [], path).Added;
+            && LibraryFolders.Add([.. (await FoldersToScanAsync()).SourceRoots], [], path).Added;
 
     private static string? WhyEmpty(string path)
     {
@@ -458,6 +502,12 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
             _metadataBusy = false;
             ShowMetadataProgress(null);
         }
+    }
+
+    public void ShowToolActivity(string? text)
+    {
+        _toolActivity = text;
+        OnPropertyChanged(nameof(Activity));
     }
 
     private void ShowMetadataProgress(string? text)

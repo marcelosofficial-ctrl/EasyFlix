@@ -2,36 +2,20 @@ namespace EasyFlix.Core.Tests;
 
 public sealed class LibraryMaintenanceBrowseRefreshContractTests
 {
+    // The library used to be checked when the maintenance window closed. Now it is checked when a step ends.
     [Fact]
-    public void BrowseReconcilesLibraryAfterMaintenanceCloses()
+    public void LibraryIsCheckedAgainAfterAToolRan()
     {
-        var root = FindRepositoryRoot();
-        var path = Path.Combine(root, "src", "EasyFlix.App", "BrowseWindow.xaml.cs");
-        var source = File.ReadAllText(path);
-        var start = source.IndexOf("private async void Library_Click", StringComparison.Ordinal);
-        var end = source.IndexOf("private void Place(", start, StringComparison.Ordinal);
-
+        var tools = RepositoryRoot.Read("src", "EasyFlix.App", "ViewModels", "LibraryToolsViewModel.cs");
+        var start = tools.IndexOf("private async Task RunAsync(", StringComparison.Ordinal);
         Assert.True(start >= 0);
-        Assert.True(end > start);
-        var handler = source[start..end];
-        Assert.Contains("LibraryMaintenanceWindow", handler);
-        Assert.Contains("ShowDialog()", handler);
-        Assert.Contains("await _viewModel.RefreshAsync();", handler);
-        Assert.True(
-            handler.IndexOf("ShowDialog()", StringComparison.Ordinal)
-            < handler.IndexOf("await _viewModel.RefreshAsync();", StringComparison.Ordinal));
+
+        var run = tools[start..tools.IndexOf("\n    }", start, StringComparison.Ordinal)];
+        Assert.True(run.IndexOf("await step(", StringComparison.Ordinal) is > 0 and var step
+            && step < run.IndexOf("await _library.RefreshAsync();", StringComparison.Ordinal));
     }
 
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "EasyFlix.slnx")))
-                return directory.FullName;
-            directory = directory.Parent;
-        }
-        throw new DirectoryNotFoundException("EasyFlix repository root not found.");
-    }
+    [Fact]
+    public void ToolsNeverSaveTheFolderList()
+        => Assert.DoesNotContain("SourceRoots =", RepositoryRoot.Read("src", "EasyFlix.App", "ViewModels", "LibraryToolsViewModel.cs"));
 }
-

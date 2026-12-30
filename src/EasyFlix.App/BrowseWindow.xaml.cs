@@ -23,6 +23,8 @@ public partial class BrowseWindow : Window
     private readonly HomePage _home;
     private readonly LibraryPage _library;
     private readonly AddMediaPage _addMedia;
+    private readonly HistoryPage _history;
+    private readonly SettingsPage _settings;
     private readonly DispatcherTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(6) };
     private Action? _messageAction;
     private FrameworkElement? _openedFrom;
@@ -40,6 +42,8 @@ public partial class BrowseWindow : Window
         _home = new HomePage(this, _viewModel);
         _library = new LibraryPage(this, _viewModel);
         _addMedia = new AddMediaPage(this, _viewModel);
+        _history = new HistoryPage(this, _viewModel);
+        _settings = new SettingsPage(this, _viewModel);
         PageHost.Child = _home;
 
         _viewModel.Said += message => Say(message);
@@ -99,12 +103,6 @@ public partial class BrowseWindow : Window
 
     public void ShowPage(AppPage page)
     {
-        if (page is AppPage.History or AppPage.Settings)
-        {
-            OpenOldWindow(page);
-            return;
-        }
-
         CloseTitle(restore: false);
         ClearSearch(focus: false);
         _page = page;
@@ -117,42 +115,12 @@ public partial class BrowseWindow : Window
         MoveMarker(animate: true);
     }
 
-    // Until these three have their pages.
-    private void OpenOldWindow(AppPage page)
-    {
-        foreach (var item in NavItems()) item.IsChecked = Equals(item.Tag, _page.ToString());
-        if (page == AppPage.History) History_Click(this, new RoutedEventArgs());
-        else
-        {
-            var menu = new ContextMenu { PlacementTarget = Sidebar, Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse };
-            foreach (var (name, open) in new (string, RoutedEventHandler)[] { ("Library tools", Library_Click), ("Update artwork", async (_, _) => await _viewModel.SyncMetadataAsync()) })
-            {
-                var item = new MenuItem { Header = name };
-                item.Click += open;
-                menu.Items.Add(item);
-            }
-            menu.IsOpen = true;
-        }
-    }
-
-    private async void History_Click(object sender, RoutedEventArgs e)
-    {
-        new PlaybackHistoryWindow(_viewModel.Store) { Owner = this }.ShowDialog();
-        await _viewModel.RefreshFavoritesAsync();
-        await _viewModel.RefreshContinueWatchingAsync();
-        await _viewModel.RefreshUpNextAsync();
-    }
-
-    private async void Library_Click(object sender, RoutedEventArgs e)
-    {
-        new LibraryMaintenanceWindow { Owner = this }.ShowDialog();
-        await _viewModel.RefreshAsync();
-    }
-
     private UserControl PageFor(AppPage page) => page switch
     {
         AppPage.Home when _viewModel.HasTitles => _home,
         AppPage.Home or AppPage.AddMedia => _addMedia,
+        AppPage.History => _history,
+        AppPage.Settings => _settings,
         _ => _library
     };
 
@@ -345,9 +313,11 @@ public partial class BrowseWindow : Window
 
     public void ShowPlaybackSettings()
     {
-        new PlaybackSettingsWindow { Owner = this }.ShowDialog();
-        OpenedTitle?.RefreshPlayer();
+        ShowPage(AppPage.Settings);
+        _settings.ShowPlayers();
     }
+
+    public Task ChooseFoldersAsync() => _addMedia.ChooseAsync();
 
     // ---- Dropping files on the window ----
 

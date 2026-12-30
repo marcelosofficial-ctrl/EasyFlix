@@ -19,7 +19,10 @@ public sealed class CatalogStore
     /// <summary>Folders the user took out of the library. Their files stay in the catalog but are never returned.</summary>
     public IReadOnlyCollection<string> HiddenRoots { get; set; } = [];
 
-    /// <summary>SQL condition that is true for files outside <see cref="HiddenRoots"/>. Alias is the MediaFile alias.</summary>
+    /// <summary>Folders inside the library that EasyFlix must not look into. What it once found there is never returned.</summary>
+    public IReadOnlyCollection<string> SkippedFolders { get; set; } = [];
+
+    /// <summary>SQL condition that is true for files outside <see cref="HiddenRoots"/> and <see cref="SkippedFolders"/>. Alias is the MediaFile alias.</summary>
     private string Shown(SqliteCommand command, string alias)
     {
         var names = new List<string>();
@@ -29,7 +32,16 @@ public sealed class CatalogStore
             command.Parameters.AddWithValue(names[^1], PathSafety.Normalize(root));
         }
 
-        return names.Count == 0 ? "1 = 1" : $"{alias}.RootPath COLLATE NOCASE NOT IN ({string.Join(", ", names)})";
+        var shown = names.Count == 0 ? "1 = 1" : $"{alias}.RootPath COLLATE NOCASE NOT IN ({string.Join(", ", names)})";
+        var skipped = 0;
+        foreach (var folder in SkippedFolders)
+        {
+            var name = $"$skipped{skipped++}";
+            command.Parameters.AddWithValue(name, PathSafety.Normalize(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar);
+            shown += $" AND SUBSTR({alias}.Path, 1, LENGTH({name})) <> {name} COLLATE NOCASE";
+        }
+
+        return shown;
     }
 
     private const string FavoriteFieldName = "favorite";
@@ -271,7 +283,7 @@ public sealed class CatalogStore
                 UNION
                 SELECT RootPath FROM MediaFile WHERE TRIM(RootPath) <> ''
             ) roots
-            LEFT JOIN MediaFile f ON f.RootPath = roots.Path
+            LEFT JOIN MediaFile f ON f.RootPath = roots.Path AND {Shown(command, "f")}
             LEFT JOIN MediaTitle t ON t.Id = f.TitleId
             GROUP BY roots.Path
             ORDER BY roots.Path COLLATE NOCASE;
@@ -730,23 +742,12 @@ public sealed class CatalogStore
             (!double.IsFinite(durationSeconds.Value) || durationSeconds.Value <= 0))
             throw new ArgumentOutOfRangeException(nameof(durationSeconds));
 
-        await InitializeAsync(cancellationToken);
-        await using var connection = await OpenAsync(cancellationToken);
-        using var transaction = connection.BeginTransaction();
-        await ExecuteAsync(connection, transaction, """
-            INSERT INTO PlaybackProgress(MediaFileId, PositionSeconds, DurationSeconds, UpdatedUtc)
-            VALUES($id, $position, $duration, $updated)
-            ON CONFLICT(MediaFileId) DO UPDATE SET
+        await WriteProgressAsync(mediaFileId, positionSeconds, durationSeconds, DateTimeOffset.UtcNow, """
+            UPDATE SET
                 PositionSeconds = excluded.PositionSeconds,
                 DurationSeconds = excluded.DurationSeconds,
-                UpdatedUtc = excluded.UpdatedUtc;
-            """, cancellationToken,
-            ("$id", mediaFileId),
-            ("$position", positionSeconds),
-            ("$duration", durationSeconds),
-            ("$updated", DateTimeOffset.UtcNow.ToString("O")));
-        transaction.Commit();
-        ProgressChanged?.Invoke();
+                UpdatedUtc = excluded.UpdatedUtc
+            """, cancellationToken);
     }
 
     public async Task<(double PositionSeconds, double? DurationSeconds)?> LoadPlaybackProgressAsync(
@@ -795,6 +796,29 @@ public sealed class CatalogStore
         while (await reader.ReadAsync(cancellationToken))
             result[reader.GetString(0)] = (reader.GetDouble(1), reader.IsDBNull(2) ? null : reader.GetDouble(2));
         return result;
+    }
+
+    /// <summary>Undoes a removal, with the old date. Progress saved since then wins.</summary>
+    public Task RestorePlaybackProgressAsync(PlaybackProgressEntry entry, CancellationToken cancellationToken = default)
+        => WriteProgressAsync(entry.MediaFileId, entry.PositionSeconds, entry.DurationSeconds, entry.UpdatedUtc, "NOTHING", cancellationToken);
+
+    private async Task WriteProgressAsync(
+        string mediaFileId, double positionSeconds, double? durationSeconds, DateTimeOffset updatedUtc, string onConflict, CancellationToken cancellationToken)
+    {
+        await InitializeAsync(cancellationToken);
+        await using var connection = await OpenAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
+        await ExecuteAsync(connection, transaction, $"""
+            INSERT INTO PlaybackProgress(MediaFileId, PositionSeconds, DurationSeconds, UpdatedUtc)
+            VALUES($id, $position, $duration, $updated)
+            ON CONFLICT(MediaFileId) DO {onConflict};
+            """, cancellationToken,
+            ("$id", mediaFileId),
+            ("$position", positionSeconds),
+            ("$duration", durationSeconds),
+            ("$updated", updatedUtc.ToString("O")));
+        transaction.Commit();
+        ProgressChanged?.Invoke();
     }
 
     public async Task DeletePlaybackProgressAsync(

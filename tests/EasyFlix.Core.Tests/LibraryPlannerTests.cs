@@ -29,6 +29,37 @@ public sealed class LibraryPlannerTests
     }
 
     [Fact]
+    public void SeasonsOfDifferentShows_GetTheirOwnShortcut()
+    {
+        MediaItem Season(string show, string name) => new()
+        {
+            SourcePath = $@"D:\TV\{show}\{name}", SourceRoot = @"D:\TV", OriginalName = name, Quality = "1080p", IsFolder = true,
+            Kind = MediaKind.TvShow, SeriesTitle = show, SeasonLabel = name, SuggestedName = name, VideoCount = 8
+        };
+
+        var plan = new LibraryPlanner().BuildPlan(
+            [Season("Harbor Lights", "Season 01"), Season("Undertow", "Season 01"), Season("Undertow", "Undertow Season 02")], @"C:\Library");
+
+        Assert.Equal(
+            ["Harbor Lights Season 01.lnk", "Undertow Season 01.lnk", "Undertow Season 02.lnk"],
+            plan.Select(action => Path.GetFileName(action.ShortcutPath)));
+    }
+
+    [Fact]
+    public void TwoFilesWithTheSameName_DoNotShareAShortcut()
+    {
+        MediaItem Movie(string folder) => new()
+        {
+            SourcePath = $@"D:\{folder}\Vesper.mkv", SourceRoot = @"D:\", OriginalName = "Vesper.mkv", Quality = "1080p",
+            Kind = MediaKind.Movie, SuggestedName = folder == "C" ? "" : "Vesper (2022)", VideoCount = 1
+        };
+
+        var plan = new LibraryPlanner().BuildPlan([Movie("A"), Movie("B"), Movie("C")], @"C:\Library");
+
+        Assert.Equal(["Vesper (2022).lnk", "Vesper (2022) (2).lnk", "Vesper.mkv.lnk"], plan.Select(action => Path.GetFileName(action.ShortcutPath)));
+    }
+
+    [Fact]
     public void OmitsUnselectedItems()
     {
         var item = new MediaItem

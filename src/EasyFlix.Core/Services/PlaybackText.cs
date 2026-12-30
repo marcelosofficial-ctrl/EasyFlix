@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace EasyFlix.Core.Services;
@@ -32,6 +33,14 @@ public static partial class PlaybackText
             var (hours, rest) => $"{hours} h {rest} min"
         };
     }
+
+    public static string Day(DateTime day, DateTime now) => (now.Date - day.Date).Days switch
+    {
+        0 => "Today",
+        1 => "Yesterday",
+        > 1 and < 7 => day.ToString("dddd", CultureInfo.InvariantCulture),
+        _ => day.ToString(day.Year == now.Year ? "d MMMM" : "d MMMM yyyy", CultureInfo.InvariantCulture)
+    };
 
     public static string Position(double seconds)
     {
