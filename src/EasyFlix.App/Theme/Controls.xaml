@@ -67,9 +67,9 @@
     <ControlTemplate x:Key="ButtonTemplate" TargetType="ButtonBase">
         <ui:Pressable IsDown="{TemplateBinding IsPressed}">
             <Grid>
-                <Border CornerRadius="9" Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+                <Border CornerRadius="9" Background="{TemplateBinding Background}"/>
                 <ui:Reveal CornerRadius="9" Shown="{TemplateBinding IsMouseOver}" Background="{TemplateBinding ui:Look.Hover}"/>
+                <Border CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource Edge}"/>
                 <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}"
                             HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center">
                     <TextBlock x:Name="Glyph" Style="{StaticResource Icon}" Text="{TemplateBinding ui:Look.Icon}" FontSize="{TemplateBinding ui:Look.IconSize}" Margin="0,0,10,0"/>
@@ -95,7 +95,6 @@
         <Setter Property="Background" Value="{DynamicResource Fill}"/>
         <Setter Property="ui:Look.Hover" Value="{DynamicResource Hover}"/>
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
-        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="Padding" Value="14,0"/>
         <Setter Property="FontSize" Value="13.5"/>
@@ -150,7 +149,9 @@
                     <ui:Pressable IsDown="{TemplateBinding IsPressed}">
                         <Grid Background="Transparent">
                             <ui:Reveal CornerRadius="8" Shown="{TemplateBinding IsMouseOver}" Background="{DynamicResource Hover}"/>
-                            <ui:Reveal CornerRadius="8" Shown="{TemplateBinding ui:Look.IsOn}" Background="{DynamicResource Fill}"/>
+                            <ui:Reveal CornerRadius="8" Shown="{TemplateBinding ui:Look.IsOn}" Background="{DynamicResource Fill}">
+                                <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Edge}"/>
+                            </ui:Reveal>
                             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
                     </ui:Pressable>

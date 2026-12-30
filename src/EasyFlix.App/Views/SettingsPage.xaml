@@ -46,7 +46,7 @@
                                                 </StackPanel>
                                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="17" Foreground="{DynamicResource TextMuted}" Margin="0,0,14,0"/>
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Style="{StaticResource Label}" FontSize="14" Text="{Binding Path}" ToolTip="{Binding Path}"/>
+                                                    <TextBlock Style="{StaticResource Label}" FontSize="14" Text="{Binding Path, Converter={x:Static local:ShortPath.Converter}}" ToolTip="{Binding Path}"/>
                                                     <TextBlock Style="{StaticResource Caption}" Text="{Binding Converter={x:Static local:FolderContents.Converter}}" Margin="0,3,0,0"/>
                                                 </StackPanel>
                                             </DockPanel>
@@ -91,7 +91,7 @@
                                                 <DockPanel Margin="0,8,-6,0">
                                                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ui:Look.Icon="&#xE711;" ui:Look.IconSize="12" Click="StopSkipping_Click"
                                                             ToolTip="Stop skipping" AutomationProperties.Name="{Binding StringFormat=Stop skipping {0}}"/>
-                                                    <TextBlock Text="{Binding}" ToolTip="{Binding}" FontSize="13" Foreground="{DynamicResource TextSoft}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Converter={x:Static local:ShortPath.Converter}}" ToolTip="{Binding}" FontSize="13" Foreground="{DynamicResource TextSoft}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                                 </DockPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -123,7 +123,7 @@
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Style="{StaticResource Label}" FontSize="14" Text="{Binding Name}"/>
                                                 <TextBlock Style="{StaticResource Note}" Text="{Binding About}" Margin="0,3,0,0"/>
-                                                <TextBlock Style="{StaticResource Caption}" Text="{Binding Place}" ToolTip="{Binding Place}" Margin="0,3,0,0"/>
+                                                <TextBlock Style="{StaticResource Caption}" Text="{Binding Place, Converter={x:Static local:ShortPath.Converter}}" ToolTip="{Binding Place}" Margin="0,3,0,0"/>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>

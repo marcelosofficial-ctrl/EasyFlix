@@ -42,7 +42,7 @@
                 <Grid>
                     <Grid x:Name="Scene" ClipToBounds="True">
                         <Grid.RenderTransform><TranslateTransform x:Name="Parallax"/></Grid.RenderTransform>
-                        <ui:Artwork x:Name="Backdrop" Anchor="1" SoftOnly="True"/>
+                        <ui:Artwork x:Name="Backdrop" Anchor="1" SoftOnly="True" UnderText="True"/>
                         <Rectangle Fill="{DynamicResource ArtworkSide}"/>
                         <Rectangle Fill="{DynamicResource ArtworkBottom}"/>
                     </Grid>

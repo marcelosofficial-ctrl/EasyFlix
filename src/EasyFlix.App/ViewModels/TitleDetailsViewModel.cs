@@ -120,12 +120,15 @@ public sealed class TitleDetailsViewModel(CatalogStore store, CatalogTitleSummar
             return [new(details.MovieFiles.Count == 1 ? "File" : "Versions",
                 details.MovieFiles.Select(file => new PlayableEntry(file, "", Path.GetFileNameWithoutExtension(file.Path), About(file), ProblemOf(file))).ToArray())];
 
-        return details.Seasons.Where(season => season.Episodes.Count > 0).Select(season =>
+        var filled = details.Seasons.Where(season => season.Episodes.Count > 0).ToArray();
+        return filled.SelectMany(season =>
         {
             var twice = season.Episodes.GroupBy(episode => (episode.EpisodeNumber, episode.DisplayTitle)).Where(same => same.Count() > 1).Select(same => same.Key).ToHashSet();
-            return new DetailsSeason(season.Label, season.Episodes.Select(episode => new PlayableEntry(
-                episode.File, episode.EpisodeNumber?.ToString() ?? "", episode.DisplayTitle,
-                twice.Contains((episode.EpisodeNumber, episode.DisplayTitle)) ? About(episode.File) : null, ProblemOf(episode.File))).ToArray());
+            return EpisodeRanges.Split(season.Episodes, episode => episode.EpisodeNumber).Select(part => new DetailsSeason(
+                part.Range.Length == 0 ? season.Label : filled.Length == 1 ? part.Range : $"{season.Label}, {part.Range}",
+                part.Items.Select(episode => new PlayableEntry(
+                    episode.File, episode.EpisodeNumber?.ToString() ?? "", episode.DisplayTitle,
+                    twice.Contains((episode.EpisodeNumber, episode.DisplayTitle)) ? About(episode.File) : null, ProblemOf(episode.File))).ToArray()));
         }).ToArray();
     }
 
@@ -135,7 +138,7 @@ public sealed class TitleDetailsViewModel(CatalogStore store, CatalogTitleSummar
     private static string About(CatalogMediaFileSummary file)
         => file.SizeBytes is not > 0 ? file.Quality : $"{file.Quality}, {(file.SizeBytes >= 1L << 30 ? $"{file.SizeBytes.Value / (double)(1L << 30):0.0} GB" : $"{Math.Max(1, file.SizeBytes.Value >> 20)} MB")}";
 
-    private static string? Count(int count, string word) => count switch { 0 => null, 1 => $"1 {word}", _ => $"{count} {word}s" };
+    private static string? Count(int count, string word) => count switch { 0 => null, 1 => $"1 {word}", _ => $"{count:N0} {word}s" };
 
     public async Task RefreshProgressAsync()
     {

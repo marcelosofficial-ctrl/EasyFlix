@@ -10,9 +10,9 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type local:HistoryRow}">
             <DockPanel MaxWidth="820" HorizontalAlignment="Left" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={x:Static local:RowWidth.Converter}}">
-                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ui:Look.Icon="&#xE711;" ui:Look.IconSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                <Button DockPanel.Dock="Right" TabIndex="2" Style="{StaticResource IconButton}" ui:Look.Icon="&#xE711;" ui:Look.IconSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
                         Click="Remove_Click" ToolTip="Remove from history" AutomationProperties.Name="{Binding Title.DisplayTitle, StringFormat=Remove {0} from history}"/>
-                <Button x:Name="Open" Style="{StaticResource PictureButton}" Click="Open_Click" Margin="-10,0,0,0" AutomationProperties.Name="{Binding Spoken}">
+                <Button x:Name="Open" TabIndex="1" Style="{StaticResource PictureButton}" Click="Open_Click" Margin="-10,0,0,0" AutomationProperties.Name="{Binding Spoken}">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Grid Background="Transparent">

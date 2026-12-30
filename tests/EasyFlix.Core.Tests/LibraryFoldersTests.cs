@@ -199,4 +199,11 @@ public sealed class LibraryFoldersTests : IDisposable
     }
 
     public void Dispose() => TestDatabase.Delete(_folder, Path.Combine(_folder, "catalog.db"));
+
+    [Theory]
+    [InlineData(@"D:\Movies", @"D:\Movies")]
+    [InlineData(@"C:\Users\Someone\Videos\Collection\Old recordings\Movies", @"C:\…\Videos\Collection\Old recordings\Movies")]
+    [InlineData(@"\\nas\media\family\archive\from the old computer\TV Shows", @"\\nas\media\…\from the old computer\TV Shows")]
+    [InlineData(@"D:\Recordings\A folder with a really long name that does not fit on its own", @"D:\…\A folder with a really long name that does not fit on its own")]
+    public void Short_KeepsTheEndOfAPath(string path, string expected) => Assert.Equal(expected, LibraryFolders.Short(path));
 }

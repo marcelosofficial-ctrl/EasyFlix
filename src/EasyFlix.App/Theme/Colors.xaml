@@ -21,6 +21,8 @@
     <SolidColorBrush x:Key="MainHover" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="OnMain" Color="#0B0D13"/>
     <SolidColorBrush x:Key="Fill" Color="#1FFFFFFF"/>
+    <!-- Outline of buttons and of what is selected. Only contrast themes need one, there fills are invisible. -->
+    <SolidColorBrush x:Key="Edge" Color="Transparent"/>
     <SolidColorBrush x:Key="Hover" Color="#0FFFFFFF"/>
     <SolidColorBrush x:Key="Selected" Color="#17FFFFFF"/>
     <SolidColorBrush x:Key="Track" Color="#4DFFFFFF"/>

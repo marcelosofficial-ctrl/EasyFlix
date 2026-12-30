@@ -12,7 +12,7 @@
             <Setter Property="Width" Value="46"/>
             <Setter Property="Height" Value="36"/>
             <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextSoft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="ui:Look.Hover" Value="{DynamicResource Fill}"/>
             <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
             <Setter Property="Template">
@@ -43,6 +43,7 @@
                   RadioButton.Click="Nav_Click" RadioButton.Checked="Nav_Checked" SizeChanged="Sidebar_SizeChanged">
                 <Border x:Name="Marker" Height="38" VerticalAlignment="Top" CornerRadius="9" Background="{DynamicResource Selected}">
                     <Border.RenderTransform><TranslateTransform x:Name="MarkerPlace"/></Border.RenderTransform>
+                    <Border CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource Edge}"/>
                 </Border>
                 <DockPanel LastChildFill="False">
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,42,0,16" Height="28">

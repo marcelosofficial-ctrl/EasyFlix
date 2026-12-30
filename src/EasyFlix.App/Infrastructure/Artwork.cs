@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using EasyFlix.Core.Services;
 
 namespace EasyFlix.App.Infrastructure;
 
@@ -20,6 +21,8 @@ public sealed class Artwork : FrameworkElement
         nameof(Anchor), typeof(double), typeof(Artwork), new FrameworkPropertyMetadata(0.5, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty SoftOnlyProperty = DependencyProperty.Register(
         nameof(SoftOnly), typeof(bool), typeof(Artwork), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty UnderTextProperty = DependencyProperty.Register(
+        nameof(UnderText), typeof(bool), typeof(Artwork), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty FailedProperty = DependencyProperty.Register(
         nameof(Failed), typeof(bool), typeof(Artwork), new PropertyMetadata(false));
 
@@ -54,6 +57,8 @@ public sealed class Artwork : FrameworkElement
     public double Anchor { get => (double)GetValue(AnchorProperty); set => SetValue(AnchorProperty, value); }
     /// <summary>For a background next to its own poster: shows the soft copy without the poster on top.</summary>
     public bool SoftOnly { get => (bool)GetValue(SoftOnlyProperty); set => SetValue(SoftOnlyProperty, value); }
+    /// <summary>Darkens a bright picture just enough for the title and the window buttons on top of it.</summary>
+    public bool UnderText { get => (bool)GetValue(UnderTextProperty); set => SetValue(UnderTextProperty, value); }
     /// <summary>True when there is no readable picture, so the card can show the name instead.</summary>
     public bool Failed { get => (bool)GetValue(FailedProperty); private set => SetValue(FailedProperty, value); }
 
@@ -87,6 +92,7 @@ public sealed class Artwork : FrameworkElement
         {
             context.DrawImage(picture.Sharp, Cover(picture.Sharp, slot));
         }
+        if (UnderText && picture.Shade > 0) context.DrawRectangle(Frozen(Color.FromArgb((byte)(picture.Shade * 255), 0, 0, 0)), null, slot);
         context.Pop();
     }
 
@@ -194,7 +200,8 @@ public sealed class Artwork : FrameworkElement
 }
 
 /// <param name="Soft">A tiny copy that fills the slot behind a picture that should not be cropped.</param>
-public sealed record ArtworkPicture(BitmapSource Sharp, BitmapSource? Soft)
+/// <param name="Shade">How much black white text on this picture needs.</param>
+public sealed record ArtworkPicture(BitmapSource Sharp, BitmapSource? Soft, double Shade)
 {
     public long Bytes => Size(Sharp) + (Soft is null ? 0 : Size(Soft));
     private static long Size(BitmapSource image) => (long)image.PixelWidth * image.PixelHeight * Math.Max(8, image.Format.BitsPerPixel) / 8;
@@ -287,7 +294,7 @@ public static class ArtworkCache
             var fitWidth = (double)width / frame.PixelWidth;
             var fitHeight = (double)height / frame.PixelHeight;
             var sharp = Resize(file, frame, whole ? Math.Min(fitWidth, fitHeight) : Math.Max(fitWidth, fitHeight), gray);
-            return new ArtworkPicture(sharp, whole ? Soften(sharp) : null);
+            return new ArtworkPicture(sharp, whole ? Soften(sharp) : null, PictureShade.For(Tiny(sharp, 24).Pixels));
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or NotSupportedException
             or ArgumentException or InvalidOperationException or OverflowException or System.Runtime.InteropServices.COMException)
@@ -329,12 +336,7 @@ public static class ArtworkCache
     {
         const int tinyWidth = 14, scale = 6;
         const double softness = 0.9;
-        var tiny = new FormatConvertedBitmap(
-            new TransformedBitmap(image, new ScaleTransform((double)tinyWidth / image.PixelWidth, (double)tinyWidth / image.PixelWidth)),
-            PixelFormats.Bgr32, null, 0);
-        var (width, height) = (tiny.PixelWidth, tiny.PixelHeight);
-        var from = new byte[width * height * 4];
-        tiny.CopyPixels(from, width * 4, 0);
+        var (from, width, height) = Tiny(image, tinyWidth);
 
         var (outWidth, outHeight) = (width * scale, height * scale);
         var to = new byte[outWidth * outHeight * 4];
@@ -360,6 +362,15 @@ public static class ArtworkCache
         var soft = BitmapSource.Create(outWidth, outHeight, 96, 96, PixelFormats.Bgr32, null, to, outWidth * 4);
         soft.Freeze();
         return soft;
+    }
+
+    private static (byte[] Pixels, int Width, int Height) Tiny(BitmapSource image, int width)
+    {
+        var scale = Math.Min(1, (double)width / image.PixelWidth);
+        var tiny = new FormatConvertedBitmap(new TransformedBitmap(image, new ScaleTransform(scale, scale)), PixelFormats.Bgr32, null, 0);
+        var pixels = new byte[tiny.PixelWidth * tiny.PixelHeight * 4];
+        tiny.CopyPixels(pixels, tiny.PixelWidth * 4, 0);
+        return (pixels, tiny.PixelWidth, tiny.PixelHeight);
     }
 
     /// <summary>A finished copy in memory that any thread may use.</summary>

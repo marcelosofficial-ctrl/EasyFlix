@@ -1,7 +1,10 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using EasyFlix.App.Services;
@@ -10,6 +13,14 @@ using EasyFlix.Core.Models;
 using Microsoft.Win32;
 
 namespace EasyFlix.App.Views;
+
+/// <summary>The height of the page without its margins, but never too little for a few rows.</summary>
+public sealed class TableHeight : IValueConverter
+{
+    public static readonly TableHeight Converter = new();
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is double height ? Math.Max(440, height - 52) : 440d;
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
 
 /// <summary>Covers, subtitles and shortcuts for the files themselves: one button for everything, the single steps in a menu.</summary>
 public partial class LibraryTools : UserControl
@@ -83,8 +94,16 @@ public partial class LibraryTools : UserControl
         }
     }
 
-    private void Files_KeyDown(object sender, KeyEventArgs e)
+    private void Table_KeyDown(object sender, KeyEventArgs e)
     {
+        // Arrow keys move inside a table. Tab leaves it, or it would stop at every cell.
+        if (e.Key == Key.Tab && e.OriginalSource is DataGridCell or ToggleButton)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) (LogTab.IsChecked == true ? LogTab : FilesTab).Focus();
+            else ChangeShortcuts.Focus();
+            e.Handled = true;
+            return;
+        }
         if (e.Key != Key.Space || e.OriginalSource is not DataGridCell || Rows.FirstOrDefault() is not { } first) return;
         _tools.Select(Rows, !first.IsSelected);
         e.Handled = true;

@@ -133,7 +133,7 @@ public sealed class LibraryToolsViewModel : INotifyPropertyChanged
         var found = await _scanner.ScanAsync(options, cancellationToken: cancel);
         foreach (var item in _items) item.PropertyChanged -= Item_Changed;
         _items.Clear();
-        foreach (var item in found)
+        foreach (var item in found.OrderBy(item => item.Kind).ThenBy(item => item.ToString(), StringComparer.CurrentCultureIgnoreCase))
         {
             item.PropertyChanged += Item_Changed;
             _items.Add(item);
@@ -151,7 +151,7 @@ public sealed class LibraryToolsViewModel : INotifyPropertyChanged
         {
             cancel.ThrowIfCancellationRequested();
             var item = selected[index];
-            Status = $"Checking subtitles, {index + 1:N0} of {selected.Length:N0}: {NameOf(item)}";
+            Status = $"Checking subtitles, {index + 1:N0} of {selected.Length:N0}: {item}";
             item.SubtitleStatus = (await _probe.AuditAsync(item, cancellationToken: cancel)).Summary;
         }
         Status = $"Subtitles checked for {Items(selected.Length)}. Nothing was changed.";
@@ -164,7 +164,7 @@ public sealed class LibraryToolsViewModel : INotifyPropertyChanged
         {
             cancel.ThrowIfCancellationRequested();
             var item = selected[index];
-            Status = $"Looking for covers, {index + 1:N0} of {selected.Length:N0}: {NameOf(item)}";
+            Status = $"Looking for covers, {index + 1:N0} of {selected.Length:N0}: {item}";
             await _artwork.SearchAndCacheAsync(item, ShortcutFolder, cancel);
             await Task.Delay(200, cancel);
         }
@@ -251,7 +251,7 @@ public sealed class LibraryToolsViewModel : INotifyPropertyChanged
             {
                 cancel.ThrowIfCancellationRequested();
                 var item = selected[index];
-                Status = $"Step 1 of 4: covers, {index + 1:N0} of {selected.Length:N0}: {NameOf(item)}";
+                Status = $"Step 1 of 4: covers, {index + 1:N0} of {selected.Length:N0}: {item}";
                 try
                 {
                     await _artwork.SearchAndCacheAsync(item, ShortcutFolder, cancel);
@@ -275,7 +275,7 @@ public sealed class LibraryToolsViewModel : INotifyPropertyChanged
                 {
                     cancel.ThrowIfCancellationRequested();
                     var item = selected[index];
-                    Status = $"Step 2 of 4: subtitles, {index + 1:N0} of {selected.Length:N0}: {NameOf(item)}";
+                    Status = $"Step 2 of 4: subtitles, {index + 1:N0} of {selected.Length:N0}: {item}";
                     try
                     {
                         item.SubtitleStatus = (await _probe.AuditAsync(item, cancellationToken: cancel)).Summary;
@@ -394,8 +394,6 @@ public sealed class LibraryToolsViewModel : INotifyPropertyChanged
         => $"{shortcuts.Created:N0} shortcuts created, {shortcuts.Updated:N0} repaired, {shortcuts.Skipped:N0} already right"
             + (shortcuts.Missing > 0 ? $", {shortcuts.Missing:N0} not connected" : string.Empty)
             + (shortcuts.Failed > 0 ? $", {shortcuts.Failed:N0} failed (see {shortcuts.LogPath})" : string.Empty);
-
-    private static string NameOf(MediaItem item) => item.SeriesGroup.Length > 0 ? $"{item.SeriesTitle}, {item.SuggestedName}" : item.SuggestedName;
 
     private static string Items(int count) => count == 1 ? "1 item" : $"{count:N0} items";
 

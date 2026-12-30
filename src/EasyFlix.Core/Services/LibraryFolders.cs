@@ -77,6 +77,20 @@ public static partial class LibraryFolders
         static string? Count(int number, string one, string many) => number == 0 ? null : $"{number:N0} {(number == 1 ? one : many)}";
     }
 
+    /// <summary>A path that fits a row. The end tells folders apart, so the middle goes.</summary>
+    public static string Short(string path)
+    {
+        const int fits = 48;
+        if (path.Length <= fits) return path;
+        var root = Path.GetPathRoot(path) ?? string.Empty;
+        var parts = path[root.Length..].Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 2) return path;
+        var start = root.TrimEnd('\\') + @"\…";
+        var end = @"\" + parts[^1];
+        for (var i = parts.Length - 2; i > 0 && start.Length + end.Length + parts[i].Length + 1 <= fits; i--) end = @"\" + parts[i] + end;
+        return start + end;
+    }
+
     public static IReadOnlyList<string> Effective(
         IEnumerable<string> configured,
         IReadOnlyCollection<string> known,

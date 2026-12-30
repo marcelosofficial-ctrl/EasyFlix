@@ -34,6 +34,8 @@ public sealed class MediaItem : INotifyPropertyChanged
         MediaKind.Anime => "Anime",
         _ => "Movie"
     };
+    /// <summary>Also what a screen reader says for its row.</summary>
+    public override string ToString() => SeriesGroup.Length > 0 ? $"{SeriesTitle}, {SuggestedName}" : SuggestedName;
     public string SeriesGroup => Kind == MediaKind.Movie ? string.Empty : SeriesTitle;
     public string SubtitleStatus { get => _subtitleStatus; set => SetField(ref _subtitleStatus, value); }
     public string ArtworkStatus { get => _artworkStatus; set => SetField(ref _artworkStatus, value); }

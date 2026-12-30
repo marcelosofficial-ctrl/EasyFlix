@@ -27,6 +27,13 @@ public sealed class FolderContents : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
+public sealed class ShortPath : IValueConverter
+{
+    public static readonly ShortPath Converter = new();
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is string path ? LibraryFolders.Short(path) : string.Empty;
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
 /// <summary>Folders, player, keys and library tools.</summary>
 public partial class SettingsPage : UserControl
 {
@@ -102,7 +109,7 @@ public partial class SettingsPage : UserControl
         {
             var bringBack = await _library.RemoveFolderAsync(folder.Path);
             AddFolder.Focus();
-            _shell.Say($"{folder.Path} was removed from EasyFlix.", "Undo", async () => await TryAsync("The folder could not be brought back.", bringBack));
+            _shell.Say($"{LibraryFolders.Short(folder.Path)} was removed from EasyFlix.", "Undo", async () => await TryAsync("The folder could not be brought back.", bringBack));
         });
     }
 
@@ -115,7 +122,7 @@ public partial class SettingsPage : UserControl
         await TryAsync("The folder could not be saved.", async () =>
         {
             if (await _library.SkipFolderAsync(dialog.FolderName) is { } problem) _shell.Say(problem);
-            else _shell.Say($"{dialog.FolderName} is skipped from now on.");
+            else _shell.Say($"{LibraryFolders.Short(dialog.FolderName)} is skipped from now on.");
         });
     }
 

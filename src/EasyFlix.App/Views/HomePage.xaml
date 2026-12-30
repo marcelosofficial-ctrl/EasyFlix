@@ -14,8 +14,8 @@
                 <Grid x:Name="Feature" Height="490" ClipToBounds="True" MouseLeave="Feature_MouseLeave">
                     <Grid x:Name="Art">
                         <Grid.RenderTransform><TranslateTransform x:Name="Parallax"/></Grid.RenderTransform>
-                        <Grid x:Name="LayerA"><ui:Artwork Anchor="0.86"/></Grid>
-                        <Grid x:Name="LayerB" Opacity="0"><ui:Artwork Anchor="0.86"/></Grid>
+                        <Grid x:Name="LayerA"><ui:Artwork Anchor="0.86" UnderText="True"/></Grid>
+                        <Grid x:Name="LayerB" Opacity="0"><ui:Artwork Anchor="0.86" UnderText="True"/></Grid>
                     </Grid>
                     <Rectangle Fill="{DynamicResource ArtworkSide}"/>
                     <Rectangle Fill="{DynamicResource ArtworkBottom}"/>
@@ -37,7 +37,7 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="Picks" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,30,48">
-                        <ui:CardList x:Name="Dots" ToggleButton.Checked="Dot_Checked" AutomationProperties.Name="Featured titles" Focusable="False" VerticalAlignment="Center">
+                        <ui:CardList x:Name="Dots" ToggleButton.Checked="Dot_Checked" AutomationProperties.Name="Featured titles" Focusable="False" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" VerticalAlignment="Center">
                             <ui:CardList.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ui:CardList.ItemsPanel>
                             <ui:CardList.ItemTemplate>
                                 <DataTemplate><RadioButton Style="{StaticResource Dot}" AutomationProperties.Name="{Binding DisplayTitle, StringFormat=Show {0}}"/></DataTemplate>
