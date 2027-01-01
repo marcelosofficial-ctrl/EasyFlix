@@ -23,7 +23,7 @@ public sealed class CatalogStore
     public IReadOnlyCollection<string> SkippedFolders { get; set; } = [];
 
     /// <summary>SQL condition that is true for files outside <see cref="HiddenRoots"/> and <see cref="SkippedFolders"/>. Alias is the MediaFile alias.</summary>
-    private string Shown(SqliteCommand command, string alias)
+    internal string Shown(SqliteCommand command, string alias)
     {
         var names = new List<string>();
         foreach (var root in HiddenRoots)
@@ -70,6 +70,9 @@ public sealed class CatalogStore
     }
 
     private const string FavoriteFieldName = "favorite";
+
+    /// <summary>SQL condition for one whole film, with the aliases f for MediaFile and t for MediaTitle.</summary>
+    internal static readonly string IsFilm = $"f.EpisodeId IS NULL AND t.Kind <> {(int)MediaKind.TvShow}";
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -251,6 +254,13 @@ public sealed class CatalogStore
                 FOREIGN KEY (TitleId) REFERENCES MediaTitle(Id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS FileLength (
+                MediaFileId TEXT NOT NULL PRIMARY KEY,
+                SizeBytes INTEGER NULL,
+                Seconds REAL NULL,
+                FOREIGN KEY (MediaFileId) REFERENCES MediaFile(Id) ON DELETE CASCADE
+            );
+
             CREATE INDEX IF NOT EXISTS IX_Season_TitleId ON Season(TitleId);
             CREATE INDEX IF NOT EXISTS IX_Episode_SeasonId ON Episode(SeasonId);
             CREATE INDEX IF NOT EXISTS IX_MediaFile_TitleId ON MediaFile(TitleId);
@@ -262,6 +272,7 @@ public sealed class CatalogStore
             INSERT OR IGNORE INTO SchemaInfo(Version, AppliedUtc) VALUES (1, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
             """;
             await command.ExecuteNonQueryAsync(cancellationToken);
+            await TicketBook.OpenBookAsync(connection, cancellationToken);
             _initialized = true;
         }
         finally
@@ -550,6 +561,7 @@ public sealed class CatalogStore
             await ExecuteAsync(connection, transaction, """
                 UPDATE OR IGNORE PlaybackProgress SET MediaFileId = $present WHERE MediaFileId = $gone;
                 DELETE FROM PlaybackProgress WHERE MediaFileId = $gone;
+                UPDATE Ticket SET MediaFileId = $present WHERE MediaFileId = $gone;
                 UPDATE MediaFile SET AddedUtc = MIN(AddedUtc, (SELECT AddedUtc FROM MediaFile WHERE Id = $gone)) WHERE Id = $present;
                 DELETE FROM AudioTrack WHERE MediaFileId = $gone;
                 DELETE FROM SubtitleTrack WHERE MediaFileId = $gone;
@@ -928,6 +940,9 @@ public sealed class CatalogStore
     /// <summary>Raised after progress was saved or removed, on whatever thread did it.</summary>
     public event Action? ProgressChanged;
 
+    /// <summary>Raised when a film was watched to the end, on the thread of its player.</summary>
+    public event Action<Ticket>? TicketPrinted;
+
     /// <summary>The saved place of every file of a title.</summary>
     public async Task<IReadOnlyDictionary<string, (double PositionSeconds, double? DurationSeconds)>> LoadTitleProgressAsync(
         string titleId,
@@ -961,6 +976,8 @@ public sealed class CatalogStore
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         using var transaction = connection.BeginTransaction();
+        var ticket = onConflict == "NOTHING" ? null
+            : await TicketBook.PrintAsync(connection, transaction, mediaFileId, positionSeconds, durationSeconds, updatedUtc, cancellationToken);
         await ExecuteAsync(connection, transaction, $"""
             INSERT INTO PlaybackProgress(MediaFileId, PositionSeconds, DurationSeconds, UpdatedUtc)
             VALUES($id, $position, $duration, $updated)
@@ -972,6 +989,7 @@ public sealed class CatalogStore
             ("$updated", updatedUtc.ToString("O")));
         transaction.Commit();
         ProgressChanged?.Invoke();
+        if (ticket is not null) TicketPrinted?.Invoke(ticket);
     }
 
     public async Task DeletePlaybackProgressAsync(
@@ -990,16 +1008,16 @@ public sealed class CatalogStore
         ProgressChanged?.Invoke();
     }
 
-    public async Task<int> DeleteAllPlaybackProgressAsync(
+    /// <summary>Clears the history, and the tickets with it.</summary>
+    public async Task DeleteAllPlaybackProgressAsync(
         CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM PlaybackProgress;";
-        var removed = await command.ExecuteNonQueryAsync(cancellationToken);
+        command.CommandText = "DELETE FROM PlaybackProgress; DELETE FROM Ticket;";
+        await command.ExecuteNonQueryAsync(cancellationToken);
         ProgressChanged?.Invoke();
-        return removed;
     }
 
     public Task<IReadOnlyList<UpNextEntry>> LoadUpNextAsync(
@@ -1487,7 +1505,7 @@ public sealed class CatalogStore
         return connection;
     }
 
-    private static async Task ExecuteAsync(
+    internal static async Task ExecuteAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,
         string sql,

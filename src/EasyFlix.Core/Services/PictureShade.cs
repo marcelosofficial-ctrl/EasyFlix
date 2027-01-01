@@ -21,7 +21,7 @@ public static class PictureShade
         return most;
     }
 
-    private static double Light(byte red, byte green, byte blue, double shade)
+    internal static double Light(byte red, byte green, byte blue, double shade)
         => 0.2126 * Linear(red, shade) + 0.7152 * Linear(green, shade) + 0.0722 * Linear(blue, shade);
 
     private static double Linear(byte value, double shade)
