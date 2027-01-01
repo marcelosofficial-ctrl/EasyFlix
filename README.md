@@ -11,9 +11,15 @@ EasyFlix is a local-first Windows media library for movies, TV and anime. It tur
 - Browses Movies, TV and Anime from existing local folders without reorganizing the source files.
 - Keeps removable and offline media represented instead of dropping titles when a drive disconnects.
 - Uses a rebuildable SQLite catalog while the filesystem remains the source of truth.
-- Applies conservative metadata and artwork matching, rejecting weak matches instead of guessing.
-- Tracks playback progress, resume state, Continue Watching, Up Next and Watch History.
+- Finds posters, backdrops and descriptions by itself (TMDB for movies with your free key, TVmaze for shows, AniList for anime). Only a sure match is taken; the rest become a question with pictures to choose from.
+- Gives phone and camera videos a picture from the video itself, shown as a photo print. They are never looked up online.
+- Tracks playback progress, resume state, Continue Watching, Up Next and Watch History. A renamed or moved file keeps its place.
+- Leaves a cinema ticket for every movie you finish, with a line for who was there.
+- Picks a movie for you that fits the evening: any length, under 1 h 30 or under 2 h.
 - Supports Favorites / Watchlist plus manual watched and unwatched controls.
+- Moves to another PC with one file: titles, pictures, favorites, places and tickets, also when the drives have other letters there.
+- Keeps a daily copy of the library (the last seven) and offers it if the library file is ever damaged.
+- Looks for a new version when you ask it to, and installs only the published file (SHA-256 checked).
 - Adds a folder by dropping it on the window; posters appear while EasyFlix is still looking through it.
 - Works with the keyboard and screen readers, and follows the Windows settings for animations and contrast themes.
 - Imports prepared lists with titles, descriptions and pictures, in the window or by command:
@@ -39,6 +45,14 @@ The pictures show the current source. The 1.4.0 download below still has the pre
 ### Details
 
 ![EasyFlix details](docs/screenshots/details.jpg)
+
+### Tickets
+
+![A paper ticket for every finished movie](docs/screenshots/tickets.jpg)
+
+### Pick for me
+
+![EasyFlix picks a movie for tonight](docs/screenshots/pick.jpg)
 
 ### First start
 
@@ -177,3 +191,7 @@ dotnet build EasyFlix.slnx -c Release
 ## License
 
 EasyFlix source code is released under the MIT License. See [LICENSE](LICENSE).
+
+Two fonts are included under the SIL Open Font License 1.1, with their license files next to them in `src/EasyFlix.App/Assets/Fonts`: [League Gothic](https://github.com/google/fonts/tree/main/ofl/leaguegothic) by The League Gothic Project Authors, and [Nanum Pen Script](https://github.com/google/fonts/tree/main/ofl/nanumpenscript) by NHN Corporation.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Show information from TVmaze is licensed under CC BY-SA.

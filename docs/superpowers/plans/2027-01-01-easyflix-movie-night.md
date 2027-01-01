@@ -25,37 +25,37 @@
 
 ### 1. Names
 Files: `MediaNameParser.cs`, `LibraryIdentityHeuristics.cs`, `MediaScanner.cs`, `CatalogSnapshotBuilder.cs`, new `HomeVideo.cs`; test `NameListTests.cs` with the 96 names as `names.tsv`.
-- [ ] The list as one test per name, through `MediaScanner` and `CatalogSnapshotBuilder` on empty dummy files. See the 47 fail.
-- [ ] One reader for title and year; folder context ends at the added folder; home videos by name.
-- [ ] Favorites, pictures and matches move to the new title id in `ReplaceOnlineRootAsync` (test: old id, new id, both).
+- [x] The list as one test per name, through `MediaScanner` and `CatalogSnapshotBuilder` on empty dummy files. See the 47 fail.
+- [x] One reader for title and year; folder context ends at the added folder; home videos by name.
+- [x] Favorites, pictures and matches move to the new title id in `ReplaceOnlineRootAsync` (test: old id, new id, both).
 
 ### 2. Places
 Files: `PlaybackLauncher.cs`, `PlaybackProgressPolicy.cs`, `CatalogStore.cs`, `CatalogReconciler.cs`.
-- [ ] `PlaybackProgressPolicy.EndPosition(last, duration)`: the end only when the last place is near it.
-- [ ] A new file with the same size and change date as exactly one missing file takes over its place, and the old entry goes.
-- [ ] A root that is gone after the scan is marked offline.
+- [x] `PlaybackProgressPolicy.EndPosition(last, duration)`: the end only when the last place is near it.
+- [x] A new file with the same size and change date as exactly one missing file takes over its place, and the old entry goes.
+- [x] A root that is gone after the scan is marked offline.
 
 ### 3. Daily copy
 Files: new `LibraryCopies.cs` in Core, `App.xaml.cs`.
-- [ ] One copy per day, seven kept, one per new version; `NewestGood()`; offered when the library is damaged.
+- [x] One copy per day, seven kept, one per new version; `NewestGood()`; offered when the library is damaged.
 
 ### 4. Posters by themselves
 Files: `CatalogMetadataEnrichmentService.cs`, `MetadataMatchPolicy.cs`, new `AniListArtworkProvider.cs`, new table `LookupState`, `BrowseViewModel.cs`, `SettingsPage`, `DetailsPage`.
-- [ ] A wrong year is never a sure match. AniList for anime. 30 days of rest after no match.
-- [ ] Runs after each folder check, in the background, stops with the window; switch in Settings; credits.
-- [ ] "Which one is it?" with up to three pictures.
+- [x] A wrong year is never a sure match. AniList for anime. 30 days of rest after no match.
+- [x] Runs after each folder check, in the background, stops with the window; switch in Settings; credits.
+- [x] "Which one is it?" with up to three pictures.
 
 ### 5. Movie night
 Files: new `Assets/Fonts`, `Views/StartupIdent`, `Views/PickPage`, `Views/LightsDown`, `Views/TicketView`, `HistoryPage`, `HomePage`, `AddMediaPage`, `Cards.xaml`; new table `Ticket`.
-- [ ] Each scene, its still version, keyboard and screen reader text. Pictures before and after.
+- [x] Each scene, its still version, keyboard and screen reader text. Pictures before and after.
 
 ### 6. Another PC and updates
 Files: new `LibraryFile.cs`, new `UpdateCheck.cs`, `SettingsPage`.
-- [ ] Save, bring in, new drive letters; never keys (test).
-- [ ] Newest release, SHA-256, start on click only.
+- [x] Save, bring in, new drive letters; never keys (test).
+- [x] Newest release, SHA-256, start on click only.
 
 ### 7. One pass over the folders
-- [ ] The scan reads each folder once and hands size and date on. Measured with 5,000 files before and after.
+- [x] The scan reads each folder once and hands size and date on. Measured with 5,000 files before and after.
 
 ### 8. Proof
-- [ ] Whole suite, real app with dummy media, libraries of 1.4.0, review of the whole branch, docs, push.
+- [x] Whole suite, real app with dummy media, libraries of 1.4.0, review of the whole branch, docs, push.

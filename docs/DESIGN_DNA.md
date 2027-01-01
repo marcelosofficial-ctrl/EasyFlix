@@ -114,6 +114,18 @@ When Windows animations are turned off, movement goes away and only short fades 
 
 Use ease-out motion for entering/stabilizing states. Keep navigation responsive while the animation runs.
 
+### Scenes
+
+EasyFlix 1.5 has a few moments with more light. They follow the same rules and have rules of their own:
+
+- a scene belongs to something the user does: the opening, the room going dark before a film, the ticket after it, the shuffle of the picker, a new poster sliding over its name;
+- it plays once and then rests; nothing loops, and only `Transform` and `Opacity` move;
+- it takes its colour from the poster on screen, never from a palette of its own;
+- a click or a key ends it at once, and it never delays what the user asked for by more than 0.9 s;
+- with Windows animations off it is a still picture or does not appear; with a contrast theme the dark room does not appear;
+- big titles are set in League Gothic, handwriting on tickets and photo prints in Nanum Pen Script. Everything else stays in the Windows font;
+- paper (tickets, photo prints) is for things that belong to the user's evening, never for buttons or settings.
+
 ## 6. Layering and hierarchy
 
 EasyFlix works because it uses clear depth rather than many visual effects.
