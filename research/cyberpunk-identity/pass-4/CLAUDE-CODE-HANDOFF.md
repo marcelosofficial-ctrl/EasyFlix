@@ -1,169 +1,216 @@
-# Claude Code handoff: build the "Broadcast Punch" intro and roll out the TV logo
+# Claude Code handoff: EasyFlix OPEN, CLOSE and PLAYER animations, plus the CRT logo
 
-Audience: the EasyFlix Claude Code chat on the owner's Windows PC.
-Source of truth: this file, then `IDENTITY-GUIDE.md`, `storyboard/` and `logo/final-tv/brand-geometry.json`.
-The research behind every number is in `pass-1` to `pass-3`; you should not need to redo it.
-
-Tags: VERIFIED = checked against a source or the repo (main `a567b94`), INFERRED = design decision, NOT RUN = nobody has run it yet.
+**Version 2** (round 2, 2027-01-01). It replaces version 1, the TV "Broadcast Punch" spec, which is still in git history at `5fa775a`.
+- **Audience:** the EasyFlix Claude Code chat on the owner's Windows PC.
+- **Sources of truth, in order:** this file, `IDENTITY-GUIDE.md`, `../storyboard-v2/` (frames plus `FRAMES.md` per version), `../logo/final-crt/brand-geometry.json` and `../round-2/ROUND-2-REPORT.md`.
+- You should not need to redo any research.
+- **Tags:** VERIFIED = checked against a source or the repo (main `a567b94`). INFERRED = design decision. NOT RUN = nobody has run it yet.
 
 ## 0. Before you start
 
-- [ ] **Owner's yes on the logo.** T2 "Broadcast" is the logo and T3 "Breakout" is the key frame. If he hasn't confirmed, build the intro with T2 and keep the icon swap (section 7) for last.
-- [ ] **Branch.** Create a new branch off the current `main`, e.g. `build/broadcast-intro`. Don't work on this research branch. Don't touch other workers' branches, in particular `build/movie-night-2027-01-01`.
-- [ ] **Read the startup code first** (VERIFIED on `a567b94`):
-  - `src/EasyFlix.App/App.xaml.cs`: the `--import-handoff` CLI path returns before any window exists; `FirstRunWindow` is a modal dialog before `BrowseWindow`.
-  - `src/EasyFlix.App/BrowseWindow.xaml`, `StartupOverlay` (line ~610): a `Border` at Panel.ZIndex 100 holding a StackPanel with the old tile mark, wordmark, tagline and an indeterminate ProgressBar.
-  - `src/EasyFlix.App/BrowseWindow.xaml.cs`, `BrowseWindow_ContentRendered`: `Dispatcher.Yield`, then `await _viewModel.InitializeAsync()`, a 240 ms fade of the overlay, then deferred personalization.
-- [ ] **Check the startup packet's rules** on `research/easyflix-premium-startup-ident-2027-01-01` (`a6b7d5e`). Section 3 below resolves the clash between them and the owner's 2.2 s request. Follow section 3.
-- [ ] **Skills.** Load `emil-design-eng` and `apple-design` for motion judgement. Nothing needs installing for the build itself (section 8).
+- [ ] **Owner's intent, in his words.** See `round-2/ROUND-2-REPORT.md`. Key points:
+  - The animation is a distraction while the app loads.
+  - The app must be fully loaded when it appears.
+  - It must not feel long.
+  - He wants lots of chromatic aberration.
+  - It must work like the Netflix N zoom.
+- [ ] **Branch.** Create a new branch off the current `main`, e.g. `build/crt-intro`. Don't work on the research branch or other workers' branches (e.g. `build/movie-night-2027-01-01`). If that branch has been merged into `main` by the time you start, read its playback and startup changes first.
+- [ ] **Read the code you will touch** (VERIFIED on `a567b94`):
+  - `App.xaml.cs`: the `--import-handoff` CLI returns before any window exists; `FirstRunWindow` is modal before `BrowseWindow`.
+  - `BrowseWindow.xaml`, `StartupOverlay` (~line 610): a Border at ZIndex 100.
+  - `BrowseWindow.xaml.cs`:
+    - `BrowseWindow_ContentRendered`: `Dispatcher.Yield` → `await _viewModel.InitializeAsync()` → a 240 ms fade → deferred personalization.
+    - `Closed +=` (~line 58) stops timers and disposes the view model.
+  - `TitleDetailsWindow.xaml.cs:250`: `await _playbackLauncher.LaunchAsync(...)`, the single call site that starts playback (mpv, VLC or the Windows default).
+- [ ] **Skills.** Load `emil-design-eng` and `apple-design` for motion judgement.
+- [ ] **Logo approval.** The owner approved "Broadcast", reworked as the CRT monitor. Before swapping the app icon (section 8), show him `logo/final-crt/` once more.
 
 ## 1. What to build
 
-This replaces the overlay's static content with the Broadcast Punch intro. The storyboard is `storyboard/frame-00 … frame-08`, and `storyboard/FRAMES.md` describes each frame. The recorded result should match those frames.
-1. A retro TV (the new logo) powers on.
-2. Play rays charge in its screen.
-3. The play button flies out at the camera.
-4. The camera flies into its rays.
-5. The app appears inside the rays.
-6. The rays spread past the window edge.
-7. The app settles, clean.
+| Version | Trigger | Length | Storyboard |
+|---|---|---|---|
+| **OPEN** | `BrowseWindow` first render | 1,650 ms when the app is ready by 1,000 ms; otherwise it holds in the ray storm until ready | `storyboard-v2/open/` (10 frames) |
+| **CLOSE** | User closes `BrowseWindow` | 650 ms | `storyboard-v2/close/` (6 frames) |
+| **PLAYER** | Pressing Play in `TitleDetailsWindow` | 380 ms, in parallel with the launch | `storyboard-v2/player/` (4 frames) |
 
-## 2. Architecture (INFERRED, XAML-first)
+## 2. Architecture (INFERRED)
 
-**No new NuGet packages.** Every effect is vector layers, transforms and one `OpacityMask`. Chromatic split is three copies of the same geometry (cyan, then magenta, then white on top), offset in X. This works in software rendering (Tier 0 and RDP) and keeps you off the ps_3_0 path: WPF's software renderer supports only PS 2.0 (VERIFIED, Microsoft Learn; see `pass-2/research-intro.md` §7).
+**Vector layers, transforms, one OpacityMask, and one tiny pixel shader.** No new NuGet packages.
+- `Startup/IntroHost.xaml(.cs)`: a `UserControl` that plays any of the three versions. OPEN goes inside `StartupOverlay`, replacing its StackPanel. CLOSE and PLAYER use the same control in a top-most overlay `Grid` of the window they run in.
+- `EasyFlix.Core/Startup/IntroTimeline.cs`: **pure math**, `Evaluate(version, ms, mode)` returning an `IntroSample` record of every animated value. Unit-test it in `tests/EasyFlix.Core.Tests`; that project references Core only (VERIFIED).
+- `Startup/IntroScene.cs`: applies a sample to the visuals.
+- `Startup/ChannelSplitEffect.cs` + `ChannelSplit.fx`: the **only** shader (section 5). **ps_2_0**, so it runs in software rendering too. WPF's software renderer supports only PS 2.0 (VERIFIED, Microsoft Learn; `pass-2/research-intro.md` §7).
+- `Assets/Brand/Crt.xaml`: the CRT mark as a `DrawingImage` built from `brand-geometry.json`. Every shape is a rect, polygon or circle with linear or radial gradients. Each prism bar must be its own element, because they animate separately.
 
-New files (suggested):
-- `src/EasyFlix.App/Startup/BroadcastIntro.xaml(.cs)`: a `UserControl` placed inside `StartupOverlay`, replacing the StackPanel.
-- `src/EasyFlix.App/Startup/IntroScene.cs`: applies a timeline sample to the visuals.
-- `src/EasyFlix.Core/Startup/IntroTimeline.cs`: **pure math**. `IntroSample Evaluate(double ms, IntroMode mode)` returns every animated value at time `ms`. It lives in Core so `tests/EasyFlix.Core.Tests` can test it; that test project references Core only (VERIFIED).
-- `src/EasyFlix.App/Assets/Brand/`: the new mark as XAML. Convert `logo/final-tv/*.svg` by hand from `brand-geometry.json`; the shapes are rects, polygons, lines, circles and gradients. Inkscape "Save as XAML" also works. Put the wordmark in as `Path` data, copied from `wordmark.svg`.
+**Scene layers, back to front:**
 
-**Layers, back to front:**
-
-| # | Layer | Content |
+| # | Layer | Notes |
 |---|---|---|
-| 0 | Existing shell | Untouched. Add a `ScaleTransform` on its root, driven 1.04 → 1.00 in the spread beat only. |
-| 1 | `Plate` | `Rectangle`, `#05060A`, full size. `OpacityMask` = `RayHoles`: a `DrawingBrush` with `GeometryGroup FillRule=EvenOdd` of the full rect plus the 9 ray bars, so the bars are holes. Set it only from t = 1,300 ms. Give the brush `RenderOptions.CachingHint=Cache`, because tile brushes redraw every frame otherwise (VERIFIED). |
-| 2 | `RayField` | 9 full-width bars. Each is a `Grid` of 3 `Rectangle`s (cyan, magenta, white), plus top and bottom edge lines for the fringe after punch-through. One shared `ScaleTransform` handles the zoom. |
-| 3 | `SpeedLines` | 48 radial `Line`s (seeded positions), one opacity. |
-| 4 | `VhsBand` | One 70 px band: `Rectangle` with a small noise `ImageBrush` (`TileMode=None`; tiling isn't hardware accelerated, VERIFIED), translated in Y. |
-| 5 | `Tv` | Drawing of T2 in a `Viewbox`, centre (W/2, H/2 − 40), 300 px tall at 1080p. It holds `ScreenRays` (7 bars × 3 copies, clipped to the screen geometry), `PowerLine` and `SteelSweep` (gradient rect, animated stop offsets). |
-| 6 | `Flyer` | The play button: 7 bars × 3 copies, plus 2 ghost copies (cyan 50% and violet 35%, lagging 30 and 60 ms). `ScaleTransform` + `TranslateTransform`, and a white 1 px rim at 30% for the glass edge. |
-| 7 | `Brand` | Wordmark path + cyan dot, and `StatusLine` TextBlock "Opening your local library…" (from the packet), opacity 0 until the hold state. |
+| 0 | App shell | Existing. Add a `ScaleTransform` on its root for the 1.02 → 1.00 settle. |
+| 1 | `Plate` | `#05060A` rect. From the OVERWHELM beat, `OpacityMask` = a `DrawingBrush` (EvenOdd: full rect plus the gap stripes), so the app shows through the gaps. Set `RenderOptions.CachingHint=Cache`; tile brushes redraw every frame otherwise (VERIFIED). |
+| 2 | `Storm` | 3 parallax groups of spectrum lines (about 80, 120 and 160 `Rectangle`s). Each line gets a `LinearGradientBrush`: its colour, plus a hot white tip on its leading (right) 40 px. Give each group `CacheMode=BitmapCache`, and animate only the group's `TranslateTransform.X` and `ScaleTransform`. Don't animate 360 elements one by one. |
+| 3 | `Camera` | One `ScaleTransform` + `TranslateTransform` on a `Grid` that wraps `Monitor`, `Shards` and `PlayLines`. The "zoom into the colour" is this transform, centred on the play button. |
+| 4 | `Monitor` | The CRT drawing. `ScreenFx` is a clipped `Grid` over the glass: the flicker rect, the roll bar and the crack lines. |
+| 5 | `PlayLines` | 7 prism bars, each a `Grid` of 3 polygons (cyan copy at −x, magenta copy at +x, gradient body), clipped during draw-in by a `RectangleGeometry` whose width animates. During ZOOM each bar swaps to a **bundle of 5 thinner lines** in neighbouring hues (pre-built, opacity cross-fade over 60 ms). That is the Netflix "lines within lines" moment. |
+| 6 | `Shards` | 24 small `Polygon` triangles (light `#96AAD2`, 2 px spectrum stroke), each with a seeded velocity and spin. |
+| 7 | `Brand` | Wordmark `Path` (copy the path data from `logo/final-crt/wordmark.svg`), the cyan dot, and the `StatusLine` TextBlock "Opening your local library…" (from the startup packet). |
 
-**One clock.** `CompositionTarget.Rendering` plus a `Stopwatch`. Each tick, compute `ms` and apply `IntroTimeline.Evaluate(ms)`. The event can fire more than once per frame (VERIFIED), so skip a tick when the `RenderingEventArgs.RenderingTime` hasn't changed. Unsubscribe at the end.
+**Root effect.** `ChannelSplitEffect` goes on the `IntroHost` root. Its two parameters (`Lateral` px, `Radial` %) come from the timeline every frame. Set `Effect = null` whenever both are 0, so there is no shader cost at rest.
 
-**Cache.** `CacheMode = BitmapCache` on `Tv` and on each ray bar's `Grid`. Parent transforms and opacity don't invalidate the cache (VERIFIED). Don't cache `Flyer` while it scales past 4×, or set `RenderAtScale` there.
+**One clock.** `CompositionTarget.Rendering` plus a `Stopwatch`. The event can fire more than once per frame (VERIFIED), so skip a tick when `RenderingEventArgs.RenderingTime` hasn't changed. Unsubscribe at the end.
 
-## 3. Startup integration and lifecycle (INFERRED; keeps the packet's spirit)
+## 3. OPEN: lifecycle and readiness (INFERRED, follows the owner's "distraction while loading")
 
 ```
 ContentRendered:
-  intro.Start()                                  // frame one already shows TV + wordmark (no blank frame)
+  intro.StartOpen()                              // frame one = monitor OFF + wordmark, no blank frame
   await Dispatcher.Yield(Background)             // unchanged
-  var ready = _viewModel.InitializeAsync()       // unchanged call, now not awaited before the intro starts
-  intro.SetReady(ready)                          // intro holds at 500 ms (charged, still) until ready
-  await ready; start hero timer etc. as today
-  await intro.Completion                         // then the existing deferred personalization, unchanged
+  var ready = _viewModel.InitializeAsync()       // same call, started without awaiting first
+  intro.SetReady(ready)
+  await ready; _heroTimer.Start() ...            // unchanged
+  await intro.Completion                         // then the existing deferred personalization
 ```
 
-- **Clock gating:**
-  - Scene time runs 0 → 500 ms (power on and charge) straight away.
-  - At 500 ms it **pauses** until `ready` completes. The paused state is static: no loop, with the status line fading in after 700 ms of wall time.
-  - When ready, it continues 500 → 2,200 ms.
-  - So the reveal adds at most 1.7 s after readiness, and input works 830 ms after readiness (t = 1,330).
-- **Skip:** `PreviewKeyDown` or `PreviewMouseDown` on the window.
-  - If ready, jump scene time to 1,900 ms (settle).
-  - If not ready, drop all effects, hold the static frame, and finish with a 200 ms cross-fade on ready.
-- **Repeat launches:** if a full intro finished in the last 12 hours, use Repeat mode. Scene time starts at 500 once ready, and 500 → 2,200 plays at 1.8× speed (≈ 940 ms). Store `LastFullIntroUtc` in the existing settings record behind `AppSettingsService`; read that class first and add one nullable field.
-- **Reduced motion:** use it when `SystemParameters.ClientAreaAnimation == false` (VERIFIED API), when `RenderCapability.Tier >> 16 == 0`, or when the env var `EASYFLIX_NO_INTRO=1` is set (for tests and recordings). The TV and wordmark are static, with no split, glitch or sound. On ready, a 200 ms opacity cross-fade.
-- **Never touched:** the CLI `--import-handoff` path (no window exists) and `FirstRunWindow` (shown before `BrowseWindow`). Add tests that assert both paths never construct `BroadcastIntro`.
-- **Cleanup at completion:**
-  - Unsubscribe `Rendering` and clear `Plate.OpacityMask`.
-  - Set `CacheMode = null`.
-  - Remove `BroadcastIntro` from the tree.
-  - Set `StartupOverlay.Visibility = Collapsed` and `IsHitTestVisible = false`, as today.
-  - Reset the shell's `ScaleTransform` to identity.
-  - Then nothing from the intro may keep a reference; check with a `WeakReference` in a debug assertion.
-- **Window resize or DPI change during the intro:** all geometry is relative to `ActualWidth`/`ActualHeight`, re-read each tick.
+- **Scene time 0 → 1,000 ms** plays at once.
+- **If the app isn't ready at 1,000 ms**, the scene enters **HOLD**:
+  - The storm keeps drifting: each group translates at a constant 40, 70 and 110 px/s with no new spikes, lateral split fixed at 4 px, and no looped flashes.
+  - After 3 s of HOLD, the status line fades in over the storm at the bottom centre.
+  - When ready, scene time continues 1,000 → 1,650.
+- **If ready earlier**, nothing waits.
+- **The app is only revealed after `InitializeAsync` completes.** That is the owner's "fully loaded".
+- **Skip** (PreviewKeyDown/MouseDown): if ready, jump to 1,450 (reveal). If not ready, jump to HOLD with the split at 0, then reveal on ready.
+- **Compressed mode:** if a full OPEN finished less than 12 h ago, run it with 0–1,000 at 2× speed and the rest at 1.5× (about 930 ms). Store `LastFullIntroUtc` in the existing settings record behind `AppSettingsService`; read that class first and add one nullable field.
+- **Reduced mode:** use it when `SystemParameters.ClientAreaAnimation == false` (VERIFIED API), when `RenderCapability.Tier >> 16 == 0`, or when the env var `EASYFLIX_NO_INTRO=1` is set. The monitor is on with a still prism play: no flicker, no split, no motion. On ready, a 200 ms fade. CLOSE and PLAYER are skipped in this mode.
+- **Never touched:** `--import-handoff` and `FirstRunWindow`. Add tests.
+- **Cleanup:**
+  - Detach `Rendering`, set `Effect = null`, clear the `OpacityMask` and set `CacheMode = null`.
+  - Remove `IntroHost` from the tree; collapse `StartupOverlay` as today.
+  - Reset the shell transform.
+  - Check with a `WeakReference` that nothing from the intro is kept.
 
-## 4. Timeline (scene ms at 60 fps; curves named as in emil-design-eng)
+## 4. Timelines
 
-Split values are in px at 1080p; scale them with window height / 1080. `ease-out` is `cubic-bezier(.23,1,.32,1)`, `ease-in` is `cubic-bezier(.55,0,1,.45)` and `ease-in-out` is `cubic-bezier(.77,0,.175,1)`. Storyboard frames: `storyboard/frame-NN-<ms>.png`.
+Split values are in px at 1080p; scale them by window height / 1080. Curves: `ease-out` = `cubic-bezier(.23,1,.32,1)`, `ease-in` = `cubic-bezier(.55,0,1,.45)`, `ease-in-out` = `cubic-bezier(.77,0,.175,1)`.
 
-| ms | Element | Change | Curve | Split / glitch |
-|---|---|---|---|---|
-| 0 | Tv, Brand | Visible, screen dark, screen glow 45% | — | 0 |
-| 60–200 | PowerLine | Height 0.6 px → full screen height; opacity 1 → 0 at 180–260 | ease-out | **Spike 1**: Tv copies ±6 px for 3 frames at 100–150 |
-| 200–420 | ScreenRays | Opacity 0 → 1; violet bloom behind the screen 0 → 60% | ease-out | split 4 → 10 px; bars 2 and 5 shift ±3 units for 2 frames at 300 and 380 |
-| 250–500 | SteelSweep | Highlight passes across the body (stop offset −0.3 → 1.3) | ease-in-out | — |
-| 500 | (gate) | Pause until `ready` (section 3) | — | hold at split 4 px, still |
-| 500–640 | Brand | Opacity 1 → 0 | ease-out | — |
-| 500–760 | Flyer | Appears at ScreenRays' exact size and place; scale 1 → 11, centre drifts to (W/2 − 300, H/2); ghosts trail | **ease-in** (it accelerates at you) | **Spike 2**: ±32 px for 3 frames at 520–570, plus 10 bars shifted ±70 px for 2 frames |
-| 580–900 | Tv | Scale 1 → 0.86, opacity 1 → 0 | ease-in | ±4 px |
-| 700–900 | Flyer | Radial split: cyan copy scale ×0.97, magenta ×1.03 around the window centre; opacity 1 → 0 at 820–900 | linear | **Spike 3**: row tears ±110 px at 740–790 |
-| 760–1,330 | RayField | Opacity 0 → 1 (760–820); bar fill 0.28 of pitch; layer scale 1 → 1.6 about the centre | ease-in | radial 2.5%; bar X jitter ±60 px, re-seeded every 4th frame |
-| 800–1,250 | SpeedLines | Opacity 0 → 0.6 → 0 | ease-in-out | — |
-| 900–1,200 | VhsBand | Y from −70 to H | linear | band offset +14 px |
-| 1,300–1,380 | Plate mask on; RayField white core opacity 1 → 0 | **Punch-through**: the app shows inside the bars | ease-out | edge fringes 12 px (the one bright frame) |
-| 1,330 | Overlay | `IsHitTestVisible = false`: input reaches the app | — | — |
-| 1,330–1,850 | RayField / RayHoles | Bar fill 0.5 → 1.0 (bars merge; the plate vanishes) | ease-in-out | fringes 12 → 3 px |
-| 1,330–1,900 | Shell | Scale 1.04 → 1.00 (matches the bar velocity at 1,330) | ease-out | — |
-| 1,850–2,200 | Edges | Opacity → 0 | ease-out | 3 → 0 px |
-| 2,200 | — | Cleanup (section 3) | — | clean |
+### OPEN
 
-**Flash budget** (WCAG 2.3.1: max 3 flashes in any 1 s, VERIFIED): the spikes at 100, 520 and 740 ms share one second, which is the limit. The punch-through at 1,300 falls in the next second. Do **not** add more spikes. Use no saturated red. Check by running a luminance-delta test on the recording (section 6).
+| ms | What | Curve | Split (lateral / radial) |
+|---|---|---|---|
+| 0 | Monitor OFF (glass dark, faint violet glow 20%), wordmark 90% | — | 0 |
+| 80–300 | **Flicker on**, inside the glass only. `ScreenFx` opacity pattern 0 → 0.5 → 0.1 → 0.6 → 0.2 (steps at 80/120/170/210/260), a 6%-high bright bar rolling top → bottom, power LED on at 80 | steps | 5 px, spike at 120–170; bars 2 and 5 shift ±2 units |
+| 260–420 | Glass settles to `#07080E` with violet glow 45% | ease-out | 3 |
+| 300–460 | **Light draws in**: `PlayLines` clip width 0 → 100%, left to right (Netflix draws its N in) | ease-out | 3 |
+| 460–600 | **Charged**: bloom behind the screen 0 → 70%, split builds | ease-in | 8 |
+| 560–640 | Brand opacity → 0 | ease-out | — |
+| 600–760 | **Breakout**: `PlayLines` detach and scale 1 → 2.4 toward the camera (centre moves slightly right). At 620 the glass shows 8 crack lines; at 630 `Shards` fly out (0.3 s flight, spin ±360°/s, fade out). The monitor **recoils** scale 1 → 0.96 → 0.98 (spring bounce ≈ 0.2: the one cute beat) and fades out by 820 | ease-in (play), spring (monitor) | **Spike**: 14 px for 3 frames at 630–680 |
+| 700–900 | **Into the colour**: `Camera` scale 1 → 7 centred on the play; at 760 each bar swaps to its 5-line bundle | ease-in | radial 2.5% |
+| 820–1,000 | **Ray storm** in: `Storm` opacity 0 → 1, groups rush left at 2,400, 1,600 and 1,000 px/s, slowing | ease-out | radial 3%; 10% of lines shift ±120 px for 2 frames at 880 |
+| 1,000 | **Gate**: HOLD until ready (section 3) | — | 4 px in HOLD |
+| 1,000–1,200 | **Overwhelm**: storm density and brightness peak; `Plate` mask on, gap stripes 0 → 35% of the height, so the app appears inside the colour | ease-in | 10 px (the bright moment) |
+| 1,200–1,450 | **Reveal**: stripes 35% → 100% (the plate is gone); the last lines streak right and off; the shell scales 1.02 → 1.00 | ease-in-out / ease-out | 10 → 3 |
+| 1,450 | Input on: overlay `IsHitTestVisible = false` | — | — |
+| 1,450–1,650 | Remaining lines fade, split → 0, cleanup | ease-out | 3 → 0 |
 
-## 5. Optional
+### CLOSE (650 ms)
 
-- **Sound:** off by default; no asset yet. If the owner wants it, adapt `tools/make-boot-sound.mjs` from DevRelay-Missions `prep/easyflix-boot-animation`, with the hits at 540 and 1,330. Play with `MediaPlayer`, and never block on it.
-- **ps_2_0 shader for real row tearing on the TV:** only if the layered copies look too clean. Compile with `fxc /T ps_2_0`, check `RenderCapability.IsPixelShaderVersionSupportedInSoftware(2,0)`, and keep the layered version as the fallback.
-- **Blender render** of the TV in true molten steel and glass, for the website hero only (Pass 3, item 4). Not needed for the app.
+**Trigger:** the `BrowseWindow.Closing` override. If this is not a session end (`Application.SessionEnding` not raised), the close is not already playing, and the mode is not reduced: set `e.Cancel = true`, play CLOSE, then call `Close()` again with a flag set. A second close request during the animation closes at once.
 
-## 6. Acceptance criteria
+**Save first:** before playing, make sure everything the current `Closed` handler does can still run afterwards. Don't move saving work *into* the animation. Check for unsaved progress writes first.
 
-All of these must be checked on the owner's PC and reported honestly. Anything not done is NOT RUN.
-1. **Build and tests:** `dotnet build` and `dotnet test` pass. New unit tests on `IntroTimeline` must check:
-   - the values at every beat boundary;
-   - split = 0 at 2,200;
-   - at most 3 spike windows in any 1,000 ms;
-   - Repeat mode ≈ 940 ms;
-   - the reduced mode has no motion values.
-2. **First frame:** time to first painted overlay frame is no worse than `main` (measure with a `Stopwatch` log, 5 cold runs, median).
-3. **Readiness:** with a fast catalog, the app is interactive ≤ 900 ms after `InitializeAsync` completes. With a slow catalog (simulate a 3 s delay in Debug), the TV holds still with the status line and no loop.
-4. **Look:** record 1080p60 with ScreenToGif or OBS. Extract frames at 0, 120, 420, 580, 760, 1,050, 1,330, 1,650 and 2,200 ms with FFmpeg, and put them beside `storyboard/`. The composition, colours and beats should match.
-5. **Smoothness:** ≤ 1 dropped frame per run at 60 Hz on the owner's PC; check with the WPF Performance Suite or a frame-time log.
-6. **Skip:** a key or click at any point lands clean within 300 ms.
-7. **Reduced motion:** with Windows animation effects off, nothing moves except one 200 ms fade.
-8. **Cleanup:** after the intro, the `Rendering` handler is detached and the intro is gone from the visual tree. Memory goes back to its baseline within 5 s.
-9. **Unchanged paths:** `--import-handoff` and first-run behave exactly as before, covered by tests.
-10. **DPI and size:** correct at 100%, 125%, 150% and 200%, and in a window dragged to a second monitor mid-intro.
-11. **Flash check:** no more than 3 large luminance jumps (≥ 10% relative luminance over ≥ 25% of the frame) in any 1 s of the recording.
+| ms | What | Split |
+|---|---|---|
+| 0–200 | Storm lines sweep in from the right over the app (app visible in the gaps, inverse mask); app scales 1 → 0.98 | 6 px |
+| 200–330 | Lines converge into the prism play at centre (`Camera` scale 7 → 1, reverse of OPEN) | radial 2% |
+| 330–450 | The play flies back into the monitor, which fades in whole | 4 |
+| 450–560 | **CRT switch-off**: the glass picture collapses vertically to a 1.5%-high white line (ease-in), the glow flares | 2 |
+| 560–620 | The line shrinks to a dot, which fades | 0 |
+| 620–650 | Window closes | — |
 
-## 7. Logo rollout (after the owner's yes)
+### PLAYER (380 ms)
+
+**Trigger:** in `TitleDetailsWindow`, start the stinger **and** call `_playbackLauncher.LaunchAsync` at the same moment. Never await the stinger before launching; the launch must not be delayed.
+- If the launch fails, cut the stinger at once and show the existing error UI.
+- If the player window appears before 380 ms, finish anyway; the stinger is in EasyFlix's own window.
+
+| ms | What | Split |
+|---|---|---|
+| 0–140 | A spectrum line burst sweeps left → right across the window | 8 px |
+| 140–240 | Full cover; a small prism play shows in the centre for 2 frames | 6 |
+| 240–380 | Lines streak off to the right, revealing the window unchanged (or black, if the design then shows a "Playing" state) | 3 → 0 |
+
+## 5. The ChannelSplit shader (ps_2_0, draft, NOT COMPILED)
+
+```hlsl
+sampler2D input : register(s0);
+float lateral : register(c0);   // offset in UV units (px / width), set per frame
+float radial  : register(c1);   // e.g. 0.025 = 2.5 %
+float4 main(float2 uv : TEXCOORD) : COLOR
+{
+    float2 c = uv - 0.5;
+    float2 uvR = 0.5 + c * (1.0 + radial) + float2(lateral, 0);
+    float2 uvB = 0.5 + c * (1.0 - radial) - float2(lateral, 0);
+    float4 o = tex2D(input, uv);
+    o.r = tex2D(input, uvR).r;
+    o.b = tex2D(input, uvB).b;
+    return o;
+}
+```
+
+- Compile: `fxc /T ps_2_0 /E main /Fo ChannelSplit.ps ChannelSplit.fx`. This needs the Windows SDK; see `pass-3`.
+- Wrap it in a `ShaderEffect` with two `PixelShaderConstantCallback` properties.
+- It uses 3 texture reads and a few math operations, well inside ps_2_0.
+- Because it shifts R and B channels, colours fringe red and blue at edges. Our spectrum lines already carry the cyan/magenta look, so this adds the "glitch lens" on top. **Don't** put it on the app shell after the reveal.
+
+## 6. Performance and safety
+
+- **First paint:** the time to the first painted overlay frame must be no worse than `main`. Measure 5 cold runs and take the median.
+- **Frame rate:** at most 1 dropped frame per run at 60 Hz on the owner's PC. The storm groups are cached bitmaps, and only the group transforms move.
+- **Flashes** (WCAG 2.3.1, VERIFIED: max 3 flashes in any 1 s):
+  - The flicker stays inside the glass, which is small (area exception).
+  - Full-frame moments: the breakout spike (630) and the overwhelm (1,000–1,200). The storm is motion, not on/off flashing.
+  - No saturated red.
+- **Memory:** back to baseline within 5 s after OPEN.
+
+## 7. Acceptance criteria
+
+Check each on the owner's PC and report it as pass, fail or NOT RUN.
+1. **Build and tests:** `dotnet build` and `dotnet test` pass. `IntroTimeline` tests cover:
+   - beat boundaries for all three versions;
+   - split = 0 at each end;
+   - HOLD has no spikes;
+   - the compressed OPEN ≈ 930 ms;
+   - the reduced mode has no motion.
+2. **OPEN look:** record 1080p60. Extract frames at each `storyboard-v2/open/FRAMES.md` time with FFmpeg and put them side by side with the storyboard.
+3. **Loading:**
+   - With a fast catalog: usable ≤ 1,450 ms after launch, and the app is never revealed before `InitializeAsync` completes.
+   - With a slow catalog (simulate a 4 s delay in Debug): the storm holds smoothly, the status line appears after 3 s of HOLD, and the reveal follows readiness within 650 ms.
+4. **CLOSE:** plays once, closes within 700 ms, doesn't run on Windows sign-out or shutdown, and a second close request is instant. Progress and settings saving are unchanged.
+5. **PLAYER:** the launch starts within one frame of pressing Play (log timestamps), and a failed launch cuts the stinger.
+6. **Skip:** a key or click lands clean within 300 ms, in every version.
+7. **Reduced motion:** with Windows animation effects off, OPEN is a 200 ms fade and CLOSE and PLAYER don't play.
+8. **Unchanged paths:** `--import-handoff` and first-run are unchanged, covered by tests.
+9. **DPI and size:** correct at 100%, 125%, 150% and 200%, on a second monitor, and when resized mid-animation.
+10. **Software rendering:** with `RenderOptions.ProcessRenderMode = SoftwareOnly` in a debug switch, all three still render correctly, if slower.
+
+## 8. Logo rollout (after the owner has seen `logo/final-crt/` once more)
 
 | Where | Change |
 |---|---|
-| `src/EasyFlix.App/Assets/EasyFlix.ico` | Replace with `logo/final-tv/EasyFlix-TV.ico`, keeping the file name. `ApplicationIcon` in the csproj points to it (VERIFIED). Check it on the real desktop, taskbar and Alt-Tab (DESIGN_DNA rule). |
-| `src/EasyFlix.App/Assets/EasyFlix.png` | Replace with `icon-256.png` after checking where it is used: `grep -rn EasyFlix.png src`. |
-| Startup overlay | Done by the intro. |
-| In-app branding (title bar, About, Settings) | `grep -rn "EasyFlix" src --include=*.xaml` for any visual logo use. |
-| `docs/DESIGN_DNA.md` §3 | Add the TV mark rules from `IDENTITY-GUIDE.md`. The old "classic film-reel artwork" rule is retired by the owner's choice. |
-| README and screenshots | Retake screenshots after the intro ships. |
+| `src/EasyFlix.App/Assets/EasyFlix.ico` | Replace with `logo/final-crt/EasyFlix-CRT.ico`, keeping the name. `ApplicationIcon` points to it (VERIFIED). Check the desktop, taskbar and Alt-Tab on his PC. |
+| `src/EasyFlix.App/Assets/EasyFlix.png` | Replace with `icon-256.png` after `grep -rn EasyFlix.png src`. |
+| In-app logo uses | `grep -rn "EasyFlix" src --include=*.xaml` |
 | Installer (`src/EasyFlix.Setup`) | Check for its own icon or banner. |
-| Portfolio website | Not your repo. Write `choom-ops/handoffs/easyflix-logo-for-website.md` in DevRelay-Missions for the website chat. Known spots: `public/shots/easyflix-icon.webp` and the EasyFlix project page `src/pages/projects/easyflix.astro`. Never touch the portfolio's `main` yourself. |
+| `docs/DESIGN_DNA.md` §3 | Add the rules from `IDENTITY-GUIDE.md`. The film-reel rule is retired by the owner. |
+| README screenshots | Retake after shipping. |
+| Portfolio website | Not your repo. Write `choom-ops/handoffs/easyflix-logo-for-website.md` in DevRelay-Missions. Spots: `public/shots/easyflix-icon.webp` and `src/pages/projects/easyflix.astro`. |
 
-## 8. Tools
+## 9. Report back
 
-Nothing is required beyond the .NET 10 SDK you already use. Optional: ScreenToGif or OBS and FFmpeg for item 6.4, the Windows SDK `fxc.exe` only for the section 5 shader, and Blender for the website render. Confirm `winget` IDs with `winget search`; they are INFERRED in `pass-3/research-tools.md`.
-
-## 9. Report back to the owner
-
-Send a short report:
+Send a short report with:
 - the branch and commit;
-- the recording (a GIF or MP4 link);
-- a side-by-side of the storyboard and your frames;
-- each item of section 6 as pass, fail or NOT RUN;
-- the one number he cares about: how long after "ready" the app is usable.
+- recordings of OPEN, CLOSE and PLAYER;
+- the storyboard comparison;
+- each item of section 7 as pass, fail or NOT RUN;
+- the one number he cares about: how long after launch the app is usable.
 
-Don't merge: merging is the owner's decision.
+Don't merge; that is the owner's call.

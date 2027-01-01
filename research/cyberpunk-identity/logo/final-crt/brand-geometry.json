@@ -1,0 +1,259 @@
+{
+ "space": "100x100 mark box, y down",
+ "spectrum_top_to_bottom": [
+  "#35D3FF",
+  "#3D7BFF",
+  "#7B6CFF",
+  "#B14DFF",
+  "#FF4FD8",
+  "#FF2E88",
+  "#FFB23E"
+ ],
+ "monitor": {
+  "body": {
+   "x": 10,
+   "y": 12,
+   "w": 80,
+   "h": 64,
+   "radius": 5.5,
+   "fill": "steel gradient (see make_tv.steel_defs)"
+  },
+  "inner_bezel": {
+   "x": 14.3,
+   "y": 16.3,
+   "w": 71.4,
+   "h": 50.9,
+   "radius": 8.8,
+   "fill": "#5D6678 -> #9AA3B4 vertical"
+  },
+  "screen": {
+   "x": 16.5,
+   "y": 18.5,
+   "w": 67.0,
+   "h": 46.5,
+   "radius": 7.0,
+   "fill": "#07080E + violet radial glow 45% + 16% white diagonal sheen"
+  },
+  "chin_slot": {
+   "x": 19,
+   "y": 70.8,
+   "w": 14,
+   "h": 1.4
+  },
+  "power_led": {
+   "cx": 79,
+   "cy": 71.1,
+   "r": 1.9,
+   "colour": "#35D3FF"
+  },
+  "neck": [
+   [
+    41,
+    76
+   ],
+   [
+    59,
+    76
+   ],
+   [
+    63,
+    83
+   ],
+   [
+    37,
+    83
+   ]
+  ],
+  "base": {
+   "x": 26,
+   "y": 83,
+   "w": 48,
+   "h": 4.2,
+   "radius": 1.2
+  }
+ },
+ "prism_play": {
+  "fringe": {
+   "cyan": -1.2,
+   "magenta": 1.2,
+   "opacity": 0.9
+  },
+  "glitch_shift_x": [
+   0,
+   1.5,
+   0,
+   -1.2,
+   2.2,
+   0,
+   0.6
+  ],
+  "bars": [
+   {
+    "index": 0,
+    "colour": "#35D3FF",
+    "fill": "linear left->right: #FFFFFF at 0, colour at 0.2, colour at 1",
+    "points": [
+     [
+      32.58,
+      23.788
+     ],
+     [
+      32.58,
+      27.827
+     ],
+     [
+      42.351,
+      27.827
+     ],
+     [
+      33.912,
+      23.788
+     ]
+    ]
+   },
+   {
+    "index": 1,
+    "colour": "#3D7BFF",
+    "fill": "linear left->right: #FFFFFF at 0, colour at 0.2, colour at 1",
+    "points": [
+     [
+      32.58,
+      29.102
+     ],
+     [
+      32.58,
+      33.141
+     ],
+     [
+      53.453,
+      33.141
+     ],
+     [
+      45.015,
+      29.102
+     ]
+    ]
+   },
+   {
+    "index": 2,
+    "colour": "#7B6CFF",
+    "fill": "linear left->right: #FFFFFF at 0, colour at 0.2, colour at 1",
+    "points": [
+     [
+      32.58,
+      34.416
+     ],
+     [
+      32.58,
+      38.455
+     ],
+     [
+      64.556,
+      38.455
+     ],
+     [
+      56.118,
+      34.416
+     ]
+    ]
+   },
+   {
+    "index": 3,
+    "colour": "#B14DFF",
+    "fill": "linear left->right: #FFFFFF at 0, colour at 0.2, colour at 1",
+    "points": [
+     [
+      32.58,
+      39.731
+     ],
+     [
+      32.58,
+      43.769
+     ],
+     [
+      67.221,
+      43.769
+     ],
+     [
+      71.44,
+      41.75
+     ],
+     [
+      67.221,
+      39.731
+     ]
+    ]
+   },
+   {
+    "index": 4,
+    "colour": "#FF4FD8",
+    "fill": "linear left->right: #FFFFFF at 0, colour at 0.2, colour at 1",
+    "points": [
+     [
+      32.58,
+      45.045
+     ],
+     [
+      32.58,
+      49.084
+     ],
+     [
+      56.118,
+      49.084
+     ],
+     [
+      64.556,
+      45.045
+     ]
+    ]
+   },
+   {
+    "index": 5,
+    "colour": "#FF2E88",
+    "fill": "linear left->right: #FFFFFF at 0, colour at 0.2, colour at 1",
+    "points": [
+     [
+      32.58,
+      50.359
+     ],
+     [
+      32.58,
+      54.398
+     ],
+     [
+      45.015,
+      54.398
+     ],
+     [
+      53.453,
+      50.359
+     ]
+    ]
+   },
+   {
+    "index": 6,
+    "colour": "#FFB23E",
+    "fill": "linear left->right: #FFFFFF at 0, colour at 0.2, colour at 1",
+    "points": [
+     [
+      32.58,
+      55.673
+     ],
+     [
+      32.58,
+      59.712
+     ],
+     [
+      33.912,
+      59.712
+     ],
+     [
+      42.351,
+      55.673
+     ]
+    ]
+   }
+  ]
+ },
+ "small_16_24px": "logo/final-crt/mark-small.svg (no stand, five lines, no fringes)"
+}

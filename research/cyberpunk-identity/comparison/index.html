@@ -45,8 +45,32 @@
 <body>
 <main>
   <h1>EasyFlix logo and intro</h1>
-  <p class="lede">Your direction, built: the new logo is a <strong style="color:var(--t)">retro TV firing a play button made of chromatic, glitching rays</strong>. Below it are the intro storyboard and what your Claude Code chat gets. Pass 1's E Monogram and its alternatives are kept further down.</p>
+  <p class="lede">Round 2, as you asked: the TV is now a <strong style="color:var(--t)">CRT monitor</strong>, and the play button is made of light turning into a cyberpunk spectrum. The intro zooms into that colour the way the Netflix N does. There are three versions: opening, closing and a quick one for the player. Your Claude Code chat builds them; these are the stills it should match.</p>
 
+  <div class="hero"><img src="img/crt-hero.png" alt="CRT monitor logo with the EasyFlix wordmark"></div>
+
+  <div class="why">
+    <div class="card"><h3>Like the Netflix N</h3><p>Netflix's N is made of coloured lines, and its intro zooms in until those lines fill the screen. Here the play button is made of 7 light lines, each one a bundle of thinner colours, and the camera flies through them.</p></div>
+    <div class="card"><h3>Cyberpunk spectrum</h3><p>Cyan, electric blue, violet, purple, magenta, hot pink and amber, with no green, so it doesn't read as Matrix code. Each line starts as white light and turns into its colour.</p></div>
+    <div class="card"><h3>A distraction, not a wait</h3><p>The first second plays at once. If the library is still loading, the colour storm keeps drifting until it's ready. The app only appears fully loaded. Any click skips.</p></div>
+    <div class="card"><h3>Still cute</h3><p>The monitor has a cyan power light, and it recoils with one small bounce when the play button breaks out of its glass.</p></div>
+  </div>
+
+  <h2>The CRT logo at every size</h2>
+  <p class="muted">16 to 24 px drop the stand and use five thick lines. Not yet seen on a real Windows desktop (NOT RUN).</p>
+  <img src="img/crt-size-sheet.png" alt="CRT icon from 16 to 256 px">
+
+  <h2>Opening, 1.65 s (longer only while the library loads)</h2>
+  <div class="sb"><figure class="sbf"><img src="img/sb2/open-frame-00-0000ms.jpg" alt="Off"><figcaption><b>0 ms · Off</b> Frame one: the CRT monitor, switched off, and the wordmark. The app is already loading behind it.</figcaption></figure><figure class="sbf"><img src="img/sb2/open-frame-01-0140ms.jpg" alt="Flicker on"><figcaption><b>140 ms · Flicker on</b> The screen stutters on: two short flickers and a rolling bright bar, kept inside the small screen so it is not a full-screen flash.</figcaption></figure><figure class="sbf"><img src="img/sb2/open-frame-02-0360ms.jpg" alt="Light draws in"><figcaption><b>360 ms · Light draws in</b> The prism play draws in line by line from the left, white light turning into colour, like the Netflix N drawing in.</figcaption></figure><figure class="sbf"><img src="img/sb2/open-frame-03-0520ms.jpg" alt="Charged"><figcaption><b>520 ms · Charged</b> Full prism play glowing in the glass. Colour split 8 px; the power LED is lit.</figcaption></figure><figure class="sbf"><img src="img/sb2/open-frame-04-0640ms.jpg" alt="Breakout"><figcaption><b>640 ms · Breakout</b> The play button shoots out at the camera and breaks the glass. Shards fly, the monitor recoils 4% (the one cute beat), split spikes to 14 px.</figcaption></figure><figure class="sbf"><img src="img/sb2/open-frame-05-0800ms.jpg" alt="Into the colour"><figcaption><b>800 ms · Into the colour</b> The camera dives into the play. Up close, each line is made of many thinner lines of neighbouring colours, the way the Netflix N opens into strands.</figcaption></figure><figure class="sbf"><img src="img/sb2/open-frame-06-1000ms.jpg" alt="Ray storm"><figcaption><b>1000 ms · Ray storm</b> Hundreds of spectrum lines rush past with heavy colour split and row tears. It fills the screen. If the app is still loading, this keeps drifting here (still lines, no flashing) until it is ready.</figcaption></figure><figure class="sbf"><img src="img/sb2/open-frame-07-1200ms.jpg" alt="Overwhelm"><figcaption><b>1200 ms · Overwhelm</b> Peak: colour everywhere, and the app starts to show inside the gaps between lines. The one bright frame.</figcaption></figure><figure class="sbf"><img src="img/sb2/open-frame-08-1450ms.jpg" alt="Reveal"><figcaption><b>1450 ms · Reveal</b> The last lines streak off to the right; the app settles from 102% to 100%. Split 3 px and falling. Input works from here.</figcaption></figure><figure class="sbf"><img src="img/sb2/open-frame-09-1650ms.jpg" alt="Clean"><figcaption><b>1650 ms · Clean</b> The app, pixel-sharp. Intro removed.</figcaption></figure></div>
+
+  <h2>Closing, 0.65 s</h2>
+  <div class="sb"><figure class="sbf"><img src="img/sb2/close-frame-00-0000ms.jpg" alt="App"><figcaption><b>0 ms · App</b> The user closes EasyFlix.</figcaption></figure><figure class="sbf"><img src="img/sb2/close-frame-01-0120ms.jpg" alt="Lines sweep in"><figcaption><b>120 ms · Lines sweep in</b> Spectrum lines sweep across the app from the right and take it over; the app shrinks to 98%.</figcaption></figure><figure class="sbf"><img src="img/sb2/close-frame-02-0260ms.jpg" alt="Gather"><figcaption><b>260 ms · Gather</b> The lines gather into the prism play button, as if the Netflix zoom ran backwards.</figcaption></figure><figure class="sbf"><img src="img/sb2/close-frame-03-0400ms.jpg" alt="Home"><figcaption><b>400 ms · Home</b> The play button flies back into the monitor, which reappears whole.</figcaption></figure><figure class="sbf"><img src="img/sb2/close-frame-04-0520ms.jpg" alt="Switch off"><figcaption><b>520 ms · Switch off</b> CRT switch-off: the picture collapses to one bright horizontal line...</figcaption></figure><figure class="sbf"><img src="img/sb2/close-frame-05-0600ms.jpg" alt="Dot"><figcaption><b>600 ms · Dot</b> ...then to a dot that fades. The window closes at 650 ms.</figcaption></figure></div>
+
+  <h2>Player, 0.38 s</h2>
+  <p class="muted">This plays in the window while the player starts, and never delays it.</p>
+  <div class="sb"><figure class="sbf"><img src="img/sb2/player-frame-00-0000ms.jpg" alt="Play pressed"><figcaption><b>0 ms · Play pressed</b> The user presses Play on a title. mpv starts in the background.</figcaption></figure><figure class="sbf"><img src="img/sb2/player-frame-01-0120ms.jpg" alt="Sweep"><figcaption><b>120 ms · Sweep</b> A burst of spectrum lines sweeps from left to right over the library, with a colour split.</figcaption></figure><figure class="sbf"><img src="img/sb2/player-frame-02-0220ms.jpg" alt="Cover"><figcaption><b>220 ms · Cover</b> The lines cover the window; a small prism play flashes in the centre for 2 frames.</figcaption></figure><figure class="sbf"><img src="img/sb2/player-frame-03-0380ms.jpg" alt="Hand to player"><figcaption><b>380 ms · Hand to player</b> The lines streak off; a black frame hands over to the mpv window (or the window underneath if mpv is still starting).</figcaption></figure></div>
+
+  <h2 style="margin-top:72px">Round 1: the TV version (kept for comparison)</h2>
   <div class="hero"><img src="img/tv-hero.png" alt="Retro TV logo with the EasyFlix wordmark"></div>
 
   <h2>Three TV directions</h2>
@@ -60,13 +84,13 @@
   <p class="muted">16 to 24 px use their own drawing: no antennas, five thick rays. Not yet seen on a real Windows desktop (NOT RUN).</p>
   <img src="img/tv-size-sheet.png" alt="TV icon from 16 to 256 px">
 
-  <h2>Intro storyboard: "Broadcast Punch", 2.2 s</h2>
+  <h2>Round 1 intro storyboard: "Broadcast Punch", 2.2 s (replaced)</h2>
   <p class="muted">These are stills rendered with the same recipes the build will use, over a real EasyFlix screenshot. Your Claude Code chat animates them. Any click skips to the end. Later launches the same day run in about 0.9 s, and with Windows animations off it's a 0.2 s fade.</p>
   <div class="sb"><figure class="sbf"><img src="img/sb/frame-00-0000ms.jpg" alt="0 ms"><figcaption><b>0 ms</b> Cold open: the TV and wordmark on frame one, screen dim.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-01-0120ms.jpg" alt="120 ms"><figcaption><b>120 ms</b> Power on: a CRT line opens. First colour spike.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-02-0420ms.jpg" alt="420 ms"><figcaption><b>420 ms</b> Charge: play rays light up inside the screen; a steel highlight sweeps.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-03-0580ms.jpg" alt="580 ms"><figcaption><b>580 ms</b> Launch: the play button flies at the camera, with a ghost trail and a 32 px split.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-04-0760ms.jpg" alt="760 ms"><figcaption><b>760 ms</b> Pass-through: its rays fill the frame; row tears.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-05-1050ms.jpg" alt="1,050 ms"><figcaption><b>1,050 ms</b> Zoom into rays: speed lines, one VHS band.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-06-1330ms.jpg" alt="1,330 ms"><figcaption><b>1,330 ms</b> Punch-through: the app shows inside the rays. Input works from here.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-07-1650ms.jpg" alt="1,650 ms"><figcaption><b>1,650 ms</b> Spread: the rays grow past the edges; the app settles.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-08-2200ms.jpg" alt="2,200 ms"><figcaption><b>2,200 ms</b> Handoff: clean app.</figcaption></figure></div>
 
   <h2>What your Claude Code chat gets</h2>
   <ul>
-    <li>A build spec: layers, a millisecond timeline, how it plugs into startup without delaying it, skip and reduced motion, cleanup, and 11 acceptance tests, including a flash-safety check.</li>
+    <li>A build spec: layers, a millisecond timeline, how it plugs into startup without delaying it, skip and reduced motion, cleanup, and acceptance tests, including a flash-safety check.</li>
     <li>It's XAML and C# only, with no new packages, so it also works without a graphics card.</li>
     <li>The logo files, a Windows ICO and every shape's numbers in JSON.</li>
     <li>A paste-ready message: <code>pass-4/MESSAGE-FOR-CLAUDE-CODE.md</code>.</li>
@@ -121,7 +145,7 @@
 
   <h2>Open questions for you</h2>
   <ul>
-    <li>Is T2 Broadcast the logo, with T3 Breakout as the intro's key frame?</li>
+    <li>Does the CRT monitor look right before your Claude Code chat swaps the app icon?</li>
     <li>A TV with a play button is a common idea, so a trademark search matters before the logo goes public (UNKNOWN).</li>
     <li>2.2 s or the 1.6 s version can only be judged in a real recording on your PC (NOT RUN).</li>
   </ul>

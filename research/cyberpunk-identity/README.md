@@ -8,15 +8,17 @@ This is a four-pass research project for a new EasyFlix logo and startup intro. 
 | 1b | The owner's direction: a retro TV firing chromatic play-rays | **Done** (`pass-1b/`). T2 "Broadcast" is the logo, T3 "Breakout" the key frame |
 | 2 | Intro animation research and the "Broadcast Punch" storyboard | **Done** (`pass-2/`, `storyboard/`) |
 | 3 | Tools, skills, plugins and the AI logo sites | **Done** (`pass-3/`) |
-| 4 | Identity guide and Claude Code handoff | **Done** (`pass-4/`) |
+| 4 | Identity guide and Claude Code handoff | **Done** (`pass-4/`). Updated for round 2 |
+| Round 2 | The owner's changes: a CRT monitor, a prism play, Netflix-style zoom; OPEN, CLOSE and PLAYER versions | **Done** (`round-2/`, `storyboard-v2/`, `logo/final-crt/`) |
 
 After Pass 1, the owner said "continue onwards, be faster", so Passes 1b–4 ran back to back. The animation is built by the owner's EasyFlix Claude Code chat from `pass-4/CLAUDE-CODE-HANDOFF.md`, not here. `pass-4/MESSAGE-FOR-CLAUDE-CODE.md` is the paste-ready message for that chat.
 
 ## Layout
 - `pass-4/CLAUDE-CODE-HANDOFF.md`: **start here to build.** `pass-4/IDENTITY-GUIDE.md`: the brand rules.
 - `pass-1/PASS-1-REPORT.md`, `pass-1b/`, `pass-2/`, `pass-3/`: each pass's report plus its sourced research.
-- `storyboard/`: 9 rendered key frames of the intro (`FRAMES.md` lists them).
-- `logo/final-tv/`: the TV logo, with SVGs, PNGs, `EasyFlix-TV.ico`, lockups and `brand-geometry.json`. `logo/T1–T3`: the three TV directions.
+- `storyboard-v2/open|close|player/`: current key frames for the three versions. `storyboard/` holds the superseded TV version.
+- `logo/final-crt/`: **the current logo** (CRT monitor and prism play), with SVGs, PNGs, `EasyFlix-CRT.ico`, lockups and `brand-geometry.json`.
+- `logo/final-tv/`: the earlier TV logo, with SVGs, PNGs, `EasyFlix-TV.ico`, lockups and `brand-geometry.json`. `logo/T1–T3`: the three TV directions.
 - `pass-1/research-cyberpunk.md`: sourced research with VERIFIED / INFERRED / UNKNOWN tags.
 - `SOURCES.md`: every link used, by pass.
 - `logo/final/`: the Pass 1 E Monogram (kept for comparison), with SVG masters, PNGs, `EasyFlix-E.ico`, lockups, the size sheet and the construction sheet.
