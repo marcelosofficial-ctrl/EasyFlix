@@ -421,7 +421,6 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
         double? duration)
     {
         double? position = null;
-        var completedAtNaturalEnd = false;
         var lastPersisted = DateTimeOffset.MinValue;
 
         try
@@ -439,10 +438,7 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
 
                 var eventName = eventValue.GetString();
                 if (MpvPlaybackProtocol.IsNaturalEndFile(root))
-                {
-                    completedAtNaturalEnd = true;
                     break;
-                }
                 if (string.Equals(eventName, "shutdown", StringComparison.Ordinal))
                     break;
                 if (!string.Equals(eventName, "property-change", StringComparison.Ordinal) ||
@@ -469,14 +465,8 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
         {
             try
             {
-                if (completedAtNaturalEnd && duration is > 0)
-                {
-                    await _store.SavePlaybackProgressAsync(mediaFileId, duration.Value, duration);
-                }
-                else if (position is not null)
-                {
-                    await _store.SavePlaybackProgressAsync(mediaFileId, position.Value, duration);
-                }
+                if (position is not null)
+                    await _store.SavePlaybackProgressAsync(mediaFileId, PlaybackProgressPolicy.EndPosition(position.Value, duration), duration);
             }
             catch
             {

@@ -197,17 +197,7 @@ public sealed class VlcPlaybackLauncher : IPlaybackLauncher
             try
             {
                 if (position is not null)
-                {
-                    if (duration is > 0 &&
-                        PlaybackProgressPolicy.IsCompleted(position.Value, duration))
-                    {
-                        await _store.SavePlaybackProgressAsync(mediaFileId, duration.Value, duration);
-                    }
-                    else
-                    {
-                        await _store.SavePlaybackProgressAsync(mediaFileId, position.Value, duration);
-                    }
-                }
+                    await _store.SavePlaybackProgressAsync(mediaFileId, PlaybackProgressPolicy.EndPosition(position.Value, duration), duration);
             }
             catch
             {

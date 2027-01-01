@@ -11,6 +11,31 @@ public sealed class PlaybackProgressPolicyTests
     public void EarlyPlayback_IsNotContinueWatching(double position)
         => Assert.False(PlaybackProgressPolicy.IsContinueWatching(position, 3600));
 
+    [Theory]
+    [InlineData(5, 100, false)]
+    [InlineData(96, 100, true)]
+    [InlineData(400, 600, false)]
+    [InlineData(545, 600, true)]
+    [InlineData(6700, 6800, true)]
+    public void AShortClipIsNotWatchedAsSoonAsItStarts(double position, double duration, bool expected)
+        => Assert.Equal(expected, PlaybackProgressPolicy.IsCompleted(position, duration));
+
+    [Theory]
+    [InlineData(1200, 7000.0, 1200)]
+    [InlineData(6950, 7000.0, 7000)]
+    [InlineData(1200, null, 1200)]
+    public void APlayerThatStopsEarlyKeepsThePlace(double last, double? duration, double expected)
+        => Assert.Equal(expected, PlaybackProgressPolicy.EndPosition(last, duration));
+
+    [Fact]
+    public void TheMpvLauncherAsksThatRuleAndNotTheReasonMpvGives()
+    {
+        // mpv also says "eof" when a drive is pulled or the file is cut off.
+        var launcher = RepositoryRoot.Read("src", "EasyFlix.App", "Services", "PlaybackLauncher.cs");
+        Assert.Contains("PlaybackProgressPolicy.EndPosition(position.Value, duration)", launcher);
+        Assert.DoesNotContain("completedAtNaturalEnd", launcher);
+    }
+
     [Fact]
     public void InProgressPlayback_IsContinueWatching()
         => Assert.True(PlaybackProgressPolicy.IsContinueWatching(900, 3600));

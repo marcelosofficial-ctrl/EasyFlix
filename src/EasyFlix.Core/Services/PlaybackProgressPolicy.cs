@@ -32,9 +32,7 @@ public static class PlaybackProgressPolicy
         if (!double.IsFinite(duration) || duration <= 0 || positionSeconds >= duration)
             return false;
 
-        var ratio = positionSeconds / duration;
-        var remaining = duration - positionSeconds;
-        return ratio < CompletionRatio && remaining > CompletionRemainingSeconds;
+        return !IsNearEnd(positionSeconds, duration);
     }
 
     public static bool IsCompleted(double positionSeconds, double? durationSeconds)
@@ -49,10 +47,16 @@ public static class PlaybackProgressPolicy
         if (positionSeconds >= duration)
             return true;
 
-        var ratio = positionSeconds / duration;
-        var remaining = duration - positionSeconds;
-        return ratio >= CompletionRatio || remaining <= CompletionRemainingSeconds;
+        return IsNearEnd(positionSeconds, duration);
     }
+
+    // The last two minutes are the credits of a film, but most of a short clip.
+    private static bool IsNearEnd(double position, double duration)
+        => position / duration >= CompletionRatio || duration - position <= Math.Min(CompletionRemainingSeconds, duration / 10);
+
+    /// <summary>What to save when the player closes: the end if the film was nearly over, otherwise the last place.</summary>
+    public static double EndPosition(double positionSeconds, double? durationSeconds)
+        => IsCompleted(positionSeconds, durationSeconds) ? durationSeconds!.Value : positionSeconds;
 
     public static IReadOnlyList<PlaybackProgressEntry> SelectContinueWatching(
         IEnumerable<PlaybackProgressEntry> newestFirst,
