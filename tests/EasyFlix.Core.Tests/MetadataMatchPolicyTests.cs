@@ -34,6 +34,15 @@ public sealed class MetadataMatchPolicyTests
     [InlineData("The Lord of the Rings The Two Towers", "The Lord of the Rings The Return of the King")]
     public void AnotherTitleIsRejected(string wanted, string candidate) => Assert.False(IsAccepted(wanted, candidate));
 
+    [Fact]
+    public void TheExactNameGoesBeforeTheSameNameWithThe()
+    {
+        Assert.Equal("Dark", MetadataMatchPolicy.Pick(["Dark"], null, true, [Found("The Dark", 4900), Found("Dark")])?.Title.Title);
+        // A film that hardly anybody knows does not stand in for the famous one.
+        Assert.Null(MetadataMatchPolicy.Pick(["Avengers"], null, true, [Found("The Avengers", 30000), Found("Avengers", 2000)]));
+        Assert.Equal("The Avengers", MetadataMatchPolicy.Pick(["Avengers"], null, true, [Found("The Avengers", 30000), Found("Avengers", 20)])?.Title.Title);
+    }
+
     [Theory]
     [InlineData("Drama")]
     [InlineData("Specials")]
@@ -44,5 +53,7 @@ public sealed class MetadataMatchPolicyTests
     public void NamesThatSayNothingAreNeverAccepted(string value) => Assert.False(IsAccepted(value, value));
 
     private static bool IsAccepted(string wanted, string candidate)
-        => MetadataMatchPolicy.Pick([wanted], null, true, [new("Test", "1", candidate, "2001", "", new("https://example.invalid"), null, null, 5000, [candidate])]) is not null;
+        => MetadataMatchPolicy.Pick([wanted], null, true, [Found(candidate)]) is not null;
+
+    private static OnlineTitle Found(string name, double known = 5000) => new("Test", "1", name, "2001", "", new("https://example.invalid"), null, null, known, [name]);
 }

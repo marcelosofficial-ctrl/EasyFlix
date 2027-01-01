@@ -52,7 +52,7 @@ public sealed class OnlineTitlesTests
     public async Task ShowsWithTheSameNameAreAQuestion()
     {
         _internet.Shows = """
-            [{"show":{"id":526,"name":"The Office","url":"https://tvmaze.com/shows/526","premiered":"2005-03-24","weight":99,"summary":"<p>Paper &amp; people.</p>","image":{"original":"https://static.tvmaze.com/a.jpg"}}},
+            [{"show":{"id":526,"name":"The Office","url":"https://tvmaze.com/shows/526","premiered":"2005-03-24","weight":99,"summary":"<p><b>Paper</b>, &amp; people.</p><p>Nine to five.</p>","image":{"original":"https://static.tvmaze.com/a.jpg"}}},
              {"show":{"id":527,"name":"The Office","url":"https://tvmaze.com/shows/527","premiered":"2001-07-09","weight":95,"image":{"original":"https://static.tvmaze.com/b.jpg"}}},
              {"show":{"id":528,"name":"The Office","url":"https://tvmaze.com/shows/528","premiered":"1995-03-11","weight":30,"image":null}}]
             """;
@@ -61,7 +61,7 @@ public sealed class OnlineTitlesTests
 
         Assert.Null(answer.Sure);
         Assert.Equal(["526", "527"], answer.Choices.Select(choice => choice.ProviderId));
-        Assert.Equal("Paper & people.", answer.Choices[0].Description);
+        Assert.Equal("Paper, & people. Nine to five.", answer.Choices[0].Description);
         Assert.Equal("526", (await Online(key: null).FindAsync(MediaKind.TvShow, ["The Office"], "2005", true)).Sure?.ProviderId);
     }
 

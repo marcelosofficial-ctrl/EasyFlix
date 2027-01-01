@@ -47,6 +47,10 @@ public static class MetadataMatchPolicy
             same = same.Where(title => title.Popularity >= Famous).ToArray();
         }
 
+        // "Dark" is not "The Dark", unless the other one is the famous one: "Avengers" means "The Avengers".
+        var exact = same.Where(title => title.Names.Any(own => names.Any(name => MediaNameParser.SameText(WithoutYear(own, title.Year), name)))).ToArray();
+        if (exact.Length > 0 && exact.Max(title => title.Popularity) >= same.Max(title => title.Popularity)) same = exact;
+
         var known = same.OrderByDescending(title => title.Popularity).Take(2).ToArray();
         return known.Length == 0 || (known.Length == 2 && known[0].Popularity < FarBetterKnown * Math.Max(1, known[1].Popularity))
             ? null

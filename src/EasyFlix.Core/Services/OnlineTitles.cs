@@ -211,11 +211,14 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
     private static Uri? Link(string? value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri : null;
 
     private static string PlainText(string? value)
-        => Spaces().Replace(WebUtility.HtmlDecode(Markup().Replace(value ?? string.Empty, " ")), " ").Trim();
+        => Spaces().Replace(WebUtility.HtmlDecode(Markup().Replace(Breaks().Replace(value ?? string.Empty, " "), string.Empty)), " ").Trim();
 
     /// <summary>HTML, AniList's hidden spoilers and its note of the source.</summary>
     [GeneratedRegex(@"<[^>]+>|~!.*?!~|\(Source:[^)]*\)", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex Markup();
+
+    [GeneratedRegex(@"<(br|/?p)\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex Breaks();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
