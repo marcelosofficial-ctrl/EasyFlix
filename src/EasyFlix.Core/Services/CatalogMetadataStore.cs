@@ -208,6 +208,16 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
         return await command.ExecuteScalarAsync(cancellationToken) is string { Length: > 0 } choices ? JsonSerializer.Deserialize<OnlineTitle[]>(choices) ?? [] : [];
     }
 
+    /// <summary>Gives a home video the picture taken out of it, unless it has one.</summary>
+    public async Task SaveFrameAsync(string titleId, string picture, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
+        await ExecuteAsync(connection, transaction, "UPDATE MediaTitle SET ArtworkPath = $picture WHERE Id = $id AND COALESCE(ArtworkPath, '') = '';",
+            cancellationToken, ("$picture", picture), ("$id", titleId));
+        transaction.Commit();
+    }
+
     private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
     {
         await catalogStore.InitializeAsync(cancellationToken);

@@ -5,6 +5,10 @@
 
     <FontFamily x:Key="TextFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <!-- The titles of films, as on a poster. Letters it does not have, such as Japanese, come from Windows. -->
+    <FontFamily x:Key="TitleFont">../Assets/Fonts/#League Gothic, Segoe UI Variable Display, Segoe UI</FontFamily>
+    <!-- Only for what a person wrote on a ticket or a photo. -->
+    <FontFamily x:Key="NoteFont">../Assets/Fonts/#Nanum Pen, Segoe Print, Segoe UI</FontFamily>
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <BooleanToVisibilityConverter x:Key="IfTrue"/>
 
@@ -127,6 +131,17 @@
         <Setter Property="Height" Value="42"/>
         <Setter Property="Padding" Value="20,0"/>
         <Setter Property="FontSize" Value="14.5"/>
+    </Style>
+    <!-- One of a few answers. The chosen one looks like the main button. -->
+    <Style x:Key="Chip" TargetType="RadioButton" BasedOn="{StaticResource QuietButton}">
+        <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True"/>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Main}"/>
+                <Setter Property="ui:Look.Hover" Value="{DynamicResource MainHover}"/>
+                <Setter Property="Foreground" Value="{DynamicResource OnMain}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="BigIconButton" TargetType="ButtonBase" BasedOn="{StaticResource QuietButton}">
         <Setter Property="Height" Value="42"/>

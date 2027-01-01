@@ -19,19 +19,30 @@
                     </Grid>
                     <Rectangle Fill="{DynamicResource ArtworkSide}"/>
                     <Rectangle Fill="{DynamicResource ArtworkBottom}"/>
-                    <StackPanel x:Name="Words" Margin="36,0,36,58" MaxWidth="600" HorizontalAlignment="Left" VerticalAlignment="Bottom">
-                        <TextBlock x:Name="FeatureTitle" FontFamily="{StaticResource DisplayFont}" FontSize="54" FontWeight="Bold" LineHeight="58"
-                                   LineStackingStrategy="BlockLineHeight" MaxHeight="116" Foreground="{DynamicResource Text}"
-                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level1"/>
-                        <StackPanel Orientation="Horizontal" Margin="1,12,0,0">
+                    <StackPanel x:Name="Words" Margin="36,0,36,46" MaxWidth="700" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                        <ui:PosterTitle x:Name="FeatureTitle" Largest="124" Smallest="44" HorizontalAlignment="Left" Level="Level1"/>
+                        <StackPanel Orientation="Horizontal" Margin="1,8,0,0">
                             <TextBlock x:Name="FeatureFacts" FontSize="14.5" Foreground="{DynamicResource TextSoft}" VerticalAlignment="Center"/>
                             <Border x:Name="QualityMark" BorderBrush="{DynamicResource Track}" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="12,0,0,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="FeatureQuality" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSoft}"/>
                             </Border>
                         </StackPanel>
-                        <TextBlock x:Name="FeatureText" Style="{StaticResource Body}" Margin="1,12,0,0" MaxHeight="66" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="FeatureText" Style="{StaticResource Body}" Margin="1,10,0,0" MaxWidth="600" HorizontalAlignment="Left" MaxHeight="44" TextTrimming="CharacterEllipsis"/>
                         <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
                             <Button x:Name="PlayButton" Style="{StaticResource BigMainButton}" ui:Look.Icon="&#xF5B0;" Content="Play" Click="Play_Click"/>
+                            <Button x:Name="PickButton" Style="{StaticResource BigQuietButton}" Margin="10,0,0,0" Click="Pick_Click" AutomationProperties.Name="Pick for me">
+                                <StackPanel Orientation="Horizontal">
+                                    <Canvas Width="24" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <Rectangle Canvas.Left="2" Canvas.Top="2.5" Width="9" Height="13" RadiusX="1.5" RadiusY="1.5" Stroke="{DynamicResource AccentSoft}" StrokeThickness="1.6" RenderTransformOrigin="0.5,0.5">
+                                            <Rectangle.RenderTransform><RotateTransform Angle="-12"/></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                        <Rectangle Canvas.Left="13" Canvas.Top="2.5" Width="9" Height="13" RadiusX="1.5" RadiusY="1.5" Stroke="{DynamicResource AccentSoft}" StrokeThickness="1.6" RenderTransformOrigin="0.5,0.5">
+                                            <Rectangle.RenderTransform><RotateTransform Angle="12"/></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                    </Canvas>
+                                    <TextBlock Text="Pick for me" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                             <Button x:Name="DetailsButton" Style="{StaticResource BigQuietButton}" Content="Details" Margin="10,0,0,0" Click="Details_Click"/>
                             <ToggleButton x:Name="Heart" Style="{StaticResource HeartButton}" Margin="10,0,0,0" Click="Heart_Click"/>
                         </StackPanel>
@@ -47,12 +58,14 @@
                     </StackPanel>
                 </Grid>
 
-                <ui:Shelf Title="Continue watching" ItemTemplate="{StaticResource WideCard}" ItemsSource="{Binding ContinueWatchingTitles}" ButtonBase.Click="Card_Click"/>
-                <ui:Shelf Title="Up next" ItemTemplate="{StaticResource WideCard}" ItemsSource="{Binding UpNextTitles}" ButtonBase.Click="Card_Click"/>
-                <ui:Shelf Title="Recently added" ItemsSource="{Binding RecentTitles}" ButtonBase.Click="Card_Click"/>
-                <ui:Shelf Title="Movies" ItemsSource="{Binding MovieTitles}" ButtonBase.Click="Card_Click"/>
-                <ui:Shelf Title="TV Shows" ItemsSource="{Binding TvTitles}" ButtonBase.Click="Card_Click"/>
-                <ui:Shelf Title="Anime" ItemsSource="{Binding AnimeTitles}" ButtonBase.Click="Card_Click"/>
+                <StackPanel x:Name="Shelves">
+                    <ui:Shelf Title="Continue watching" ItemTemplate="{StaticResource WideCard}" ItemsSource="{Binding ContinueWatchingTitles}" ButtonBase.Click="Card_Click"/>
+                    <ui:Shelf Title="Up next" ItemTemplate="{StaticResource WideCard}" ItemsSource="{Binding UpNextTitles}" ButtonBase.Click="Card_Click"/>
+                    <ui:Shelf Title="Recently added" ItemsSource="{Binding RecentTitles}" ButtonBase.Click="Card_Click"/>
+                    <ui:Shelf Title="Movies" ItemsSource="{Binding MovieTitles}" ButtonBase.Click="Card_Click"/>
+                    <ui:Shelf Title="TV Shows" ItemsSource="{Binding TvTitles}" ButtonBase.Click="Card_Click"/>
+                    <ui:Shelf Title="Anime" ItemsSource="{Binding AnimeTitles}" ButtonBase.Click="Card_Click"/>
+                </StackPanel>
                 <Border Height="24"/>
             </StackPanel>
         </ScrollViewer>

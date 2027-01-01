@@ -59,9 +59,8 @@ public partial class HomePage : UserControl
         Picks.Visibility = _library.Featured.Count > 1 ? Visibility.Visible : Visibility.Hidden;
         if (title is null) return;
 
-        FeatureTitle.Text = title.DisplayTitle;
-        FeatureTitle.FontSize = title.DisplayTitle.Length > 34 ? 40 : 54;
-        FeatureTitle.LineHeight = FeatureTitle.FontSize + 4;
+        FeatureTitle.Title = title.DisplayTitle;
+        PickButton.Visibility = _library.Films.Any() ? Visibility.Visible : Visibility.Collapsed;
         FeatureFacts.Text = string.Join("  \u00b7  ", new[] { title.Year, title.KindLabel, title.Kind == MediaKind.Movie ? null : Seasons(title) }
             .Where(fact => !string.IsNullOrWhiteSpace(fact)));
         FeatureQuality.Text = title.Quality;
@@ -133,6 +132,8 @@ public partial class HomePage : UserControl
         if (_library.Hero is { } title) await _shell.PlayTitleAsync(title);
     }
 
+    private void Pick_Click(object sender, RoutedEventArgs e) => _shell.ShowPage(AppPage.Pick);
+
     private void Details_Click(object sender, RoutedEventArgs e)
     {
         if (_library.Hero is { } title) _shell.OpenTitle(title, from: DetailsButton);
@@ -156,7 +157,49 @@ public partial class HomePage : UserControl
     }
 
     private void Viewer_SizeChanged(object sender, SizeChangedEventArgs e)
-        => Feature.Height = Math.Clamp(Viewer.ActualHeight * 0.58, 360, 680);
+    {
+        Feature.Height = Math.Clamp(Viewer.ActualHeight * 0.58, 360, 680);
+        // What is left of the feature above facts, text and buttons, clear of search and window buttons.
+        FeatureTitle.MaxHeight = Feature.Height - 250;
+    }
+
+    // ---- The first look ----
+
+    /// <summary>Keeps the shelves back until <see cref="Deal"/>, so no row pushes another one away in sight.</summary>
+    public void Hold()
+    {
+        Motion.Set(Shelves, OpacityProperty, 0);
+        Motion.Set(Words, OpacityProperty, 0);
+    }
+
+    /// <summary>The title rises, and the posters are dealt onto the shelves one after the other.</summary>
+    public async void Deal()
+    {
+        UpdateLayout();
+        var cards = Shelves.Children.OfType<Shelf>().Where(shelf => shelf.IsVisible).Take(2)
+            .SelectMany(shelf => Enumerable.Range(0, shelf.Items.Count).Select(shelf.ItemContainerGenerator.ContainerFromIndex))
+            .OfType<UIElement>().ToArray();
+        var hands = cards.Select(card => new Pose(card)).ToArray();
+        for (var i = 0; i < cards.Length && Motion.On; i++)
+        {
+            hands[i].Set(y: 120, turn: 7);
+            Motion.Set(cards[i], OpacityProperty, 0);
+        }
+
+        var words = new Pose(Words);
+        if (Motion.On) words.Set(y: 18);
+        await Motion.Drawn();
+        words.To(ms: 500);
+        Motion.Play(Words, OpacityProperty, 1, 500);
+        Motion.Play(Shelves, OpacityProperty, 1, 300);
+        for (var i = 0; i < cards.Length; i++)
+        {
+            var card = cards[i];
+            hands[i].To(ms: 700, delay: i * 60);
+            // Once it lies there the card is an ordinary one again.
+            Motion.Play(card, OpacityProperty, 1, 400, i * 60);
+        }
+    }
 
     private void Viewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {

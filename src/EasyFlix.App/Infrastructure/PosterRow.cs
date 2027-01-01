@@ -119,6 +119,7 @@ public sealed class SpokenName(Func<CatalogTitleSummary, string> text) : System.
 {
     public static readonly SpokenName Converter = new(title => CardText.Spoken(title));
     public static readonly SpokenName Caption = new(title => CardText.Caption(title));
+    public static readonly SpokenName Taken = new(title => HomeVideo.TakenOn(title.DisplayTitle)?.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty);
 
     public object Convert(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture)
         => value is CatalogTitleSummary title ? text(title) : string.Empty;

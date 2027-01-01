@@ -50,7 +50,8 @@ public static class LibraryView
         IEnumerable<CatalogTitleSummary> titles, IReadOnlySet<string> watchedIds, DateOnly day, int count)
         => titles
             .Where(title => title.Availability == CatalogAvailability.Online)
-            .OrderBy(title => watchedIds.Contains(title.Id))
+            .OrderBy(title => HomeVideo.IsMatch(title.DisplayTitle))
+            .ThenBy(title => watchedIds.Contains(title.Id))
             .ThenByDescending(title => (Has(title.BackdropPath) ? 1 : 0) + (Has(title.ArtworkPath) ? 1 : 0) + (Has(title.Description) ? 1 : 0))
             .ThenBy(title => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{day:O}{title.Id}"))), StringComparer.Ordinal)
             .Take(count)

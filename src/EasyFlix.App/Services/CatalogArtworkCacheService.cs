@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Media.Imaging;
+using EasyFlix.App.Infrastructure;
 
 namespace EasyFlix.App.Services;
 
@@ -10,6 +11,9 @@ namespace EasyFlix.App.Services;
 public sealed class CatalogArtworkCacheService(HttpClient httpClient)
 {
     private const int MaxArtworkBytes = 10_000_000;
+
+    public static string Folder { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EasyFlix", "artwork");
 
     /// <param name="role">Null for a poster, or what else the picture is for.</param>
     public async Task<string?> SaveAsync(
@@ -20,10 +24,7 @@ public sealed class CatalogArtworkCacheService(HttpClient httpClient)
     {
         if (imageUrl is null) return null;
 
-        var folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "EasyFlix",
-            "artwork");
+        var folder = Folder;
         var sourceHash = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(imageUrl.AbsoluteUri)))[..12];
         var roleSegment = string.IsNullOrWhiteSpace(role) ? string.Empty : role + "-";
@@ -80,6 +81,7 @@ public sealed class CatalogArtworkCacheService(HttpClient httpClient)
             }
         }
         File.Move(temporary, destination, overwrite: true);
+        ArtworkCache.Announce(destination);
         return destination;
     }
 }

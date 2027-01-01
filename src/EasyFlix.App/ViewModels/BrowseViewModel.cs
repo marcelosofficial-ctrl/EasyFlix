@@ -155,6 +155,10 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool HasTitles => _allTitles.Count > 0;
+
+    /// <summary>Whole films that can play right now, without videos from a phone or camera.</summary>
+    public IEnumerable<CatalogTitleSummary> Films => _allTitles.Where(title =>
+        title.Kind != MediaKind.TvShow && title.SeasonCount == 0 && title.Availability == CatalogAvailability.Online && !HomeVideo.IsMatch(title.DisplayTitle));
     public bool HasUnsure => _allTitles.Any(title => _unsureTitleIds.Contains(title.Id));
     public string? AllCount => Count(_ => true);
     public string? MovieCount => Count(title => title.Kind == MediaKind.Movie);
@@ -465,11 +469,12 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
             if (asked) Said?.Invoke("EasyFlix is already looking.");
             return;
         }
-        if (!asked && !LooksOnline) return;
 
         _lookingUp = true;
         try
         {
+            await TakeFramesAsync();
+            if (!asked && !LooksOnline) return;
             var unsureBefore = _unsureTitleIds.Count;
             var total = new LookupResult(0, 0, 0, 0);
             do
@@ -506,6 +511,27 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
             _lookingUp = false;
             ShowLookup(null);
         }
+    }
+
+    private readonly HashSet<string> _framed = [];
+
+    /// <summary>Videos from a phone or camera get a picture out of the video. Nothing goes online for it.</summary>
+    private async Task TakeFramesAsync()
+    {
+        var store = new CatalogMetadataStore(_store);
+        var found = false;
+        foreach (var title in _allTitles.Where(title => title.Availability == CatalogAvailability.Online
+            && string.IsNullOrWhiteSpace(title.ArtworkPath) && HomeVideo.IsMatch(title.DisplayTitle) && _framed.Add(title.Id)).ToArray())
+        {
+            if ((await _store.LoadTitleDetailsAsync(title.Id, _lifetime.Token))?.MovieFiles.FirstOrDefault() is not { } video) continue;
+            // The first video after Windows has started sometimes comes back without one.
+            if ((await VideoFrame.SaveAsync(video.Path, CatalogArtworkCacheService.Folder, title.Id)
+                ?? await VideoFrame.SaveAsync(video.Path, CatalogArtworkCacheService.Folder, title.Id)) is not { } picture) continue;
+            await store.SaveFrameAsync(title.Id, picture, _lifetime.Token);
+            ArtworkCache.Announce(picture);
+            found = true;
+        }
+        if (found) await ReloadCatalogViewAsync(_lifetime.Token);
     }
 
     private string LookupSummary(LookupResult result)

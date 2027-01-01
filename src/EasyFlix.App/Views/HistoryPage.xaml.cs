@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -13,6 +14,20 @@ using EasyFlix.Core.Services;
 namespace EasyFlix.App.Views;
 
 public sealed record HistoryDay(string Name);
+
+/// <summary>The newest tickets, or all of them.</summary>
+public sealed class TicketWall(IReadOnlyList<Ticket> all, bool isWhole) : IEquatable<TicketWall>
+{
+    private const int Few = 9;
+
+    public IReadOnlyList<Ticket> Shown { get; } = isWhole ? all : all.Take(Few).ToArray();
+    public bool HasMore => Shown.Count < all.Count;
+    public string More => $"Show all {all.Count:N0} tickets";
+
+    public bool Equals(TicketWall? other) => other is not null && HasMore == other.HasMore && More == other.More && Shown.SequenceEqual(other.Shown);
+    public override bool Equals(object? other) => Equals(other as TicketWall);
+    public override int GetHashCode() => Shown.Count;
+}
 
 public sealed record HistoryRow(CatalogTitleSummary Title, PlaybackProgressEntry Entry)
 {
@@ -30,20 +45,25 @@ public sealed class RowWidth : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
-/// <summary>What was played, newest first.</summary>
+/// <summary>The tickets of finished films, and what was played, newest first.</summary>
 public partial class HistoryPage : UserControl
 {
     private readonly BrowseWindow _shell;
     private readonly CatalogStore _store;
     private readonly ObservableCollection<object> _shown = [];
+    private readonly TicketBook _book;
     private IReadOnlyList<HistoryRow> _all = [];
-    private bool _reloading;
+    private IReadOnlyList<Ticket> _tickets = [];
+    private bool _reloading, _allTickets;
 
     public HistoryPage(BrowseWindow shell, BrowseViewModel library)
     {
         _shell = shell;
         _store = library.Store;
+        _book = new TicketBook(_store);
         InitializeComponent();
+        // Not in the XAML: an attached event on a control of this project breaks the other handlers in the template.
+        AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(Ticket_Click));
         Rows.ItemsSource = _shown;
         IsVisibleChanged += async (_, _) => { if (IsVisible) await ReloadAsync(); };
         // A player saves every few seconds, from its own thread.
@@ -61,6 +81,7 @@ public partial class HistoryPage : UserControl
                 .Where(entry => titles.ContainsKey(entry.TitleId))
                 .Select(entry => new HistoryRow(titles[entry.TitleId], entry))
                 .ToArray();
+            _tickets = await _book.LoadAsync();
             Show();
         }
         catch (Exception ex)
@@ -90,6 +111,8 @@ public partial class HistoryPage : UserControl
         var next = rows.GroupBy(row => PlaybackText.Day(row.Entry.UpdatedUtc.LocalDateTime, now))
             .SelectMany(day => day.Cast<object>().Prepend(new HistoryDay(day.Key)))
             .ToArray();
+        var hasWall = _tickets.Count > 0 && Filter.SelectedIndex != 1;
+        if (hasWall) next = [new TicketWall(_tickets, _allTickets), .. next];
 
         // Only what changed is replaced, so the place and the focus stay.
         var focused = Rows.IsKeyboardFocusWithin && Keyboard.FocusedElement is Button { DataContext: HistoryRow row } button
@@ -104,8 +127,8 @@ public partial class HistoryPage : UserControl
         if (focused.Id is not null) Dispatcher.BeginInvoke(() => FocusRow(focused.Id, focused.Index, focused.Name), DispatcherPriority.Loaded);
 
         Count.Text = rows.Length switch { 0 => string.Empty, 1 => "1 video", var count => $"{count:N0} videos" };
-        ClearAll.IsEnabled = _all.Count > 0;
-        Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClearAll.IsEnabled = _all.Count + _tickets.Count > 0;
+        Empty.Visibility = next.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         (EmptyTitle.Text, EmptyText.Text) = _all.Count == 0
             ? ("Nothing played yet.", "What you watch with mpv or VLC shows up here, with the place you stopped.")
             : Filter.SelectedIndex == 1 ? ("Nothing in progress.", "Movies and episodes you stopped halfway show up here.") : ("Nothing watched to the end yet.", "Finished movies and episodes show up here.");
@@ -130,6 +153,22 @@ public partial class HistoryPage : UserControl
             }
             return null;
         }
+    }
+
+    public async void TicketsChanged()
+    {
+        if (IsVisible) await ReloadAsync();
+    }
+
+    private void Ticket_Click(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is Button { Tag: Ticket ticket }) _shell.ShowTicket(ticket);
+    }
+
+    private void AllTickets_Click(object sender, RoutedEventArgs e)
+    {
+        _allTickets = true;
+        Show();
     }
 
     private void Open_Click(object sender, RoutedEventArgs e)
@@ -158,7 +197,7 @@ public partial class HistoryPage : UserControl
     private async void ClearAll_Click(object sender, RoutedEventArgs e)
     {
         if (!AppDialog.Ask(_shell, "Clear your whole history?",
-            "EasyFlix forgets what you watched and every place you stopped, also for drives that are not connected. Continue watching and Up next start empty. This can't be undone.",
+            "EasyFlix forgets what you watched and every place you stopped, also for drives that are not connected. Continue watching and Up next start empty, and your tickets and the notes on them go too. This can't be undone.",
             "Clear history", careful: true)) return;
         try
         {

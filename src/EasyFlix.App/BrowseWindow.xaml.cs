@@ -14,13 +14,15 @@ using EasyFlix.Core.Services;
 
 namespace EasyFlix.App;
 
-public enum AppPage { Home, Library, Movies, Tv, Anime, Favorites, AddMedia, History, Settings }
+public enum AppPage { Home, Pick, Library, Movies, Tv, Anime, Favorites, AddMedia, History, Settings }
 
 /// <summary>The one window: sidebar, search, the current page, an opened title above it, and short messages.</summary>
 public partial class BrowseWindow : Window
 {
     private readonly BrowseViewModel _viewModel = new();
+    private readonly TicketBook _tickets;
     private readonly HomePage _home;
+    private readonly PickPage _pick;
     private readonly LibraryPage _library;
     private readonly AddMediaPage _addMedia;
     private readonly HistoryPage _history;
@@ -35,11 +37,13 @@ public partial class BrowseWindow : Window
     {
         InitializeComponent();
         DataContext = _viewModel;
+        _tickets = new TicketBook(_viewModel.Store);
         var screen = SystemParameters.WorkArea;
         Width = Math.Max(MinWidth, Math.Min(1360, screen.Width * 0.94));
         Height = Math.Max(MinHeight, Math.Min(860, screen.Height * 0.94));
 
         _home = new HomePage(this, _viewModel);
+        _pick = new PickPage(this, _viewModel);
         _library = new LibraryPage(this, _viewModel);
         _addMedia = new AddMediaPage(this, _viewModel);
         _history = new HistoryPage(this, _viewModel);
@@ -71,6 +75,20 @@ public partial class BrowseWindow : Window
             MoveMarker(animate: false);
         };
         Closed += (_, _) => _viewModel.Dispose();
+
+        _viewModel.Store.TicketPrinted += ticket => Dispatcher.BeginInvoke(() =>
+        {
+            _printed = ticket;
+            if (IsActive) ShowPrintedTicket();
+        });
+        // The film covers this window. The lights stay down until someone comes back.
+        Deactivated += (_, _) => _isAway = true;
+        Activated += (_, _) =>
+        {
+            if (_isAway) LightsUp();
+            _isAway = false;
+            ShowPrintedTicket();
+        };
     }
 
     public BrowseViewModel Library => _viewModel;
@@ -89,19 +107,32 @@ public partial class BrowseWindow : Window
         // initialization performs any synchronous work on the UI thread.
         await Dispatcher.Yield(DispatcherPriority.Background);
         await _viewModel.InitializeAsync();
+        var onHome = PageHost.Child == _home;
+        if (onHome) _home.Hold();
 
         var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(Motion.StartMs))
         {
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
         };
-        fade.Completed += (_, _) => StartupOverlay.Visibility = Visibility.Collapsed;
+        fade.Completed += (_, _) =>
+        {
+            StartupOverlay.Visibility = Visibility.Collapsed;
+            StartupOverlay.Child = null;
+        };
         StartupOverlay.IsHitTestVisible = false;
         StartupOverlay.BeginAnimation(OpacityProperty, fade);
 
         _ = Dispatcher.BeginInvoke(
             new Action(async () =>
             {
-                await _viewModel.HydratePersonalizedStartupAsync();
+                try
+                {
+                    await _viewModel.HydratePersonalizedStartupAsync();
+                }
+                finally
+                {
+                    if (onHome) _home.Deal();
+                }
                 await _viewModel.ReconcileAfterStartupAsync();
             }),
             DispatcherPriority.ContextIdle);
@@ -111,21 +142,24 @@ public partial class BrowseWindow : Window
 
     public void ShowPage(AppPage page)
     {
+        if (page == AppPage.Pick && _page != AppPage.Pick) _pick.Forget();
         CloseTitle(restore: false);
         ClearSearch(focus: false);
         _page = page;
-        var section = page switch { AppPage.Library => "All", AppPage.Tv => "TV", _ => page.ToString() };
-        var changed = _viewModel.SelectedSection != section;
+        var section = page switch { AppPage.Pick => "Home", AppPage.Library => "All", AppPage.Tv => "TV", _ => page.ToString() };
+        var changed = _viewModel.SelectedSection != section || PageHost.Child != PageFor(page);
         _viewModel.SelectSection(section);
         if (page == AppPage.Home) _home.ScrollToTop();
         Place(PageFor(page), animate: changed);
-        foreach (var item in NavItems()) item.IsChecked = Equals(item.Tag, page.ToString());
+        // Picking a film belongs to Home.
+        foreach (var item in NavItems()) item.IsChecked = Equals(item.Tag, (page == AppPage.Pick ? AppPage.Home : page).ToString());
         MoveMarker(animate: true);
     }
 
     private UserControl PageFor(AppPage page) => page switch
     {
         AppPage.Home when _viewModel.HasTitles => _home,
+        AppPage.Pick => _pick,
         AppPage.Home or AppPage.AddMedia => _addMedia,
         AppPage.History => _history,
         AppPage.Settings => _settings,
@@ -221,7 +255,20 @@ public partial class BrowseWindow : Window
 
     private void BrowseWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key is Key.K or Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        if (SceneHost.Child is LightsDown)
+        {
+            // Alt+Tab and the volume keys are not for EasyFlix.
+            if (e.Key is Key.System or Key.LeftAlt or Key.RightAlt or Key.VolumeUp or Key.VolumeDown or Key.VolumeMute) return;
+            LightsUp();
+            e.Handled = true;
+        }
+        else if (SceneHost.Child is TicketScene ticket)
+        {
+            if (e.Key is not (Key.Escape or Key.BrowserBack)) return;
+            _ = ticket.CloseAsync();
+            e.Handled = true;
+        }
+        else if (e.Key is Key.K or Key.F && Keyboard.Modifiers == ModifierKeys.Control)
         {
             CloseTitle(restore: false);
             if (!Search.IsVisible) ShowPage(AppPage.Library);
@@ -330,6 +377,93 @@ public partial class BrowseWindow : Window
         }
     }
 
+    // ---- Scenes over the whole window ----
+
+    private readonly DispatcherTimer _lightsTimer = new() { Interval = TimeSpan.FromSeconds(8) };
+    private TaskCompletionSource? _curtain;
+    private Ticket? _printed;
+    private bool _isAway;
+
+    /// <summary>Darkens the room before a film. Returns when the player should start. Without animations that is at once.</summary>
+    public async Task LightsDownAsync(CatalogTitleSummary title, string line)
+    {
+        if (!Motion.On || SystemParameters.HighContrast) return;
+        ShowScene(new LightsDown(title, line));
+        Announce(line);
+        _lightsTimer.Tick -= LightsTimer_Tick;
+        _lightsTimer.Tick += LightsTimer_Tick;
+        _lightsTimer.Start();
+        _curtain = new TaskCompletionSource();
+        await Task.WhenAny(_curtain.Task, Task.Delay(Views.LightsDown.HeadStartMs));
+    }
+
+    public void LightsUp()
+    {
+        _lightsTimer.Stop();
+        _curtain?.TrySetResult();
+        if (SceneHost.Child is LightsDown scene) CloseScene(scene);
+    }
+
+    // No player came to the front, so nobody is watching yet.
+    private void LightsTimer_Tick(object? sender, EventArgs e)
+    {
+        _lightsTimer.Stop();
+        if (!_isAway) LightsUp();
+    }
+
+    private void SceneHost_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (SceneHost.Child is LightsDown) LightsUp();
+    }
+
+    private void ShowPrintedTicket()
+    {
+        if (_printed is not { } ticket) return;
+        _printed = null;
+        ShowTicket(ticket, isFresh: true);
+    }
+
+    public void ShowTicket(Ticket ticket, bool isFresh = false)
+    {
+        // A second film that ends meanwhile does not take away the ticket someone is writing on. It is in History.
+        if (SceneHost.Child is TicketScene { IsHitTestVisible: true }) return;
+        LightsUp();
+        _ticketFrom = Keyboard.FocusedElement as FrameworkElement;
+        ShowScene(new TicketScene(this, _tickets, ticket, isFresh));
+        if (isFresh) Announce($"Your ticket for {ticket.Title}. Who was there?");
+    }
+
+    private FrameworkElement? _ticketFrom;
+
+    private void ShowScene(UserControl scene)
+    {
+        SceneHost.Child = scene;
+        SceneHost.Visibility = Visibility.Visible;
+        SceneHost.IsHitTestVisible = true;
+        Motion.Set(SceneHost, OpacityProperty, 1);
+    }
+
+    public void CloseScene(UserControl scene)
+    {
+        if (SceneHost.Child != scene) return;
+        SceneHost.IsHitTestVisible = false;
+        if (scene is TicketScene && _ticketFrom?.Focus() != true) PageHost.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        Motion.Fade(SceneHost, 0, done: () =>
+        {
+            if (SceneHost.Child != scene) return;
+            SceneHost.Child = null;
+            SceneHost.Visibility = Visibility.Collapsed;
+        });
+    }
+
+    public void TicketsChanged() => _history.TicketsChanged();
+
+    public void OpenTicketTitle(Ticket ticket)
+    {
+        if (ticket.TitleId is { } id && _viewModel.TitleOf(id) is { } title) OpenTitle(title, ticket.MediaFileId);
+        else Say($"{ticket.Title} is no longer in your library.");
+    }
+
     public void ShowPlaybackSettings()
     {
         ShowPage(AppPage.Settings);
@@ -408,6 +542,18 @@ public partial class BrowseWindow : Window
     /// <summary>Says what happened, at the bottom of the window and to a screen reader.</summary>
     public void Say(string message, string? action = null, Action? run = null)
     {
+        // In the dark room the line under the poster says it. Something to answer turns the lights on.
+        if (SceneHost.Child is LightsDown { } room)
+        {
+            if (action is null)
+            {
+                room.Line = message;
+                Announce(message);
+                return;
+            }
+            LightsUp();
+        }
+
         MessageText.Text = message;
         MessageAction.Content = action;
         MessageAction.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
@@ -416,9 +562,13 @@ public partial class BrowseWindow : Window
         Motion.Enter(Message);
         _messageTimer.Stop();
         _messageTimer.Start();
-        (UIElementAutomationPeer.FromElement(this) ?? UIElementAutomationPeer.CreatePeerForElement(this))?.RaiseNotificationEvent(
-            AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.MostRecent, message, "easyflix-message");
+        Announce(message);
     }
+
+    /// <summary>Only for screen readers.</summary>
+    public void Announce(string message)
+        => (UIElementAutomationPeer.FromElement(this) ?? UIElementAutomationPeer.CreatePeerForElement(this))?.RaiseNotificationEvent(
+            AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.MostRecent, message, "easyflix-message");
 
     private void HideMessage()
     {

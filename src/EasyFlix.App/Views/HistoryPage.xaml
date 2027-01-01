@@ -5,6 +5,15 @@
              xmlns:local="clr-namespace:EasyFlix.App.Views"
              Focusable="False">
     <UserControl.Resources>
+        <DataTemplate DataType="{x:Type local:TicketWall}">
+            <StackPanel Margin="0,14,0,14">
+                <TextBlock Style="{StaticResource SectionHeading}" Text="Your tickets"/>
+                <TextBlock Style="{StaticResource Note}" Text="Every film you finish leaves one here." Margin="0,3,0,8"/>
+                <local:TicketRack Tickets="{Binding Shown}" AutomationProperties.Name="Your tickets"/>
+                <Button Style="{StaticResource QuietButton}" Content="{Binding More}" HorizontalAlignment="Left" Margin="0,20,0,0" Click="AllTickets_Click"
+                        Visibility="{Binding HasMore, Converter={StaticResource IfTrue}}"/>
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type local:HistoryDay}">
             <TextBlock Style="{StaticResource SectionHeading}" Text="{Binding Name}" Margin="0,18,0,8"/>
         </DataTemplate>

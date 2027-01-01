@@ -1,0 +1,58 @@
+<UserControl x:Class="EasyFlix.App.Views.TicketCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:EasyFlix.App.Infrastructure"
+             Focusable="False">
+    <UserControl.Resources>
+        <!-- A line on paper to write on. -->
+        <Style x:Key="WritingLine" TargetType="TextBox">
+            <Setter Property="FontFamily" Value="{StaticResource NoteFont}"/>
+            <Setter Property="FontSize" Value="30"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource Ink}"/>
+            <Setter Property="SelectionOpacity" Value="0.2"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid Background="Transparent">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="-2,0,0,2"/>
+                            <Rectangle x:Name="Line" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Ink}" Opacity="0.45"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Line" Property="Opacity" Value="1"/>
+                                <Setter TargetName="Line" Property="Height" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid x:Name="Paper" Background="{DynamicResource Paper}" SizeChanged="Paper_SizeChanged">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="74*"/><ColumnDefinition Width="26*"/></Grid.ColumnDefinitions>
+        <DockPanel x:Name="Words" Margin="18,14,14,10">
+            <StackPanel DockPanel.Dock="Top">
+                <ui:PosterTitle x:Name="FilmTitle" Largest="34" Smallest="22" TextElement.Foreground="{DynamicResource Ink}"/>
+                <TextBlock x:Name="Date" FontSize="13" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" Margin="1,5,0,0"/>
+            </StackPanel>
+            <Grid VerticalAlignment="Bottom">
+                <TextBlock x:Name="Note" FontFamily="{StaticResource NoteFont}" FontSize="23" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                           LineHeight="23" LineStackingStrategy="BlockLineHeight" MaxHeight="48" UseLayoutRounding="False"/>
+                <StackPanel x:Name="Writing" Visibility="Collapsed">
+                    <TextBlock Text="Who was there?" FontSize="12.5" Foreground="{DynamicResource Ink}"/>
+                    <TextBox x:Name="NoteBox" Style="{StaticResource WritingLine}" Margin="0,2,0,0" AutomationProperties.Name="Who was there? A note for this ticket"/>
+                </StackPanel>
+            </Grid>
+        </DockPanel>
+        <Grid Grid.Column="1">
+            <Path Data="M-15 -25 L27 0 L-15 25z" Fill="{DynamicResource Ink}" Opacity="0.16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <ui:Artwork x:Name="Art"/>
+        </Grid>
+        <Line x:Name="Tear" Grid.Column="1" HorizontalAlignment="Left" Stroke="{DynamicResource Ink}" StrokeThickness="2" StrokeDashArray="2 2.5" Opacity="0.4"/>
+        <!-- Only contrast themes need an outline. -->
+        <Path x:Name="Outline" Grid.ColumnSpan="2" Stroke="{DynamicResource Edge}" StrokeThickness="2"/>
+    </Grid>
+</UserControl>

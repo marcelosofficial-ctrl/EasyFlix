@@ -61,8 +61,7 @@
                             </Grid>
                         </Grid>
                         <StackPanel x:Name="Words" VerticalAlignment="Bottom">
-                            <TextBlock x:Name="Heading" FontFamily="{StaticResource DisplayFont}" FontSize="44" LineHeight="50" FontWeight="Bold" LineStackingStrategy="BlockLineHeight"
-                                       Foreground="{DynamicResource Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1"/>
+                            <ui:PosterTitle x:Name="Heading" Largest="84" Smallest="40" HorizontalAlignment="Left" Level="Level1"/>
                             <StackPanel Orientation="Horizontal" Margin="1,10,0,0">
                                 <TextBlock Text="{Binding Facts}" FontSize="14.5" Foreground="{DynamicResource TextSoft}" VerticalAlignment="Center"/>
                                 <Border x:Name="QualityMark" BorderBrush="{DynamicResource Track}" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="12,0,0,0" VerticalAlignment="Center">

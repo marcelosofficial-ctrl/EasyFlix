@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:EasyFlix.App.Infrastructure"
+        xmlns:local="clr-namespace:EasyFlix.App.Views"
         Style="{StaticResource AppWindow}" Title="EasyFlix" MinWidth="720" MinHeight="520" WindowStartupLocation="CenterScreen"
         AllowDrop="True" PreviewDragEnter="Window_DragOver" PreviewDragOver="Window_DragOver" PreviewDragLeave="Window_DragLeave" PreviewDrop="Window_Drop">
     <WindowChrome.WindowChrome>
@@ -111,11 +112,11 @@
             </Border>
         </Grid>
 
+        <!-- The dark room while a film starts, and a ticket. -->
+        <Border x:Name="SceneHost" Grid.ColumnSpan="2" Visibility="Collapsed" Background="Transparent" MouseDown="SceneHost_MouseDown" WindowChrome.IsHitTestVisibleInChrome="True" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle"/>
+
         <Border x:Name="StartupOverlay" Grid.ColumnSpan="2" Background="{DynamicResource Canvas}">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Ellipse Width="14" Height="14" Margin="0,3,14,0" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                <TextBlock Text="EasyFlix" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource Text}"/>
-            </StackPanel>
+            <local:Opening x:Name="Opening"/>
         </Border>
     </Grid>
 </Window>

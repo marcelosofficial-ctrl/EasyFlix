@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using EasyFlix.App.Infrastructure;
 using EasyFlix.App.Services;
 using EasyFlix.App.ViewModels;
+using EasyFlix.Core.Models;
 using EasyFlix.Core.Services;
 using Microsoft.Win32;
 
@@ -25,7 +26,12 @@ public partial class AddMediaPage : UserControl
         _shell = shell;
         _library = library;
         Guide.ItemsSource = MediaIntakeGuide.Sections;
-        IsVisibleChanged += async (_, _) => { if (IsVisible) await PrepareAsync(); };
+        _library.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BrowseViewModel.RecentTitles) && _new > 0) ShowNew(_new); };
+        IsVisibleChanged += async (_, _) =>
+        {
+            if (IsVisible) await PrepareAsync();
+            else if (!_shell.IsTitleOpen) ShowNew(0);
+        };
     }
 
     private static string VideosFolder => Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
@@ -91,9 +97,23 @@ public partial class AddMediaPage : UserControl
         if (result is not { Folders: > 0 }) return;
         if (first && _library.HasTitles) _shell.ShowPage(AppPage.Home);
         else await PrepareAsync();
+        ShowNew(result.Titles);
         if (problem is not null) return;
         if (result.Titles == 0) _shell.Say("The folder was added. Nothing in it was new.");
         else _shell.Say(result.Titles == 1 ? "1 title added." : $"{result.Titles:N0} titles added.", first ? null : "Show", _shell.ShowNewest);
+    }
+
+    private int _new;
+
+    private void ShowNew(int count)
+    {
+        _new = count;
+        NewOnes.ItemsSource = _library.RecentTitles.Take(count).ToArray();
+    }
+
+    private void New_Click(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is Button { DataContext: CatalogTitleSummary title } card) _shell.OpenTitle(title, from: card);
     }
 
     private static string NameOf(string folder) => Path.GetFileName(folder.TrimEnd('\\')) is { Length: > 0 } name ? name : folder;

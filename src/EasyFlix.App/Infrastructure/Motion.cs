@@ -20,6 +20,9 @@ public static class Motion
     // For things that travel. It sets off more gently, so the first frame does not look like a jump.
     private static readonly KeySpline Travel = Frozen(new KeySpline(0.32, 0.72, 0, 1));
 
+    // For the pieces of a scene: off at once, then a long quiet landing.
+    private static readonly KeySpline Arrive = Frozen(new KeySpline(0.16, 1, 0.3, 1));
+
     static Motion() => SystemParameters.StaticPropertyChanged += (_, e) =>
     {
         if (e.PropertyName == nameof(SystemParameters.ClientAreaAnimation)) Changed?.Invoke();
@@ -63,6 +66,27 @@ public static class Motion
             animation.KeyFrames.Add(new SplineDoubleKeyFrame(value, KeyTime.FromPercent(1), Travel));
             target.BeginAnimation(property, animation);
         }
+    }
+
+    /// <summary>One piece of a scene, from where it is now. With animations off it is in its place at once, and only fades.</summary>
+    public static void Play(IAnimatable target, DependencyProperty property, double to, int ms, int delay = 0, KeySpline? curve = null, Action? done = null)
+    {
+        var fades = property == UIElement.OpacityProperty;
+        if (!On && !fades)
+        {
+            Set(target, property, to);
+            done?.Invoke();
+            return;
+        }
+
+        var animation = new DoubleAnimationUsingKeyFrames
+        {
+            BeginTime = TimeSpan.FromMilliseconds(On ? delay : 0),
+            Duration = TimeSpan.FromMilliseconds(On ? ms : ChromeMs)
+        };
+        animation.KeyFrames.Add(new SplineDoubleKeyFrame(to, KeyTime.FromPercent(1), curve ?? Arrive));
+        if (done is not null) animation.Completed += (_, _) => done();
+        target.BeginAnimation(property, animation);
     }
 
     /// <summary>
@@ -115,6 +139,36 @@ public static class Motion
         easing.Freeze();
         return easing;
     }
+}
+
+/// <summary>Place, turn and size of one piece of a scene.</summary>
+public sealed class Pose
+{
+    private readonly ScaleTransform _size = new(1, 1);
+    private readonly RotateTransform _turn = new();
+    private readonly TranslateTransform _place = new();
+
+    public Pose(UIElement piece)
+    {
+        piece.RenderTransform = new TransformGroup { Children = { _size, _turn, _place } };
+        piece.RenderTransformOrigin = new Point(0.5, 0.5);
+    }
+
+    public void Set(double x = 0, double y = 0, double turn = 0, double size = 1)
+    {
+        foreach (var (target, property, value) in Parts(x, y, turn, size)) Motion.Set(target, property, value);
+    }
+
+    public void To(double x = 0, double y = 0, double turn = 0, double size = 1, int ms = 600, int delay = 0, KeySpline? curve = null)
+    {
+        foreach (var (target, property, value) in Parts(x, y, turn, size)) Motion.Play(target, property, value, ms, delay, curve);
+    }
+
+    private (IAnimatable, DependencyProperty, double)[] Parts(double x, double y, double turn, double size) =>
+    [
+        (_place, TranslateTransform.XProperty, x), (_place, TranslateTransform.YProperty, y), (_turn, RotateTransform.AngleProperty, turn),
+        (_size, ScaleTransform.ScaleXProperty, size), (_size, ScaleTransform.ScaleYProperty, size)
+    ];
 }
 
 /// <summary>Shrinks its content a little while <see cref="IsDown"/> is true.</summary>

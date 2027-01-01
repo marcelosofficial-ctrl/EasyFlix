@@ -26,6 +26,9 @@ public sealed class Artwork : FrameworkElement
     public static readonly DependencyProperty FailedProperty = DependencyProperty.Register(
         nameof(Failed), typeof(bool), typeof(Artwork), new PropertyMetadata(false));
 
+    private static readonly DependencyProperty SweepProperty = DependencyProperty.Register(
+        "Sweep", typeof(double), typeof(Artwork), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
+
     private CancellationTokenSource? _loading;
     private ArtworkPicture? _picture;
     private (int Width, int Height) _asked;
@@ -59,6 +62,16 @@ public sealed class Artwork : FrameworkElement
     public bool SoftOnly { get => (bool)GetValue(SoftOnlyProperty); set => SetValue(SoftOnlyProperty, value); }
     /// <summary>Darkens a bright picture just enough for the title and the window buttons on top of it.</summary>
     public bool UnderText { get => (bool)GetValue(UnderTextProperty); set => SetValue(UnderTextProperty, value); }
+    /// <summary>The colour of a ticket for this picture.</summary>
+    public Color Paper
+    {
+        get
+        {
+            var (red, green, blue) = _picture?.Paper ?? TicketPaper.Plain;
+            return Color.FromRgb(red, green, blue);
+        }
+    }
+
     /// <summary>True when there is no readable picture, so the card can show the name instead.</summary>
     public bool Failed { get => (bool)GetValue(FailedProperty); private set => SetValue(FailedProperty, value); }
 
@@ -82,6 +95,8 @@ public sealed class Artwork : FrameworkElement
         var slot = new Rect(RenderSize);
         if (Radius > 0) context.PushClip(new RectangleGeometry(slot, Radius, Radius));
         else context.PushClip(new RectangleGeometry(slot));
+        var sweep = (double)GetValue(SweepProperty);
+        if (sweep != 0) context.PushTransform(new TranslateTransform(sweep * slot.Width, 0));
         if (picture.Soft is { } soft)
         {
             context.DrawImage(soft, Cover(soft, slot));
@@ -93,6 +108,7 @@ public sealed class Artwork : FrameworkElement
             context.DrawImage(picture.Sharp, Cover(picture.Sharp, slot));
         }
         if (UnderText && picture.Shade > 0) context.DrawRectangle(Frozen(Color.FromArgb((byte)(picture.Shade * 255), 0, 0, 0)), null, slot);
+        if (sweep != 0) context.Pop();
         context.Pop();
     }
 
@@ -166,7 +182,9 @@ public sealed class Artwork : FrameworkElement
             foreach (var path in paths)
             {
                 if (await ArtworkCache.ReadAsync(path!, wanted, gray, loading.Token) is not { } read) continue;
-                if (!loading.IsCancellationRequested) Show(read, fade: _picture is null);
+                if (loading.IsCancellationRequested) return;
+                Show(read, fade: _picture is null);
+                if (ArtworkCache.IsNew(path!)) Sweep();
                 return;
             }
 
@@ -175,6 +193,15 @@ public sealed class Artwork : FrameworkElement
         catch (OperationCanceledException)
         {
         }
+    }
+
+    /// <summary>A poster that was just found slides over the name that stood in for it.</summary>
+    private void Sweep()
+    {
+        if (!Motion.On) return;
+        Motion.Set(this, OpacityProperty, 1);
+        Motion.Set(this, SweepProperty, -1.1);
+        Motion.Play(this, SweepProperty, 0, 800);
     }
 
     private void Show(ArtworkPicture? picture, bool fade)
@@ -201,7 +228,8 @@ public sealed class Artwork : FrameworkElement
 
 /// <param name="Soft">A tiny copy that fills the slot behind a picture that should not be cropped.</param>
 /// <param name="Shade">How much black white text on this picture needs.</param>
-public sealed record ArtworkPicture(BitmapSource Sharp, BitmapSource? Soft, double Shade)
+/// <param name="Paper">The colour of a ticket for it.</param>
+public sealed record ArtworkPicture(BitmapSource Sharp, BitmapSource? Soft, double Shade, (byte Red, byte Green, byte Blue) Paper)
 {
     public long Bytes => Size(Sharp) + (Soft is null ? 0 : Size(Soft));
     private static long Size(BitmapSource image) => (long)image.PixelWidth * image.PixelHeight * Math.Max(8, image.Format.BitsPerPixel) / 8;
@@ -215,6 +243,7 @@ public static class ArtworkCache
     private static readonly LinkedList<(string Key, ArtworkPicture Picture)> Recent = [];
     private static readonly Dictionary<string, LinkedListNode<(string Key, ArtworkPicture Picture)>> Index = new(StringComparer.OrdinalIgnoreCase);
     private static readonly SemaphoreSlim Readers = new(Math.Clamp(Environment.ProcessorCount / 2, 2, 4));
+    private static readonly HashSet<string> New = new(StringComparer.OrdinalIgnoreCase);
     private static long _bytes;
 
     /// <summary>Raised on the interface thread after <see cref="Clear"/>, so visible pictures are read again.</summary>
@@ -230,6 +259,17 @@ public static class ArtworkCache
             _bytes = 0;
         }
         Cleared?.Invoke();
+    }
+
+    /// <summary>Call for a picture that was just found online, so it makes an entrance the first time it is shown.</summary>
+    public static void Announce(string path)
+    {
+        lock (Gate) New.Add(path);
+    }
+
+    public static bool IsNew(string path)
+    {
+        lock (Gate) return New.Remove(path);
     }
 
     public static ArtworkPicture? Find(string path, (int, int) size, bool gray)
@@ -294,7 +334,8 @@ public static class ArtworkCache
             var fitWidth = (double)width / frame.PixelWidth;
             var fitHeight = (double)height / frame.PixelHeight;
             var sharp = Resize(file, frame, whole ? Math.Min(fitWidth, fitHeight) : Math.Max(fitWidth, fitHeight), gray);
-            return new ArtworkPicture(sharp, whole ? Soften(sharp) : null, PictureShade.For(Tiny(sharp, 24).Pixels));
+            var tiny = Tiny(sharp, 24).Pixels;
+            return new ArtworkPicture(sharp, whole ? Soften(sharp) : null, PictureShade.For(tiny), TicketPaper.For(tiny));
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or NotSupportedException
             or ArgumentException or InvalidOperationException or OverflowException or System.Runtime.InteropServices.COMException)

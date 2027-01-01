@@ -1,3 +1,5 @@
+using EasyFlix.Core.Services;
+
 namespace EasyFlix.Core.Models;
 
 public enum CatalogAvailability
@@ -27,11 +29,14 @@ public sealed record CatalogTitleSummary(
 
     public DateTimeOffset NewestFileUtc { get; init; }
 
+    /// <summary>A video from a phone or camera with a picture taken out of it.</summary>
+    public bool IsPhoto => ArtworkPath?.EndsWith(HomeVideo.FrameEnding, StringComparison.OrdinalIgnoreCase) == true;
+
     public string KindLabel => Kind switch
     {
         MediaKind.TvShow => "TV Show",
         MediaKind.Anime => "Anime",
-        _ => "Movie"
+        _ => HomeVideo.IsMatch(DisplayTitle) ? "Home video" : "Movie"
     };
 
     public string AvailabilityLabel => Availability switch

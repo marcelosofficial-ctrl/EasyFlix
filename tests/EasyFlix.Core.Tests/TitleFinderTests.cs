@@ -57,6 +57,20 @@ public sealed class TitleFinderTests : IDisposable
     }
 
     [Fact]
+    public async Task AHomeVideoKeepsAPictureOfItselfAndNeverLosesOneTheUserChose()
+    {
+        await AddAsync("VID_20240715_142530.mp4");
+        var id = Assert.Single(await _catalog.LoadTitleSummariesAsync()).Id;
+        var store = new CatalogMetadataStore(_catalog);
+
+        await store.SaveFrameAsync(id, @"C:\artwork\one-frame.jpg");
+        Assert.True(Assert.Single(await _catalog.LoadTitleSummariesAsync()).IsPhoto);
+
+        await store.SaveFrameAsync(id, @"C:\artwork\two-frame.jpg");
+        Assert.Equal(@"C:\artwork\one-frame.jpg", Assert.Single(await _catalog.LoadTitleSummariesAsync()).ArtworkPath);
+    }
+
+    [Fact]
     public async Task HomeVideosAreNeverSent()
     {
         await AddAsync("VID_20240715_142530.mp4");

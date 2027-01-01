@@ -9,6 +9,9 @@ namespace EasyFlix.Core.Services;
 /// </summary>
 public static partial class HomeVideo
 {
+    /// <summary>How the file name of a picture ends that was taken out of a video.</summary>
+    public const string FrameEnding = "-frame.jpg";
+
     public static bool IsMatch(string name) => DeviceName().IsMatch(Stem(name));
 
     /// <summary>The day in the name, as in VID_20240715_142530.</summary>

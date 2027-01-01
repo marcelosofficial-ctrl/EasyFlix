@@ -78,12 +78,12 @@ public sealed class LibraryViewTests
         CatalogTitleSummary[] titles =
         [
             Art("bare", null, null, ""), Art("poster", "p.jpg", null, "Words"), Art("wide", "p.jpg", "b.jpg", "Words"),
-            Art("seen", "p.jpg", "b.jpg", "Words"), Art("away", "p.jpg", "b.jpg", "Words") with { Availability = CatalogAvailability.Offline }
+            Art("seen", "p.jpg", "b.jpg", "Words"), Art("VID_20240715_142530", "p.jpg", null, "Words"), Art("away", "p.jpg", "b.jpg", "Words") with { Availability = CatalogAvailability.Offline }
         ];
 
         var picks = LibraryView.Featured(titles, new HashSet<string> { "seen" }, new DateOnly(2026, 12, 29), 5);
 
-        Assert.Equal(["wide", "poster", "bare", "seen"], picks.Select(title => title.Id));
+        Assert.Equal(["wide", "poster", "bare", "seen", "VID_20240715_142530"], picks.Select(title => title.Id));
     }
 
     [Fact]

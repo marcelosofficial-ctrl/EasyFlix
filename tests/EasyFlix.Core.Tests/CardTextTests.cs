@@ -38,6 +38,7 @@ public sealed class CardTextTests
         Assert.Equal("Harbor Lights, TV show, 3 seasons", CardText.Spoken(Title(MediaKind.TvShow, null, 3), Drives));
         Assert.Equal("Harbor Lights, movie, 2021", CardText.Spoken(Title(MediaKind.Movie, "2021", 0), Drives));
         Assert.Equal("Harbor Lights, movie", CardText.Spoken(Title(MediaKind.Movie, null, 0), Drives));
+        Assert.Equal("Home video", CardText.Caption(Title(MediaKind.Movie, null, 0) with { DisplayTitle = "IMG_2034" }, Drives));
         Assert.Equal("Harbor Lights, movie, 2021, Drive E: not connected",
             CardText.Spoken(Title(MediaKind.Movie, "2021", 0, CatalogAvailability.Offline, @"E:\"), Drives));
     }

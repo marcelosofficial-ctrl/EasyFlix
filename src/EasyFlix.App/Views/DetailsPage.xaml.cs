@@ -50,9 +50,7 @@ public partial class DetailsPage : UserControl
 
     private void ShowTitle(CatalogTitleSummary title)
     {
-        Heading.Text = PosterName.Text = title.DisplayTitle;
-        Heading.FontSize = title.DisplayTitle.Length > 34 ? 32 : 44;
-        Heading.LineHeight = Heading.FontSize + 6;
+        Heading.Title = PosterName.Text = title.DisplayTitle;
         Quality.Text = title.Quality;
         QualityMark.Visibility = string.IsNullOrWhiteSpace(title.Quality) || title.Quality == "Video" ? Visibility.Collapsed : Visibility.Visible;
         About.Text = title.Description;
@@ -415,13 +413,19 @@ public partial class DetailsPage : UserControl
                 return;
             }
 
-            var result = await _viewModel.FindPlayer().LaunchAsync(
-                entry.File.Path, entry.File.Id, _viewModel.BuildPlaybackSelection(resume ? entry.ResumeAt : null, entry.Duration));
+            var player = _viewModel.FindPlayer();
+            var from = resume ? entry.ResumeAt : null;
+            await _shell.LightsDownAsync(_viewModel.Title, from is { } place && player.SupportsResume
+                ? $"Lights down. Going on at {PlaybackText.Position(place)} in {player.Name}."
+                : $"Lights down. Starting in {player.Name}.");
+            var result = await player.LaunchAsync(
+                entry.File.Path, entry.File.Id, _viewModel.BuildPlaybackSelection(from, entry.Duration));
             if (result.Started) _shell.Say(result.Message);
             else _shell.Say(result.Message, "Choose player", _shell.ShowPlaybackSettings);
         }
         catch (Exception ex)
         {
+            _shell.LightsUp();
             _shell.Say("This file could not be played. " + ex.Message);
         }
         finally

@@ -37,6 +37,19 @@
         <Setter Property="Margin" Value="16"/>
     </Style>
 
+    <!-- A video from a phone or camera is no film, so it looks like a photo with its day written on it. -->
+    <DataTemplate x:Key="PhotoPrint">
+        <Border Width="146" Height="176" Background="{DynamicResource Paper}" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                RenderTransformOrigin="0.5,0.5">
+            <Border.RenderTransform><RotateTransform Angle="-2.4"/></Border.RenderTransform>
+            <DockPanel Margin="9,9,9,4">
+                <ui:Artwork DockPanel.Dock="Top" Height="124" Path="{Binding ArtworkPath}"/>
+                <TextBlock Text="{Binding Converter={x:Static ui:SpokenName.Taken}}" FontFamily="{StaticResource NoteFont}" FontSize="23" Foreground="{DynamicResource Ink}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+    </DataTemplate>
+
     <DataTemplate x:Key="PosterCard">
         <Button Style="{StaticResource PosterButton}" Width="168">
             <StackPanel>
@@ -47,6 +60,8 @@
                                    Visibility="{Binding Failed, ElementName=Art, Converter={StaticResource IfTrue}}"/>
                     </Border>
                     <ui:Artwork x:Name="Art" Radius="9" Path="{Binding ArtworkPath}"/>
+                    <!-- Not a ContentPresenter: that one would take over the content of this card and draw the card inside itself, without end. -->
+                    <ContentControl x:Name="Photo" Focusable="False"/>
                     <Border x:Name="Edge" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource ArtworkEdge}"/>
                 </ui:PosterLight>
                 <TextBlock Style="{StaticResource Label}" Text="{Binding DisplayTitle}" Margin="0,11,0,0"/>
@@ -54,6 +69,11 @@
             </StackPanel>
         </Button>
         <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsPhoto}" Value="True">
+                <Setter TargetName="Art" Property="Visibility" Value="Hidden"/>
+                <Setter TargetName="Photo" Property="ContentTemplate" Value="{StaticResource PhotoPrint}"/>
+                <Setter TargetName="Photo" Property="Content" Value="{Binding}"/>
+            </DataTrigger>
             <DataTrigger Binding="{Binding Availability}" Value="{x:Static core:CatalogAvailability.Offline}">
                 <Setter TargetName="Art" Property="Gray" Value="True"/>
                 <Setter TargetName="Picture" Property="Opacity" Value="0.55"/>

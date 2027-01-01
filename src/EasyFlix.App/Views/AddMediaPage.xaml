@@ -31,6 +31,9 @@
                     </StackPanel>
                 </Grid>
 
+                <!-- What just came in. A poster slides over the name as soon as it is found. -->
+                <ui:Shelf x:Name="NewOnes" Title="New on your shelf" Margin="-36,30,-36,-6" Visibility="Collapsed" ButtonBase.Click="New_Click"/>
+
                 <Border x:Name="VideosRow" Style="{StaticResource Panel}" Margin="0,14,0,0" Padding="16,14">
                     <DockPanel>
                         <Button x:Name="UseVideos" DockPanel.Dock="Right" Content="Use this folder" Margin="16,0,0,0" VerticalAlignment="Center" Click="Videos_Click"/>
