@@ -4,7 +4,7 @@ using EasyFlix.Core;
 
 namespace EasyFlix.App.Services;
 
-public sealed record AppSettings(string SourceRoots, string ExcludedPaths, string LibraryPath, string RemovedRoots = "");
+public sealed record AppSettings(string SourceRoots, string ExcludedPaths, string LibraryPath, string RemovedRoots = "", bool LooksOnline = true);
 
 public sealed class AppSettingsService
 {

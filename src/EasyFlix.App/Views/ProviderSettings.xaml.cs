@@ -29,6 +29,7 @@ public partial class ProviderSettings : UserControl
         {
             if (!IsVisible) return;
             ShowKeys();
+            LooksOnline.IsChecked = _library.LooksOnline;
             var ffprobe = await MediaProbeService.IsAvailableAsync();
             var ffmpeg = await LocalSubtitleService.IsFfmpegAvailableAsync();
             FfprobeState.Text = (ffprobe, ffmpeg) switch { (true, true) => "Ready", (false, false) => "Not found", (true, false) => "FFmpeg not found", _ => "FFprobe not found" };
@@ -39,7 +40,7 @@ public partial class ProviderSettings : UserControl
     private void ShowKeys()
     {
         bool Has(params string[] names) => names.All(_keys.Has);
-        TmdbState.Text = Has(SecretStore.TmdbApiKey) ? "Key saved" : "No key yet. It's free, and movies need it for pictures and descriptions.";
+        TmdbState.Text = Has(SecretStore.TmdbApiKey) ? "Key saved" : "No key yet. It's free, and movies need it for posters and descriptions.";
         SubDlState.Text = Has(SecretStore.SubDlApiKey) ? "Key saved" : "No key yet";
         OpenSubtitlesState.Text = Has(SecretStore.OpenSubtitlesUsername, SecretStore.OpenSubtitlesPassword, SecretStore.OpenSubtitlesApiKey)
             ? "Account saved"
@@ -48,18 +49,34 @@ public partial class ProviderSettings : UserControl
     }
 
     private async void Update_Click(object sender, RoutedEventArgs e)
+        => await _library.LookUpAsync(asked: true);
+
+    private void LooksOnline_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            await _library.SyncMetadataAsync();
+            _library.LooksOnline = LooksOnline.IsChecked == true;
         }
         catch (Exception ex)
         {
-            _shell.Say("The update stopped. " + ex.Message);
+            LooksOnline.IsChecked = _library.LooksOnline;
+            _shell.Say("This could not be saved. " + ex.Message);
         }
     }
 
-    private void SaveTmdb_Click(object sender, RoutedEventArgs e) => Save("TMDB key saved.", (SecretStore.TmdbApiKey, TmdbKey));
+    private async void SaveTmdb_Click(object sender, RoutedEventArgs e)
+    {
+        var typed = TmdbKey.Password.Length > 0;
+        Save("TMDB key saved.", (SecretStore.TmdbApiKey, TmdbKey));
+        if (!typed) return;
+        if (!await _library.IsMovieKeyGoodAsync())
+        {
+            TmdbState.Text = "TMDB does not accept this key. Copy it again and save it.";
+            _shell.Say("TMDB does not accept this key.");
+            return;
+        }
+        _ = _library.LookUpAsync();
+    }
 
     private void SaveSubDl_Click(object sender, RoutedEventArgs e) => Save("SubDL key saved.", (SecretStore.SubDlApiKey, SubDlKey));
 

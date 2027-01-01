@@ -1,0 +1,236 @@
+using EasyFlix.Core.Models;
+using EasyFlix.Core.Services;
+using Microsoft.Data.Sqlite;
+
+namespace EasyFlix.Core.Tests;
+
+/// <summary>Pictures come by themselves, once, and never over something the user chose.</summary>
+public sealed class TitleFinderTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("easyflix-finder-").FullName;
+    private readonly FakeInternet _internet = new();
+    private readonly CatalogStore _catalog;
+    private readonly List<string> _saved = [];
+    private string? _key = "test";
+    private bool _picturesBroken;
+
+    public TitleFinderTests() => _catalog = new CatalogStore(Path.Combine(_folder, "catalog.db"));
+
+    [Fact]
+    public async Task ASureTitleGetsPictureTextAndTheRightSpelling()
+    {
+        _internet.Movies = [FakeInternet.Movie(693134, "Dune: Part Two", 2024, 7000)];
+        await AddAsync("Dune Part Two (2024).mkv");
+
+        Assert.Equal(new LookupResult(1, 1, 0, 0), await FindAsync());
+
+        await ScanAsync(); // a folder check must not undo the spelling
+        var title = Assert.Single(await _catalog.LoadTitleSummariesAsync());
+        Assert.Equal(("Dune: Part Two", "2024", "About it."), (title.DisplayTitle, title.Year, title.Description));
+        Assert.Equal("https://image.tmdb.org/t/p/w780/p693134.jpg", title.ArtworkPath);
+    }
+
+    [Fact]
+    public async Task ATitleIsAskedOnlyOnceAMonth()
+    {
+        await AddAsync("Nobody Knows This (2020).mkv");
+        await FindAsync();
+        var asked = _internet.Asked.Count;
+        Assert.NotEqual(0, asked);
+
+        Assert.Equal(0, (await FindAsync()).Tried);
+        Assert.Equal(asked, _internet.Asked.Count);
+        Assert.Equal(1, (await FindAsync(again: true)).Tried);
+        Assert.Equal(1, (await FindAsync(now: DateTimeOffset.UtcNow.AddDays(31))).Tried);
+    }
+
+    [Fact]
+    public async Task AFilmIsAskedAgainOnceThereIsAKey()
+    {
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3000)];
+        await AddAsync("Dune (1984).mkv");
+        _key = null;
+        Assert.Equal(0, (await FindAsync()).Updated);
+
+        _key = "test";
+        Assert.Equal(1, (await FindAsync()).Updated);
+    }
+
+    [Fact]
+    public async Task HomeVideosAreNeverSent()
+    {
+        await AddAsync("VID_20240715_142530.mp4");
+        Assert.Equal(0, (await FindAsync(again: true)).Tried);
+        Assert.Empty(_internet.Asked);
+    }
+
+    [Fact]
+    public async Task FolderNamesOfThePersonAreNotSent()
+    {
+        await AddAsync(@"Anna private\Old phone\Dune (1984).mkv");
+        await FindAsync();
+        Assert.NotEmpty(_internet.Asked);
+        Assert.All(_internet.Asked, asked => Assert.DoesNotContain("private", asked));
+        Assert.All(_internet.Asked, asked => Assert.DoesNotContain("phone", asked));
+    }
+
+    [Fact]
+    public async Task AnUnsureTitleWaitsForAnAnswer()
+    {
+        _internet.Movies = [FakeInternet.Movie(438631, "Dune", 2021, 12000), FakeInternet.Movie(841, "Dune", 1984, 3000)];
+        await AddAsync(@"Movies\Dune.mkv");
+        var finder = Finder();
+
+        Assert.Equal(new LookupResult(1, 0, 1, 0), await FindAsync());
+        var title = Assert.Single(await _catalog.LoadTitleSummariesAsync());
+        Assert.Null(title.ArtworkPath);
+        Assert.Equal([title.Id], await finder.UnsureTitlesAsync());
+
+        var choices = await finder.ChoicesAsync(title.Id);
+        Assert.Equal(["2021", "1984"], choices.Select(choice => choice.Year));
+        await finder.ChooseAsync(title.Id, choices[1]);
+
+        await ScanAsync();
+        title = Assert.Single(await _catalog.LoadTitleSummariesAsync());
+        Assert.Equal(("1984", "https://image.tmdb.org/t/p/w780/p841.jpg"), (title.Year, title.ArtworkPath));
+        Assert.Empty(await finder.UnsureTitlesAsync());
+        Assert.Empty(await finder.ChoicesAsync(title.Id));
+        Assert.Equal(0, (await FindAsync(again: true, now: DateTimeOffset.UtcNow.AddYears(1))).Tried);
+    }
+
+    [Fact]
+    public async Task NoneOfTheseIsNotAskedAgain()
+    {
+        _internet.Movies = [FakeInternet.Movie(438631, "Dune", 2021, 12000), FakeInternet.Movie(841, "Dune", 1984, 3000)];
+        await AddAsync(@"Movies\Dune.mkv");
+        await FindAsync();
+        var id = Assert.Single(await _catalog.LoadTitleSummariesAsync()).Id;
+
+        await Finder().NoneOfTheseAsync(id);
+
+        Assert.Empty(await Finder().UnsureTitlesAsync());
+        Assert.Equal(0, (await FindAsync(again: true, now: DateTimeOffset.UtcNow.AddYears(1))).Tried);
+    }
+
+    [Fact]
+    public async Task AChosenTitleCanBeChangedToAnotherOne()
+    {
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3000)];
+        await AddAsync("Dune (1984).mkv");
+        await FindAsync();
+        var id = Assert.Single(await _catalog.LoadTitleSummariesAsync()).Id;
+        _internet.Movies = [FakeInternet.Movie(11, "Jodorowsky's Dune", 2014, 300)];
+
+        var found = Assert.Single(await Finder().SearchAsync(MediaKind.Movie, "Jodorowsky"));
+        await Finder().ChooseAsync(id, found);
+
+        await ScanAsync();
+        var title = Assert.Single(await _catalog.LoadTitleSummariesAsync());
+        Assert.Equal((id, "Jodorowsky's Dune", "2014", "https://image.tmdb.org/t/p/w780/p11.jpg"), (title.Id, title.DisplayTitle, title.Year, title.ArtworkPath));
+    }
+
+    [Fact]
+    public async Task APictureThatCouldNotBeLoadedIsTriedAgain()
+    {
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3000)];
+        await AddAsync("Dune (1984).mkv");
+        _picturesBroken = true;
+        Assert.Equal(new LookupResult(1, 0, 0, 1), await FindAsync());
+
+        _picturesBroken = false;
+        Assert.Equal(1, (await FindAsync()).Updated);
+    }
+
+    [Fact]
+    public async Task WithoutInternetItStopsSoonAndForgetsNothing()
+    {
+        await AddAsync([.. Enumerable.Range(1, 40).Select(number => $"Film {(char)('A' + number % 26)}{number * 7} ({1950 + number}).mkv")]);
+        _internet.Broken = true;
+
+        var result = await FindAsync();
+
+        Assert.Equal(0, result.Updated);
+        Assert.InRange(result.Tried, 1, 12);
+        Assert.Equal(result.Tried, result.Failed);
+        _internet.Broken = false;
+        Assert.Equal(40, (await FindAsync()).Tried);
+    }
+
+    [Fact]
+    public async Task APictureThatWasOnlyGuessedIsReplacedByTheRightOne()
+    {
+        // 1.4.0 took the film of another year when the name was the same.
+        await AddAsync("Dune (1984).mkv");
+        var id = Assert.Single(await _catalog.LoadTitleSummariesAsync()).Id;
+        await new CatalogMetadataStore(_catalog).ApplyAsync(new(id, "1984", "The other film.", "wrong.png", "TMDB", "438631", "https://example.invalid", null, .85, "wrong-wide.png"));
+        Assert.Equal(1, (await FindAsync(again: true)).Tried);
+        Assert.Equal("wrong.png", Assert.Single(await _catalog.LoadTitleSummariesAsync()).ArtworkPath);
+
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3000)];
+        Assert.Equal(1, (await FindAsync(again: true)).Updated);
+
+        var title = Assert.Single(await _catalog.LoadTitleSummariesAsync());
+        Assert.Equal(("About it.", "https://image.tmdb.org/t/p/w780/p841.jpg", null), (title.Description, title.ArtworkPath, title.BackdropPath));
+    }
+
+    [Fact]
+    public async Task APictureOfTheUserStays()
+    {
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3000)];
+        await AddAsync("Dune (1984).mkv");
+        await ExecuteAsync("UPDATE MediaTitle SET ArtworkPath = 'mine.png';");
+
+        await FindAsync();
+
+        var title = Assert.Single(await _catalog.LoadTitleSummariesAsync());
+        Assert.Equal(("mine.png", "About it."), (title.ArtworkPath, title.Description));
+        Assert.Empty(_saved);
+    }
+
+    private TitleFinder Finder() => new(_catalog, new OnlineTitles(new HttpClient(_internet), () => _key) { Pause = TimeSpan.Zero }, SaveAsync);
+
+    private async Task<LookupResult> FindAsync(bool again = false, DateTimeOffset? now = null)
+        => await Finder().FindAsync(await _catalog.LoadTitleSummariesAsync(), again, now: now);
+
+    private Task<string?> SaveAsync(string titleId, string? role, Uri? picture, CancellationToken cancellationToken)
+    {
+        if (picture is null) return Task.FromResult<string?>(null);
+        if (_picturesBroken) throw new HttpRequestException("Gone.");
+        _saved.Add(picture.ToString());
+        return Task.FromResult<string?>(picture.ToString());
+    }
+
+    private async Task AddAsync(params string[] names)
+    {
+        foreach (var name in names)
+        {
+            var path = Path.Combine(_folder, "media", name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllBytesAsync(path, [1]);
+        }
+        await ScanAsync();
+    }
+
+    private async Task ScanAsync()
+    {
+        var root = Path.Combine(_folder, "media");
+        var items = await new MediaScanner().ScanAsync(new ScanOptions([root], [], _folder));
+        await _catalog.ReplaceOnlineRootAsync(new CatalogSnapshotBuilder().BuildRoot(root, items));
+    }
+
+    private async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={_catalog.DatabasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_folder, recursive: true); }
+        catch (IOException) { }
+    }
+}

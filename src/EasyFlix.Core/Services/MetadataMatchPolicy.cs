@@ -3,95 +3,37 @@ using System.Text;
 
 namespace EasyFlix.Core.Services;
 
+/// <summary>Decides which title of an online source is the one in the library. A wrong picture is worse than a question.</summary>
 public static class MetadataMatchPolicy
 {
-    public const double MinimumConfidence = .80;
-
-    private static readonly HashSet<string> LowInformationTitles = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "anime", "bonus", "bonus features", "drama", "episode", "episodes",
-        "extra", "extras", "featurette", "featurettes", "film", "films",
-        "library", "media", "movie", "movies", "sample", "samples", "season",
-        "seasons", "show", "shows", "special", "specials", "trailer", "trailers",
-        "tv", "tv show", "tv shows", "video", "videos"
-    };
-
-    public static double Score(
-        string wanted,
-        string candidate,
-        string? wantedYear = null,
-        string? candidateYear = null)
-    {
-        var wantedNormalized = Normalize(wanted);
-        var candidateNormalized = Normalize(candidate);
-        if (wantedNormalized.Length == 0 || candidateNormalized.Length == 0)
-            return 0;
-
-        var wantedTokens = Tokens(wantedNormalized);
-        var candidateTokens = Tokens(candidateNormalized);
-        if (wantedTokens.Count == 0 || candidateTokens.Count == 0)
-            return 0;
-
-        var shared = wantedTokens.Intersect(candidateTokens).Count();
-        var precision = (double)shared / candidateTokens.Count;
-        var recall = (double)shared / wantedTokens.Count;
-        var score = precision + recall > 0
-            ? 2 * precision * recall / (precision + recall)
-            : 0;
-
-        if (wantedNormalized == candidateNormalized)
-            score = .95;
-
-        if (!string.IsNullOrWhiteSpace(wantedYear)
-            && !string.IsNullOrWhiteSpace(candidateYear))
-        {
-            score += string.Equals(wantedYear, candidateYear, StringComparison.OrdinalIgnoreCase)
-                ? .05
-                : -.10;
-        }
-
-        return Math.Clamp(score, 0, 1);
-    }
-
-    public static bool IsAcceptable(
-        string wanted,
-        string candidate,
-        string? wantedYear = null,
-        string? candidateYear = null)
-    {
-        var wantedNormalized = Normalize(wanted);
-        var candidateNormalized = Normalize(candidate);
-        if (wantedNormalized.Length == 0 || candidateNormalized.Length == 0)
-            return false;
-        if (LowInformationTitles.Contains(wantedNormalized))
-            return false;
-
-        var wantedTokens = Tokens(wantedNormalized);
-        var candidateTokens = Tokens(candidateNormalized);
-        if (wantedTokens.Count == 0 || candidateTokens.Count == 0)
-            return false;
-
-        if (HasNumericIdentityMismatch(wantedTokens, candidateTokens))
-            return false;
-
-        if (wantedTokens.Count <= 3
-            && wantedNormalized != candidateNormalized
-            && !wantedTokens.SetEquals(candidateTokens))
-            return false;
-
-        return Score(wanted, candidate, wantedYear, candidateYear) >= MinimumConfidence;
-    }
+    /// <summary>Anything below was only a guess, as EasyFlix 1.4 and older made them.</summary>
+    public const double SureConfidence = .9;
 
     /// <summary>This many people know a famous title, and a title is the one that is meant if it is this many times better known than the next.</summary>
     private const double Famous = 1000, FarBetterKnown = 20;
 
-    /// <summary>The one that is right, or null if that is not sure. A wrong picture is worse than a question.</summary>
+    private static readonly HashSet<string> LowInformationTitles = new(StringComparer.Ordinal)
+    {
+        "anime", "bonus", "bonusfeatures", "drama", "episode", "episodes",
+        "extra", "extras", "featurette", "featurettes", "film", "films",
+        "library", "media", "movie", "movies", "sample", "samples", "season",
+        "seasons", "show", "shows", "special", "specials", "trailer", "trailers",
+        "tv", "tvshow", "tvshows", "video", "videos"
+    };
+
+    private static readonly Dictionary<string, string> Numbers = new(StringComparer.Ordinal)
+    {
+        ["ii"] = "2", ["iii"] = "3", ["iv"] = "4", ["v"] = "5", ["vi"] = "6", ["vii"] = "7", ["viii"] = "8", ["ix"] = "9",
+        ["one"] = "1", ["two"] = "2", ["three"] = "3", ["four"] = "4", ["five"] = "5", ["six"] = "6", ["seven"] = "7", ["eight"] = "8", ["nine"] = "9"
+    };
+
+    /// <summary>The one that is right, or null if that is not sure.</summary>
     /// <param name="looksLikeAFilm">False if nothing but the name speaks for a film. Then it has to be a famous one.</param>
     public static (OnlineTitle Title, double Confidence)? Pick(
         IReadOnlyList<string> names, string? year, bool looksLikeAFilm, IReadOnlyList<OnlineTitle> found)
     {
         var same = found.Where(title => IsCalled(title, names)).ToArray();
-        var confidence = .9;
+        var confidence = SureConfidence;
         if (int.TryParse(year, out var wanted))
         {
             // Between a festival and the cinemas a film can turn a year older.
@@ -116,56 +58,44 @@ public static class MetadataMatchPolicy
         IReadOnlyList<string> names, string? year, bool looksLikeAFilm, IReadOnlyList<OnlineTitle> found)
         => found.Where(title => title.Poster is not null)
             .Select(title => (Title: title, Same: IsCalled(title, names)))
-            .Where(item => looksLikeAFilm ? item.Same || StartsLike(item.Title, names) : item.Same && item.Title.Popularity >= Famous)
+            .Where(item => looksLikeAFilm
+                // A source also finds a title by its name in another language, and then only the year speaks for it.
+                ? item.Same || StartsLike(item.Title, names) || (year is not null && item.Title.Year == year)
+                : item.Same && item.Title.Popularity >= Famous)
             .OrderByDescending(item => item.Same)
             .ThenByDescending(item => item.Title.Popularity)
             .Select(item => item.Title).Take(3).ToArray();
 
+    public static bool IsCalled(OnlineTitle title, IReadOnlyList<string> names)
+        => Wanted(names).Any(name => title.Names.Any(own => Text(WithoutYear(own, title.Year)) == name));
+
+    /// <summary>The name as the source writes it, if it is the same name: "NCIS" for "Ncis", "Dune: Part Two" for "Dune Part Two".</summary>
+    public static string? Spelling(OnlineTitle title, string name)
+        => title.Names.FirstOrDefault(own => MediaNameParser.SameText(own, name));
+
     private static int YearsApart(OnlineTitle title, int year) => int.TryParse(title.Year, out var own) ? Math.Abs(own - year) : int.MaxValue;
 
-    private static bool IsCalled(OnlineTitle title, IReadOnlyList<string> names)
-        => Wanted(names).Any(name => title.Names.Any(own => MediaNameParser.SameText(WithoutYear(own, title.Year), name)));
-
     private static bool StartsLike(OnlineTitle title, IReadOnlyList<string> names)
-        => Wanted(names).Any(name => title.Names.Any(own => Normalize(own).StartsWith(Normalize(name) + " ", StringComparison.Ordinal)));
+        => names.Select(Words).Where(name => !LowInformationTitles.Contains(string.Concat(name)))
+            .Any(name => title.Names.Select(Words).Any(own => own.Length > name.Length && own.Take(name.Length).SequenceEqual(name)));
 
-    private static IEnumerable<string> Wanted(IReadOnlyList<string> names) => names.Where(name => !LowInformationTitles.Contains(Normalize(name)));
+    private static IEnumerable<string> Wanted(IReadOnlyList<string> names) => names.Select(Text).Where(name => name.Length > 0 && !LowInformationTitles.Contains(name));
 
     /// <summary>AniList calls the second series "Hunter x Hunter (2011)".</summary>
-    private static string WithoutYear(string name, string? year) => year is null ? name : name.Replace($"({year})", string.Empty).TrimEnd();
+    private static string WithoutYear(string name, string? year) => year is null ? name : name.Replace($"({year})", string.Empty);
 
-    private static bool HasNumericIdentityMismatch(
-        HashSet<string> wantedTokens,
-        HashSet<string> candidateTokens)
+    private static string Text(string value) => string.Concat(Words(value));
+
+    /// <summary>The words without accents, signs and a leading "The". Numbers look the same however they are written: Rocky II, Rocky 2.</summary>
+    private static string[] Words(string value)
     {
-        var wantedNumbers = wantedTokens.Where(IsNumericToken)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var candidateNumbers = candidateTokens.Where(IsNumericToken)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        return (wantedNumbers.Count > 0 || candidateNumbers.Count > 0)
-            && !wantedNumbers.SetEquals(candidateNumbers);
-    }
-
-    private static bool IsNumericToken(string token)
-        => token.Length > 0 && token.All(char.IsDigit);
-
-    private static HashSet<string> Tokens(string normalized)
-        => normalized
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Where(token => token is not ("the" or "a" or "an" or "and"))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-    private static string Normalize(string value)
-    {
-        var decomposed = value.Normalize(NormalizationForm.FormD);
-        var chars = decomposed
+        var plain = new string(value.Replace("&", " and ").Normalize(NormalizationForm.FormD)
             .Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
-            .Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : ' ')
-            .ToArray();
-
-        return string.Join(' ', new string(chars)
-            .Normalize(NormalizationForm.FormC)
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            .Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : ch is '\'' or '’' ? '\0' : ' ')
+            .Where(ch => ch != '\0').ToArray()).Normalize(NormalizationForm.FormC);
+        var words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length > 1 && words[0] == "the") words = words[1..];
+        for (var index = 1; index < words.Length; index++) words[index] = Numbers.GetValueOrDefault(words[index], words[index]);
+        return words;
     }
 }

@@ -5,32 +5,6 @@ namespace EasyFlix.Core.Tests;
 
 public sealed class MetadataProviderResolutionRegressionTests
 {
-    [Theory]
-    [InlineData("Arcane", "Cane")]
-    [InlineData("Trailers", "Travelers")]
-    [InlineData("Blade Runner", "Blade Runner 2099")]
-    [InlineData("Blade Runner 2049", "Blade Runner 2099")]
-    public void FalsePositiveProviderPatterns_AreRejected(string wanted, string candidate)
-        => Assert.False(MetadataMatchPolicy.IsAcceptable(wanted, candidate));
-
-    [Theory]
-    [InlineData("Drama")]
-    [InlineData("Specials")]
-    [InlineData("Trailers")]
-    [InlineData("Extras")]
-    [InlineData("Featurettes")]
-    public void LowInformationAliases_AreNeverProviderAuthority(string value)
-        => Assert.False(MetadataMatchPolicy.IsAcceptable(value, value));
-
-    [Theory]
-    [InlineData("Arcane", "Arcane")]
-    [InlineData("Blade Runner 2049", "Blade Runner 2049")]
-    [InlineData("Samurai Champloo", "Samurai Champloo")]
-    [InlineData("To Love-Ru", "To Love Ru")]
-    [InlineData("Hunter x Hunter", "Hunter X Hunter")]
-    public void MeaningfulEquivalentTitles_RemainAccepted(string wanted, string candidate)
-        => Assert.True(MetadataMatchPolicy.IsAcceptable(wanted, candidate));
-
     [Fact]
     public void AliasBuilder_SkipsGenericNestedFolderAndKeepsSeriesContext()
     {

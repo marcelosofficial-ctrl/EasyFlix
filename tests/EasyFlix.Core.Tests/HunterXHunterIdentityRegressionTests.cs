@@ -12,6 +12,5 @@ public sealed class HunterXHunterIdentityRegressionTests
 
         Assert.True(new FolderNames(directory, @"M:\Anime", [episode]).IsAnime(episode));
         Assert.Equal("Hunter X Hunter", MediaNameParser.FindSeriesTitle(episode));
-        Assert.True(MetadataMatchPolicy.IsAcceptable("Hunter x Hunter", "Hunter X Hunter"));
     }
 }

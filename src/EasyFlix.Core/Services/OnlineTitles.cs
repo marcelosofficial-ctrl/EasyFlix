@@ -20,6 +20,7 @@ public sealed record OnlineAnswer(OnlineTitle? Sure, double Confidence, IReadOnl
 public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
 {
     private const int LongestQuery = 120;
+    private const string AniList = "AniList";
     private readonly Dictionary<string, (SemaphoreSlim Turn, TimeSpan Pause)> _hosts = new()
     {
         // Each source says how often it may be asked: 30 a minute, 20 in 10 seconds, about 40 a second.
@@ -31,7 +32,36 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
     /// <summary>Replaces the wait between two questions in tests.</summary>
     public TimeSpan? Pause { get; init; }
 
-    public bool KnowsMovies => !string.IsNullOrWhiteSpace(tmdbKey());
+    public bool KnowsMovies => tmdbKey() is { } key && !string.IsNullOrWhiteSpace(key) && key != _refusedKey;
+
+    private string? _refusedKey;
+
+    /// <returns>False if TMDB says that the key is wrong.</returns>
+    public async Task<bool> IsKeyGoodAsync(CancellationToken cancellationToken = default)
+    {
+        _refusedKey = null;
+        await AskTmdbAsync<JsonElement?>("configuration", string.Empty, cancellationToken);
+        return KnowsMovies;
+    }
+
+    private async Task<T?> AskTmdbAsync<T>(string path, string query, CancellationToken cancellationToken)
+    {
+        if (tmdbKey() is not { } key || key == _refusedKey) return default;
+        // TMDB gives people two keys: a short one for the address and a long one for the header. Both are fine.
+        var isToken = key.StartsWith("eyJ", StringComparison.Ordinal);
+        try
+        {
+            return await AskAsync<T>(() => new(HttpMethod.Get, $"https://api.themoviedb.org/3/{path}?{(isToken ? "" : $"api_key={Uri.EscapeDataString(key)}&")}{query}")
+            {
+                Headers = { Authorization = isToken ? new("Bearer", key) : null }
+            }, cancellationToken);
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            _refusedKey = key;
+            return default;
+        }
+    }
 
     /// <param name="names">What the title may be called, the best name first.</param>
     /// <param name="looksLikeAFilm">False for a video that shows no sign of being a film, such as holiday.mp4.</param>
@@ -42,7 +72,8 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToArray();
         Func<string, Task<IReadOnlyList<OnlineTitle>>>[] sources = kind switch
         {
-            MediaKind.Movie => [Movies, name => Anime(name, films: true)],
+            // AniList knows only anime. A film with the same name that it does not know may be meant, so without a year it only asks.
+            MediaKind.Movie => [Movies, async name => (await Anime(name, films: true)).Where(title => MetadataMatchPolicy.IsCalled(title, names)).ToArray()],
             MediaKind.Anime => [name => Anime(name, films: false), Shows, TmdbShows],
             _ => [Shows, TmdbShows, name => Anime(name, films: false)]
         };
@@ -63,7 +94,8 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
                     problem = exception;
                     break;
                 }
-                if (MetadataMatchPolicy.Pick(names, year, looksLikeAFilm, found) is { } sure) return new(sure.Title, sure.Confidence, []);
+                if (MetadataMatchPolicy.Pick(names, year, looksLikeAFilm, found) is { } sure && !(kind == MediaKind.Movie && year is null && sure.Title.Provider == AniList))
+                    return new(sure.Title, sure.Confidence, []);
             }
             choices.AddRange(MetadataMatchPolicy.Choices(names, year, looksLikeAFilm, found)
                 .Where(title => choices.All(known => known.Year != title.Year || !MediaNameParser.SameText(known.Title, title.Title))));
@@ -85,10 +117,27 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
         Task<IReadOnlyList<OnlineTitle>> Anime(string name, bool films) => SearchAniListAsync(name, films, cancellationToken);
     }
 
+    /// <summary>What the sources have for words the user typed, best first.</summary>
+    public async Task<IReadOnlyList<OnlineTitle>> SearchAsync(MediaKind kind, string words, CancellationToken cancellationToken = default)
+    {
+        var films = kind == MediaKind.Movie;
+        Task<IReadOnlyList<OnlineTitle>>[] sources =
+        [
+            KnowsMovies ? SearchTmdbAsync(films ? "movie" : "tv", words, null, cancellationToken) : Task.FromResult<IReadOnlyList<OnlineTitle>>([]),
+            films ? Task.FromResult<IReadOnlyList<OnlineTitle>>([]) : SearchTvMazeAsync(words, cancellationToken),
+            SearchAniListAsync(words, films, cancellationToken)
+        ];
+        try { await Task.WhenAll(sources); }
+        catch (HttpRequestException) when (sources.Any(source => source is { IsCompletedSuccessfully: true, Result.Count: > 0 })) { }
+
+        var order = kind == MediaKind.Anime ? sources.Reverse() : sources;
+        return order.Where(source => source.IsCompletedSuccessfully).SelectMany(source => source.Result.Where(title => title.Poster is not null).Take(3))
+            .OrderByDescending(title => MetadataMatchPolicy.IsCalled(title, [words])).Take(6).ToArray();
+    }
+
     private async Task<IReadOnlyList<OnlineTitle>> SearchTmdbAsync(string type, string name, string? year, CancellationToken cancellationToken)
     {
-        var url = $"https://api.themoviedb.org/3/search/{type}?api_key={Uri.EscapeDataString(tmdbKey()!)}&query={Uri.EscapeDataString(name)}{(year is null ? "" : $"&year={year}")}";
-        var answer = await AskAsync<TmdbAnswer>(() => new(HttpMethod.Get, url), cancellationToken);
+        var answer = await AskTmdbAsync<TmdbAnswer>($"search/{type}", $"query={Uri.EscapeDataString(name)}{(year is null ? "" : $"&year={year}")}", cancellationToken);
         return (answer?.Results ?? []).Where(result => (result.Title ?? result.Name) is { Length: > 0 }).Select(result => new OnlineTitle(
             "TMDB", result.Id.ToString(), (result.Title ?? result.Name)!, YearOf(result.ReleaseDate ?? result.FirstAirDate), result.Overview ?? string.Empty,
             new Uri($"https://www.themoviedb.org/{type}/{result.Id}"), Picture("w780", result.PosterPath), Picture("w1280", result.BackdropPath), result.VoteCount,
@@ -118,7 +167,7 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
             .Select(media => (Media: media, Names: Names([media.Title?.English, media.Title?.Romaji, media.Title?.Native, .. media.Synonyms ?? []])))
             .Where(item => item.Names.Length > 0 && item.Media.SiteUrl is not null)
             .Select(item => new OnlineTitle(
-                "AniList", item.Media.Id.ToString(), item.Names[0], item.Media.StartDate?.Year?.ToString(), PlainText(item.Media.Description), new Uri(item.Media.SiteUrl!),
+                AniList, item.Media.Id.ToString(), item.Names[0], item.Media.StartDate?.Year?.ToString(), PlainText(item.Media.Description), new Uri(item.Media.SiteUrl!),
                 Link(item.Media.CoverImage?.ExtraLarge), Link(item.Media.BannerImage), item.Media.Popularity, item.Names)).ToArray();
     }
 

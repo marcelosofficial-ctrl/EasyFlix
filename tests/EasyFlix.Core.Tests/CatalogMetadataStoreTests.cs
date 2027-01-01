@@ -86,39 +86,6 @@ public sealed class CatalogMetadataStoreTests : IDisposable
         Assert.Equal("First description.", title.Description);
     }
 
-    [Fact]
-    public async Task ClearsWeakAutomaticArtworkButPreservesDescription()
-    {
-        var catalog = new CatalogStore(_databasePath);
-        var historical = new HistoricalCatalogStore(catalog);
-        await historical.ImportOfflineAsync(
-        [
-            new HistoricalCatalogEntry(
-                MediaKind.Anime,
-                "To Love-Ru",
-                null,
-                @"B:\Archive",
-                @"B:\Archive\To Love-Ru\Episode 01.mkv",
-                "1080p")
-        ]);
-
-        var titleId = CatalogIdentity.TitleId(MediaKind.Anime, "To Love-Ru", null);
-        var artwork = Path.Combine(_folder, "wrong-poster.png");
-        var store = new CatalogMetadataStore(catalog);
-
-        await store.ApplyAsync(new CatalogMetadataUpdate(
-            titleId, "2024", "Keep this description.", artwork,
-            "TVmaze", "weak-match", "https://example.invalid/weak",
-            "https://example.invalid/wrong.png", .67));
-
-        var changed = await store.ClearWeakAutomaticArtworkAsync(.80);
-
-        Assert.Equal(1, changed);
-        var title = Assert.Single(await catalog.LoadTitleSummariesAsync());
-        Assert.Null(title.ArtworkPath);
-        Assert.Equal("Keep this description.", title.Description);
-    }
-
     public void Dispose()
     {
         try { Directory.Delete(_folder, recursive: true); }

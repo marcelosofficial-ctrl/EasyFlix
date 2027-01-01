@@ -38,6 +38,18 @@ public partial class DetailsPage : UserControl
         Poster.RenderTransform = new TransformGroup { Children = { _posterSize, _posterPlace } };
 
         // Everything the card already knew is on the page at once. Files and tracks follow.
+        ShowTitle(title);
+        Heart.IsChecked = library.IsFavorite(title.Id);
+        Files.Visibility = Playback.Visibility = Visibility.Hidden;
+
+        _viewModel.PropertyChanged += ViewModel_Changed;
+        _store.ProgressChanged += Store_ProgressChanged;
+        SizeChanged += (_, _) => Fit();
+        PreviewKeyDown += (_, e) => { if (e is { IsRepeat: true, Key: Key.Enter or Key.Space }) e.Handled = true; };
+    }
+
+    private void ShowTitle(CatalogTitleSummary title)
+    {
         Heading.Text = PosterName.Text = title.DisplayTitle;
         Heading.FontSize = title.DisplayTitle.Length > 34 ? 32 : 44;
         Heading.LineHeight = Heading.FontSize + 6;
@@ -49,13 +61,6 @@ public partial class DetailsPage : UserControl
         Art.Path = title.ArtworkPath;
         Backdrop.Fallback = title.ArtworkPath;
         Backdrop.Path = title.BackdropPath;
-        Heart.IsChecked = library.IsFavorite(title.Id);
-        Files.Visibility = Playback.Visibility = Visibility.Hidden;
-
-        _viewModel.PropertyChanged += ViewModel_Changed;
-        _store.ProgressChanged += Store_ProgressChanged;
-        SizeChanged += (_, _) => Fit();
-        PreviewKeyDown += (_, e) => { if (e is { IsRepeat: true, Key: Key.Enter or Key.Space }) e.Handled = true; };
     }
 
     public string TitleId => _viewModel.Title.Id;
@@ -189,6 +194,116 @@ public partial class DetailsPage : UserControl
         Files.Visibility = Visibility.Visible;
         Motion.Enter(Files);
         ShowPlayback();
+
+        if (await _library.Finder.ChoicesAsync(TitleId) is { Count: > 0 } choices && !_leaving)
+            await AskWhichAsync(choices, "Your choice brings the poster, the name and the description. Your file stays as it is.");
+    }
+
+    // ---- Which one is it? ----
+
+    public sealed record TitleChoice(OnlineTitle Title, string? Picture)
+    {
+        public string Facts => Title.Year is null ? Title.Provider : $"{Title.Year}  \u00b7  {Title.Provider}";
+        public string Spoken => $"{Title.Title}, {Title.Year}, from {Title.Provider}";
+    }
+
+    private async Task AskWhichAsync(IReadOnlyList<OnlineTitle> titles, string note)
+    {
+        var pictures = await Task.WhenAll(titles.Select(async title =>
+        {
+            try { return await _library.Pictures.SaveAsync(TitleId, null, title.Poster); }
+            catch (Exception exception) { Debug.WriteLine(exception); return null; }
+        }));
+        if (_leaving) return;
+        Choices.ItemsSource = titles.Zip(pictures, (title, picture) => new TitleChoice(title, picture)).ToArray();
+        WhichNote.Text = note;
+        if (Which.IsVisible) return;
+        Which.Visibility = Visibility.Visible;
+        Motion.Enter(Which);
+    }
+
+    private async void WrongTitle_Click(object sender, RoutedEventArgs e)
+    {
+        OtherName.Text = _viewModel.Title.DisplayTitle;
+        await FindOtherAsync();
+        Which.BringIntoView();
+        OtherName.Focus();
+        OtherName.SelectAll();
+    }
+
+    private async void FindOther_Click(object sender, RoutedEventArgs e) => await FindOtherAsync();
+
+    private async void OtherName_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e is not { Key: Key.Enter, IsRepeat: false }) return;
+        e.Handled = true;
+        await FindOtherAsync();
+    }
+
+    private async Task FindOtherAsync()
+    {
+        var words = OtherName.Text.Trim();
+        if (words.Length == 0 || !FindOther.IsEnabled) return;
+        FindOther.IsEnabled = false;
+        try
+        {
+            var found = await _library.Finder.SearchAsync(_viewModel.Title.Kind, words);
+            await AskWhichAsync(found, found.Count > 0 ? "Your choice brings the poster, the name and the description. Your file stays as it is."
+                : _viewModel.Title.Kind == MediaKind.Movie && !_library.HasMovieKey ? "Nothing found. Movies need a free TMDB key. You can add it in Settings."
+                : $"Nothing found for \u201c{words}\u201d. Try another name.");
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            await AskWhichAsync([], "The search did not work. Check your internet connection and try again.");
+        }
+        finally
+        {
+            FindOther.IsEnabled = true;
+        }
+    }
+
+    private async void Choice_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not TitleChoice choice) return;
+        try
+        {
+            Which.IsEnabled = false;
+            await _library.ChooseAsync(TitleId, choice.Title);
+            if (_leaving || _library.TitleOf(TitleId) is not { } title) return;
+            HideWhich();
+            ShowTitle(title);
+            _viewModel.Show(title);
+            Motion.Set(Art, OpacityProperty, 0);
+            Motion.Fade(Art, 1, Motion.FocusMs);
+        }
+        catch (Exception ex)
+        {
+            _shell.Say("This could not be changed. " + ex.Message);
+        }
+        finally
+        {
+            Which.IsEnabled = true;
+        }
+    }
+
+    private async void NoneOfThese_Click(object sender, RoutedEventArgs e)
+    {
+        HideWhich();
+        try
+        {
+            // Closing a search the user opened is not an answer about the title.
+            if ((await _library.Finder.ChoicesAsync(TitleId)).Count > 0) await _library.NoneOfTheseAsync(TitleId);
+        }
+        catch (Exception ex)
+        {
+            _shell.Say("Your answer could not be saved. " + ex.Message);
+        }
+    }
+
+    private void HideWhich()
+    {
+        Which.Visibility = Visibility.Collapsed;
+        PlayButton.Focus();
     }
 
     // Shown in one piece once the tracks are known, so nothing in it moves afterwards.

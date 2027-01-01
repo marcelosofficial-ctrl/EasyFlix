@@ -48,7 +48,6 @@ public partial class LibraryPage : UserControl
         if (_shownPage != _library.PageKey)
         {
             _shownPage = _library.PageKey;
-            ShowMenu.SelectedIndex = (int)_library.Show;
             SortMenu.Visibility = ShowMenu.Visibility = _library.IsSearchActive ? Visibility.Collapsed : Visibility.Visible;
             Count.Margin = new Thickness(_library.IsSearchActive ? 1 : 16, 0, 0, 0);
             if (SmoothScroll.FindViewer(Wall) is { } viewer)
@@ -57,6 +56,8 @@ public partial class LibraryPage : UserControl
                 viewer.ScrollToTop();
             }
         }
+        UnsureChoice.Visibility = _library.HasUnsure ? Visibility.Visible : Visibility.Collapsed;
+        ShowMenu.SelectedIndex = (int)_library.Show;
         Fill();
     }
 

@@ -47,6 +47,11 @@ public partial class BrowseWindow : Window
         PageHost.Child = _home;
 
         _viewModel.Said += message => Say(message);
+        _viewModel.NeedsAnswer += count => Say(count == 1 ? "EasyFlix is not sure about 1 title." : $"EasyFlix is not sure about {count:N0} titles.", "Show", () =>
+        {
+            ShowPage(AppPage.Library);
+            _viewModel.Show = LibraryShow.Unsure;
+        });
         _viewModel.PropertyChanged += (_, e) => 
         {
             if (e.PropertyName == nameof(BrowseViewModel.Activity)) ShowActivity();

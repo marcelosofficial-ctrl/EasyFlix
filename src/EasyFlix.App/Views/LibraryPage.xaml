@@ -19,6 +19,7 @@
                     <ComboBoxItem Content="Everything"/>
                     <ComboBoxItem Content="Ready to play"/>
                     <ComboBoxItem Content="Not connected"/>
+                    <ComboBoxItem x:Name="UnsureChoice" Content="Which one is it?"/>
                 </ComboBox>
                 <TextBlock x:Name="Count" Style="{StaticResource Caption}" Text="{Binding PageCount}" Margin="16,0,0,0" VerticalAlignment="Center"
                            AutomationProperties.LiveSetting="Polite"/>

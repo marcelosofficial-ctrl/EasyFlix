@@ -85,6 +85,7 @@
                                         <ContextMenu Placement="Bottom">
                                             <MenuItem Click="MarkWatched_Click" Header="Mark watched" ui:Look.Icon="&#xE73E;" IsEnabled="{Binding CanPlay}"/>
                                             <MenuItem Click="MarkUnwatched_Click" Header="Mark unwatched" ui:Look.Icon="&#xE7A7;" IsEnabled="{Binding HasSelectedEntry}"/>
+                                            <MenuItem Click="WrongTitle_Click" Header="Change poster and name" ui:Look.Icon="&#xE70F;"/>
                                             <MenuItem Click="OpenLocation_Click" Header="Open file location" ui:Look.Icon="&#xE8B7;" IsEnabled="{Binding HasSelectedEntry}"/>
                                         </ContextMenu>
                                     </Button.ContextMenu>
@@ -93,6 +94,41 @@
                         </StackPanel>
                     </DockPanel>
                 </Grid>
+
+                <Border x:Name="Which" Style="{StaticResource Panel}" Margin="36,6,36,26" Padding="20,16,20,18" MaxWidth="900" HorizontalAlignment="Left" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button x:Name="NoneOfThese" DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="None of these" Margin="16,0,0,0" VerticalAlignment="Top" Click="NoneOfThese_Click"/>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeading}" Text="Which one is it?" AutomationProperties.HeadingLevel="Level2"/>
+                                <TextBlock x:Name="WhichNote" Style="{StaticResource Note}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <ItemsControl x:Name="Choices" Focusable="False" Margin="-8,12,0,0" AutomationProperties.Name="Titles to choose from">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource PlainButton}" Width="134" Height="Auto" Padding="8" VerticalContentAlignment="Top" HorizontalContentAlignment="Left" Click="Choice_Click"
+                                            ToolTip="{Binding Title.Title}" AutomationProperties.Name="{Binding Spoken}">
+                                        <StackPanel Width="116">
+                                            <Grid Height="174">
+                                                <Border CornerRadius="8" Background="{DynamicResource NameCard}"/>
+                                                <ui:Artwork Path="{Binding Picture}" Radius="8"/>
+                                                <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ArtworkEdge}"/>
+                                            </Grid>
+                                            <TextBlock Style="{StaticResource Label}" Text="{Binding Title.Title}" TextWrapping="Wrap" MaxHeight="36" Margin="0,9,0,0"/>
+                                            <TextBlock Style="{StaticResource Caption}" Text="{Binding Facts}" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <DockPanel Margin="0,12,0,0" HorizontalAlignment="Left">
+                            <Button x:Name="FindOther" DockPanel.Dock="Right" Content="Search" Margin="10,0,0,0" Click="FindOther_Click" AutomationProperties.Name="Search for this name"/>
+                            <TextBox x:Name="OtherName" Width="320" ui:Look.Hint="Another name" AutomationProperties.Name="Another name" KeyDown="OtherName_KeyDown"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
 
                 <Grid x:Name="Lower" Margin="36,6,36,48">
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

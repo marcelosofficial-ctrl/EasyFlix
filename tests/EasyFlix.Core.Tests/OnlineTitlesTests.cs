@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text;
 using EasyFlix.Core.Models;
 using EasyFlix.Core.Services;
 
@@ -8,7 +6,7 @@ namespace EasyFlix.Core.Tests;
 /// <summary>A right picture is set, an unsure one is a question, and a wrong one never appears.</summary>
 public sealed class OnlineTitlesTests
 {
-    private readonly Internet _internet = new();
+    private readonly FakeInternet _internet = new();
 
     [Theory]
     [InlineData("Dune", "1984", "841")]
@@ -19,7 +17,7 @@ public sealed class OnlineTitlesTests
     [InlineData("Dune Part Two", "2024", "693134")]
     public async Task AFilmNeedsTheSameTitleAndYear(string title, string? year, string? expected)
     {
-        _internet.Movies = [Movie(438631, "Dune", 2021, 12000), Movie(841, "Dune", 1984, 3000), Movie(693134, "Dune: Part Two", 2024, 7000)];
+        _internet.Movies = [FakeInternet.Movie(438631, "Dune", 2021, 12000), FakeInternet.Movie(841, "Dune", 1984, 3000), FakeInternet.Movie(693134, "Dune: Part Two", 2024, 7000)];
 
         var answer = await Online().FindAsync(MediaKind.Movie, [title], year, true);
 
@@ -35,14 +33,14 @@ public sealed class OnlineTitlesTests
     [InlineData("Graduation", false, null)] // graduation.mp4 is more likely someone's own video
     public async Task WithoutAYearOnlyAFamousFilmIsSure(string title, bool looksLikeAFilm, string? expected)
     {
-        _internet.Movies = [Movie(19995, "Avatar", 2009, 31000), Movie(7, "Avatar", 2011, 12), Movie(374475, "Graduation", 2016, 400)];
+        _internet.Movies = [FakeInternet.Movie(19995, "Avatar", 2009, 31000), FakeInternet.Movie(7, "Avatar", 2011, 12), FakeInternet.Movie(374475, "Graduation", 2016, 400)];
         Assert.Equal(expected, (await Online().FindAsync(MediaKind.Movie, [title], null, looksLikeAFilm)).Sure?.ProviderId);
     }
 
     [Fact]
     public async Task AnOrdinaryVideoNameGivesNoQuestionAboutOtherFilms()
     {
-        _internet.Movies = [Movie(1, "Anna", 2019, 3000), Movie(2, "Anna Karenina", 2012, 3000), Movie(3, "Birthday Girl", 2001, 300)];
+        _internet.Movies = [FakeInternet.Movie(1, "Anna", 2019, 3000), FakeInternet.Movie(2, "Anna Karenina", 2012, 3000), FakeInternet.Movie(3, "Birthday Girl", 2001, 300)];
 
         var answer = await Online().FindAsync(MediaKind.Movie, ["Anna Birthday"], null, false);
 
@@ -111,9 +109,45 @@ public sealed class OnlineTitlesTests
     [Fact]
     public async Task ASourceThatIsBusyIsAskedAgain()
     {
-        _internet.Movies = [Movie(841, "Dune", 1984, 3000)];
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3000)];
         _internet.BusyAnswers = 2;
         Assert.Equal("841", (await Online().FindAsync(MediaKind.Movie, ["Dune"], "1984", true)).Sure?.ProviderId);
+    }
+
+    [Fact]
+    public async Task AWrongKeyIsNoticedAndTheOtherSourcesStillWork()
+    {
+        var online = Online(key: "typo");
+        Assert.True(online.KnowsMovies);
+        Assert.False(await online.IsKeyGoodAsync());
+        Assert.False(online.KnowsMovies);
+        Assert.Null((await online.FindAsync(MediaKind.Movie, ["Dune"], "1984", true)).Sure);
+
+        Assert.True(await Online().IsKeyGoodAsync());
+    }
+
+    [Fact]
+    public async Task TheLongKeyOfTmdbWorksToo()
+    {
+        _internet.GoodKey = "eyJhbGciOi.test";
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3000)];
+        Assert.Equal("841", (await Online(_internet.GoodKey).FindAsync(MediaKind.Movie, ["Dune"], "1984", true)).Sure?.ProviderId);
+        Assert.All(_internet.Asked, asked => Assert.DoesNotContain("eyJ", asked));
+    }
+
+    [Fact]
+    public async Task AnAnimeFilmWithoutAYearIsOnlyAsked()
+    {
+        // Without a key for films EasyFlix cannot know that there is another Paprika.
+        _internet.Anime = """
+            {"data":{"Page":{"media":[
+              {"id":1943,"siteUrl":"https://anilist.co/anime/1943","format":"MOVIE","popularity":300000,"startDate":{"year":2006},"title":{"romaji":"Paprika","english":"Paprika","native":null},"synonyms":[],"description":"","coverImage":{"extraLarge":"https://s4.anilist.co/p.jpg"},"bannerImage":null},
+              {"id":5,"siteUrl":"https://anilist.co/anime/5","format":"MOVIE","popularity":300,"startDate":{"year":1999},"title":{"romaji":"Paprika Tales","english":null,"native":null},"synonyms":[],"description":"","coverImage":{"extraLarge":"https://s4.anilist.co/q.jpg"},"bannerImage":null}]}}}
+            """;
+        var answer = await Online(key: null).FindAsync(MediaKind.Movie, ["Paprika"], null, true);
+        Assert.Null(answer.Sure);
+        Assert.Equal(["1943"], answer.Choices.Select(choice => choice.ProviderId));
+        Assert.Equal("1943", (await Online(key: null).FindAsync(MediaKind.Movie, ["Paprika"], "2006", true)).Sure?.ProviderId);
     }
 
     [Theory]
@@ -127,32 +161,4 @@ public sealed class OnlineTitlesTests
     }
 
     private OnlineTitles Online(string? key = "test") => new(new HttpClient(_internet), () => key) { Pause = TimeSpan.Zero };
-
-    private static string Movie(int id, string title, int year, int votes)
-        => $$"""{"id":{{id}},"title":"{{title}}","original_title":"{{title}}","release_date":"{{year}}-05-01","overview":"About it.","poster_path":"/p{{id}}.jpg","backdrop_path":null,"vote_count":{{votes}}}""";
-
-    private sealed class Internet : HttpMessageHandler
-    {
-        public string[] Movies = [];
-        public string Shows = "[]";
-        public string Anime = """{"data":{"Page":{"media":[]}}}""";
-        public bool Broken, Nonsense;
-        public int BusyAnswers;
-        public readonly List<string> Asked = [];
-        public readonly List<string> Agents = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var url = request.RequestUri!.AbsoluteUri;
-            Asked.Add(url + (request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken)));
-            Agents.Add(request.Headers.UserAgent.ToString());
-            if (Broken) throw new HttpRequestException("No internet.");
-            if (BusyAnswers-- > 0) return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
-            var text = Nonsense ? "<html>Welcome to the hotel</html>"
-                : url.Contains("/search/movie") ? "{\"results\":[" + string.Join(",", Movies) + "]}"
-                : url.Contains("tvmaze") ? Shows
-                : url.Contains("anilist") ? Anime : "{\"results\":[]}";
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, Nonsense ? "text/html" : "application/json") };
-        }
-    }
 }

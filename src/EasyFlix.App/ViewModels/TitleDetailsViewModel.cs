@@ -45,6 +45,12 @@ public sealed class TitleDetailsViewModel(CatalogStore store, CatalogTitleSummar
     private PlayableEntry? _selectedEntry;
 
     public CatalogTitleSummary Title { get; private set; } = title;
+
+    public void Show(CatalogTitleSummary title)
+    {
+        Title = title;
+        OnPropertyChanged(nameof(Facts));
+    }
     public IReadOnlyList<DetailsSeason> Seasons { get; private set; } = [];
     public IPlaybackLauncher Player { get; private set; } = Players.Create(store);
 

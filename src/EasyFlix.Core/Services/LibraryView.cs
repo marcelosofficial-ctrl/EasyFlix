@@ -7,7 +7,7 @@ namespace EasyFlix.Core.Services;
 
 public enum LibrarySort { Title, RecentlyAdded, Newest }
 
-public enum LibraryShow { Everything, Ready, NotConnected }
+public enum LibraryShow { Everything, Ready, NotConnected, Unsure }
 
 /// <summary>Which titles a library page shows, and in what order. Titles come in sorted by name.</summary>
 public static class LibraryView
@@ -24,7 +24,7 @@ public static class LibraryView
         var shown = titles.Where(title =>
             (kind is null || title.Kind == kind)
             && (onlyIds is null || onlyIds.Contains(title.Id))
-            && (show == LibraryShow.Everything
+            && (show is LibraryShow.Everything or LibraryShow.Unsure
                 || (title.Availability == CatalogAvailability.Online) == (show == LibraryShow.Ready))
             && Matches(title, words));
 

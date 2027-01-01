@@ -39,6 +39,11 @@ public sealed partial class FolderNames
         _isMixed = series.Any(one => series.Any(other => !one.Contains(other) && !other.Contains(one)));
     }
 
+    /// <summary>True if a folder for movies is among the folders of a file, up to the added one.</summary>
+    public static bool IsInMoviesFolder(string path, string addedFolder)
+        => Path.GetRelativePath(Path.GetDirectoryName(PathSafety.Normalize(addedFolder)) ?? addedFolder, Path.GetDirectoryName(path) ?? path)
+            .Split(Path.DirectorySeparatorChar).Any(name => MoviesFolder().IsMatch(name));
+
     /// <summary>True if the folder holds episodes of different series, as a download folder does.</summary>
     public bool IsMixed => _isMixed;
 

@@ -241,6 +241,16 @@ public sealed class CatalogStore
                 FOREIGN KEY (TitleId) REFERENCES MediaTitle(Id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS LookupState (
+                TitleId TEXT NOT NULL PRIMARY KEY,
+                TriedUtc TEXT NOT NULL,
+                AskedMovies INTEGER NOT NULL,
+                Title TEXT NULL,
+                Year TEXT NULL,
+                Choices TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY (TitleId) REFERENCES MediaTitle(Id) ON DELETE CASCADE
+            );
+
             CREATE INDEX IF NOT EXISTS IX_Season_TitleId ON Season(TitleId);
             CREATE INDEX IF NOT EXISTS IX_Episode_SeasonId ON Episode(SeasonId);
             CREATE INDEX IF NOT EXISTS IX_MediaFile_TitleId ON MediaFile(TitleId);
@@ -408,9 +418,9 @@ public sealed class CatalogStore
                     $artwork, $backdrop, $now, $now)
                 ON CONFLICT(Id) DO UPDATE SET
                     Kind = excluded.Kind,
-                    DisplayTitle = excluded.DisplayTitle,
-                    SortTitle = excluded.SortTitle,
-                    Year = COALESCE(excluded.Year, MediaTitle.Year),
+                    DisplayTitle = COALESCE((SELECT Title FROM LookupState WHERE TitleId = MediaTitle.Id), excluded.DisplayTitle),
+                    SortTitle = COALESCE((SELECT Title FROM LookupState WHERE TitleId = MediaTitle.Id), excluded.SortTitle),
+                    Year = COALESCE((SELECT Year FROM LookupState WHERE TitleId = MediaTitle.Id), excluded.Year, MediaTitle.Year),
                     Description = CASE WHEN MediaTitle.Description <> '' THEN MediaTitle.Description ELSE excluded.Description END,
                     Quality = CASE WHEN excluded.Quality <> 'Video' THEN excluded.Quality ELSE MediaTitle.Quality END,
                     ArtworkPath = COALESCE(MediaTitle.ArtworkPath, excluded.ArtworkPath),
@@ -590,6 +600,8 @@ public sealed class CatalogStore
                     SELECT REPLACE(Id, $old, $title), $title, Kind, SourceUrl, LocalPath, Width, Height FROM ArtworkAsset WHERE TitleId = $old;
                     INSERT OR IGNORE INTO ProviderMatch(Id, TitleId, Provider, ProviderId, ProviderUrl, Confidence, IsManual, UpdatedUtc)
                     SELECT REPLACE(Id, $old, $title), $title, Provider, ProviderId, ProviderUrl, Confidence, IsManual, UpdatedUtc FROM ProviderMatch WHERE TitleId = $old;
+                    INSERT OR IGNORE INTO LookupState(TitleId, TriedUtc, AskedMovies, Title, Year, Choices)
+                    SELECT $title, TriedUtc, AskedMovies, Title, Year, Choices FROM LookupState WHERE TitleId = $old;
                     """, cancellationToken, ("$old", group.Key), ("$title", group.Single().New));
         }
     }
@@ -1463,7 +1475,7 @@ public sealed class CatalogStore
         string ProviderKey,
         int FileCount);
 
-    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
+    internal async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {

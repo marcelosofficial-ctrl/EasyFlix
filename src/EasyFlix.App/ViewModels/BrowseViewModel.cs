@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using EasyFlix.App.Infrastructure;
@@ -46,12 +47,14 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly CatalogStore _store = new(CatalogLocation.DatabasePath);
     private readonly LocalCatalogRefreshService _localRefresh;
-    private readonly CatalogMetadataEnrichmentService _metadataEnrichment;
+    private readonly SecretStore _keys = new();
+    private readonly OnlineTitles _online;
     private readonly AppSettingsService _settings = new();
     private readonly CancellationTokenSource _lifetime = new();
     private IReadOnlyList<CatalogTitleSummary> _allTitles = [];
     private IReadOnlySet<string> _favoriteTitleIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    private bool _metadataBusy;
+    private IReadOnlySet<string> _unsureTitleIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    private bool _lookingUp, _lookAgain;
     private LibraryChangeMonitor? _changeMonitor;
     private IReadOnlyList<string> _monitoredRoots = [];
     private ScanOptions? _scanOptions;
@@ -66,13 +69,16 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     private bool _checkAgain;
     private bool _followsProgress;
     private Task _checking = Task.CompletedTask;
-    private string? _metadataProgress;
+    private string? _lookup;
     private string? _toolActivity;
 
     public BrowseViewModel()
     {
         _localRefresh = new LocalCatalogRefreshService(_store);
-        _metadataEnrichment = new CatalogMetadataEnrichmentService(_store);
+        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        Pictures = new CatalogArtworkCacheService(http);
+        _online = new OnlineTitles(http, MovieKey);
+        Finder = new TitleFinder(_store, _online, Pictures.SaveAsync);
         _store.ProgressChanged += Store_ProgressChanged;
     }
 
@@ -99,6 +105,22 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>Something finished that the user should know about.</summary>
     public event Action<string>? Said;
+
+    /// <summary>So many titles wait for the user to say which one they are.</summary>
+    public event Action<int>? NeedsAnswer;
+
+    public CatalogArtworkCacheService Pictures { get; }
+
+    /// <returns>False if TMDB says that the key is wrong. Without internet nobody knows.</returns>
+    public async Task<bool> IsMovieKeyGoodAsync()
+    {
+        try { return !HasMovieKey || await _online.IsKeyGoodAsync(_lifetime.Token); }
+        catch (HttpRequestException) { return true; }
+    }
+
+    public bool HasMovieKey => !string.IsNullOrWhiteSpace(MovieKey());
+
+    private string? MovieKey() => _keys.Get(SecretStore.TmdbApiKey) ?? Environment.GetEnvironmentVariable("TMDB_API_KEY");
 
     public IReadOnlyList<ContinueWatchingItem> ContinueWatchingTitles { get; private set; } = [];
     public IReadOnlyList<UpNextItem> UpNextTitles { get; private set; } = [];
@@ -133,6 +155,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool HasTitles => _allTitles.Count > 0;
+    public bool HasUnsure => _allTitles.Any(title => _unsureTitleIds.Contains(title.Id));
     public string? AllCount => Count(_ => true);
     public string? MovieCount => Count(title => title.Kind == MediaKind.Movie);
     public string? TvCount => Count(title => title.Kind == MediaKind.TvShow);
@@ -185,7 +208,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     public bool IsHome => !IsSearchActive && SelectedSection == "Home";
 
     /// <summary>The quiet line in the sidebar while EasyFlix works in the background.</summary>
-    public string? Activity => _metadataProgress ?? _toolActivity ?? (IsBusy ? "Checking folders" : null);
+    public string? Activity => _lookup ?? _toolActivity ?? (IsBusy ? "Checking folders" : null);
 
     public CatalogTitleSummary? Hero
     {
@@ -416,107 +439,107 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
         {
             IsBusy = false;
         }
+        _ = LookUpAsync();
     }
 
-    public async Task SyncMetadataAsync(CancellationToken cancellationToken = default)
+    /// <summary>Pictures and descriptions, and the titles that EasyFlix is not sure about.</summary>
+    public TitleFinder Finder { get; }
+
+    public bool LooksOnline
     {
-        if (_metadataBusy)
+        get => _settings.Load().LooksOnline;
+        set
         {
-            Said?.Invoke("EasyFlix is already looking for artwork.");
+            _settings.Save(_settings.Load() with { LooksOnline = value });
+            if (value) _ = LookUpAsync();
+        }
+    }
+
+    /// <summary>Looks for pictures and descriptions. By itself it stays quiet; when the user asks, it says how it went.</summary>
+    public async Task LookUpAsync(bool asked = false)
+    {
+        if (_lookingUp)
+        {
+            // Titles that came in meanwhile get their turn right after.
+            _lookAgain = true;
+            if (asked) Said?.Invoke("EasyFlix is already looking.");
             return;
         }
+        if (!asked && !LooksOnline) return;
 
-        _metadataBusy = true;
+        _lookingUp = true;
         try
         {
-            await _metadataEnrichment.ClearWeakAutomaticArtworkAsync(cancellationToken);
-            await ReloadCatalogViewAsync(cancellationToken);
-
-            ShowMetadataProgress("Looking for artwork");
-            var progress = new Progress<string>();
-            var attemptedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var totalAttempted = 0;
-            var totalUpdated = 0;
-            var totalNoMatch = 0;
-            var totalProviderFailures = 0;
-            var totalArtworkFailures = 0;
-
-            while (!cancellationToken.IsCancellationRequested)
+            var unsureBefore = _unsureTitleIds.Count;
+            var total = new LookupResult(0, 0, 0, 0);
+            do
             {
-                var visiblePriority = RecentTitles
-                    .Concat(MovieTitles.Take(12))
-                    .Concat(TvTitles.Take(12))
-                    .Concat(AnimeTitles.Take(12))
-                    .Select((title, index) => new { title.Id, Index = index })
-                    .GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(group => group.Key, group => group.Min(item => item.Index), StringComparer.OrdinalIgnoreCase);
-
-                var targets = _allTitles
-                    .Where(title =>
-                        NeedsMetadataSync(title)
-                        && (title.Kind != MediaKind.Movie || _metadataEnrichment.HasMovieProviderConfigured)
-                        && !attemptedIds.Contains(title.Id))
-                    .OrderBy(title => visiblePriority.TryGetValue(title.Id, out var rank) ? rank : int.MaxValue)
-                    .ThenByDescending(title => title.Availability == CatalogAvailability.Online)
-                    .ThenBy(title => title.DisplayTitle, StringComparer.OrdinalIgnoreCase)
-                    .Take(16)
-                    .ToArray();
-
-                if (targets.Length == 0) break;
-
-                foreach (var title in targets)
-                    attemptedIds.Add(title.Id);
-
-                var result = await _metadataEnrichment.EnrichAsync(
-                    targets,
-                    progress,
-                    cancellationToken);
-
-                totalAttempted += result.Attempted;
-                totalUpdated += result.Updated;
-                totalNoMatch += result.NoMatch;
-                totalProviderFailures += result.ProviderFailures;
-                totalArtworkFailures += result.ArtworkFailures;
-
-                if (result.Updated > 0)
+                _lookAgain = false;
+                var (done, of, shown) = (0, 0, 0);
+                var titles = MostVisibleFirst();
+                var work = Task.Run(() => Finder.FindAsync(titles, asked, (now, all) => (done, of) = (now, all), cancellationToken: _lifetime.Token));
+                while (await Task.WhenAny(work, Task.Delay(1500, _lifetime.Token)) != work)
                 {
-                    await ReloadCatalogViewAsync(cancellationToken);
-                    ArtworkCache.Clear();
+                    if (of > 0) ShowLookup($"Finding posters, {done:N0} of {of:N0}");
+                    if (done == shown) continue;
+                    shown = done;
+                    await ReloadCatalogViewAsync(_lifetime.Token);
                 }
-
-                ShowMetadataProgress($"Looking for artwork, {totalAttempted:N0} checked");
-
-                await Task.Delay(100, cancellationToken);
+                var result = await work;
+                total = new(total.Tried + result.Tried, total.Updated + result.Updated, total.Unsure + result.Unsure, total.Failed + result.Failed);
+                if (result.Tried > 0) await ReloadCatalogViewAsync(_lifetime.Token);
             }
+            while (_lookAgain);
 
-            await ReloadCatalogViewAsync(cancellationToken);
-
-            var skippedMovies = _metadataEnrichment.HasMovieProviderConfigured
-                ? 0
-                : _allTitles.Count(title =>
-                    title.Kind == MediaKind.Movie
-                    && NeedsMetadataSync(title));
-
-            var message = totalUpdated > 0 ? $"{Titles(totalUpdated)} updated." : "Nothing new was found.";
-            if (totalNoMatch > 0) message += $" No sure match for {totalNoMatch:N0}.";
-            if (totalProviderFailures + totalArtworkFailures is > 0 and var failed) message += $" {failed:N0} could not be loaded. Try again later.";
-            if (skippedMovies > 0) message += $" {Count(skippedMovies)} a TMDB key. Add it in Settings.";
-            Said?.Invoke(message);
-
-            static string Count(int movies) => movies == 1 ? "1 movie needs" : $"{movies:N0} movies need";
+            if (asked) Said?.Invoke(LookupSummary(total));
+            if (_unsureTitleIds.Count > (asked ? 0 : unsureBefore)) NeedsAnswer?.Invoke(_unsureTitleIds.Count);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
         }
         catch (Exception ex)
         {
-            Said?.Invoke("EasyFlix stopped looking for artwork. " + ex.Message);
+            if (asked) Said?.Invoke("EasyFlix stopped looking. " + ex.Message);
         }
         finally
         {
-            _metadataBusy = false;
-            ShowMetadataProgress(null);
+            _lookingUp = false;
+            ShowLookup(null);
         }
+    }
+
+    private string LookupSummary(LookupResult result)
+    {
+        var message = result.Updated > 0 ? $"{Titles(result.Updated)} updated." : "Nothing new was found.";
+        if (result.Failed > 0) message += $" {Titles(result.Failed)} could not be looked up. Check your internet connection.";
+        var films = HasMovieKey ? 0 : _allTitles.Count(title => title.Kind == MediaKind.Movie && string.IsNullOrWhiteSpace(title.ArtworkPath) && !HomeVideo.IsMatch(title.DisplayTitle));
+        if (films > 0) message += $" {(films == 1 ? "1 movie needs" : $"{films:N0} movies need")} a TMDB key. Add it in Settings.";
+        return message;
+    }
+
+    private CatalogTitleSummary[] MostVisibleFirst()
+    {
+        var order = RecentTitles.Concat(MovieTitles.Take(12)).Concat(TvTitles.Take(12)).Concat(AnimeTitles.Take(12))
+            .DistinctBy(title => title.Id).Select((title, index) => (title.Id, index)).ToDictionary(item => item.Id, item => item.index, StringComparer.OrdinalIgnoreCase);
+        return _allTitles
+            .OrderBy(title => order.GetValueOrDefault(title.Id, int.MaxValue))
+            .ThenBy(title => title.Availability != CatalogAvailability.Online)
+            .ToArray();
+    }
+
+    /// <summary>A title as it is now, for a page that is already open.</summary>
+    public CatalogTitleSummary? TitleOf(string id) => _allTitles.FirstOrDefault(title => title.Id == id);
+
+    public async Task ChooseAsync(string titleId, OnlineTitle chosen)
+    {
+        await Finder.ChooseAsync(titleId, chosen, _lifetime.Token);
+        await ReloadCatalogViewAsync(_lifetime.Token);
+    }
+
+    public async Task NoneOfTheseAsync(string titleId)
+    {
+        await Finder.NoneOfTheseAsync(titleId, _lifetime.Token);
+        await ReloadCatalogViewAsync(_lifetime.Token);
     }
 
     public void ShowToolActivity(string? text)
@@ -525,9 +548,9 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(Activity));
     }
 
-    private void ShowMetadataProgress(string? text)
+    private void ShowLookup(string? text)
     {
-        _metadataProgress = text;
+        _lookup = text;
         OnPropertyChanged(nameof(Activity));
     }
 
@@ -540,6 +563,8 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
                 || !MediaScanner.IsIgnoredCameraClip(title.DisplayTitle))
             .OrderBy(title => title.DisplayTitle, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
+        _unsureTitleIds = (await Finder.UnsureTitlesAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (_show == LibraryShow.Unsure && !HasUnsure) _show = LibraryShow.Everything;
 
         var online = LibraryView.Arrange(_allTitles, show: LibraryShow.Ready, sort: LibrarySort.RecentlyAdded);
         Set(RecentTitles, online.Take(18), list => RecentTitles = list, nameof(RecentTitles));
@@ -700,7 +725,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
 
         BrowseTitles = IsSearchActive
             ? LibraryView.Arrange(_allTitles, sort: Sort, query: SearchText)
-            : LibraryView.Arrange(selected, show: Show, sort: Sort);
+            : LibraryView.Arrange(selected, show: Show, sort: Sort, onlyIds: Show == LibraryShow.Unsure ? _unsureTitleIds : null);
         OnPropertyChanged(nameof(PageTitle));
         OnPropertyChanged(nameof(PageCount));
         OnPropertyChanged(nameof(IsSearchActive));
