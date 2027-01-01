@@ -131,8 +131,8 @@ Target sequence: approximately **720 ms** from storyboard start to settled compo
 | 60–250 ms | Spectral echo | Cyan and magenta copies of the play glyph briefly appear about 1–2 device-independent pixels apart, then converge to zero offset and zero opacity. | Keep behind the canonical white glyph; clip to the glyph silhouette if practical. |
 | 150–430 ms | Light ribbons | Two thin paths translate inward behind the mark and fade to a quiet halo. | Opacity + TranslateTransform only; no layout changes. |
 | 300–500 ms | Signal mote | A 3–4 px cyan mote follows one short, curved 12–20 px path and docks at the existing cyan dot. | One pass; no repeat, no bounce, no long orbit. |
-| 300–560 ms | Wordmark | “EasyFlix” moves upward roughly 4–5 px while opacity resolves to 1. | Ease-out; do not animate individual letters. |
-| 400–620 ms | Tagline | Tagline resolves with a subtle opacity transition. | Keep it secondary and readable. |
+| 300–560 ms | Wordmark | “EasyFlix” moves upward roughly 3–4 px and brightens gently from about 0.82 to 1.00 opacity. | It is already legible on frame one; this is a settle, not a delayed reveal. Do not animate individual letters. |
+| 400–620 ms | Tagline | Tagline remains visible from frame one and brightens subtly from about 0.78 to 1.00 opacity. | Keep it secondary and readable; do not hide the product identity on the first frame. |
 | 620–720 ms | Final settle | All motion ends; the static composition remains. | No perpetual animation. |
 | On readiness | Handoff | Existing overlay fade begins immediately. | 200–240 ms only when Windows animation preference allows it. |
 
@@ -301,7 +301,7 @@ catch
 }
 ```
 
-Important: preserve the existing exception/error policy rather than blindly copying this pseudocode. The current handler is `async void`; inspect how startup failures are surfaced before changing it. Do not let the animation hide a failure or turn a real initialization failure into a fake successful startup.
+Important: preserve the existing exception/error policy rather than blindly copying this pseudocode. The current handler is `async void`; inspect how startup failures are surfaced before changing it. Do not add a catch-and-rethrow merely for appearance, and do not swallow the exception. If a visible startup-failure state is needed, treat it as a separate, explicit reliability change with its own test. Do not let the animation hide a failure or turn a real initialization failure into a fake successful startup.
 
 ### Storyboard cleanup requirements
 
@@ -517,7 +517,7 @@ This packet authorizes the startup ident design and its WPF implementation only.
 - [WPF Storyboards Overview](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/graphics-multimedia/storyboards-overview) — storyboard lifecycle and targeting.
 - [WPF Property Animation Techniques](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/graphics-multimedia/property-animation-techniques-overview) — supported animation techniques.
 - [Optimizing WPF Application Performance](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/optimizing-wpf-application-performance) — measure before adding rendering complexity.
-- [Windows Animations and Transitions Guidance](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-animations) — brief, responsive motion; avoid flashing; respect the system's unnecessary-animation preference.
+- [WPF SystemParameters.ClientAreaAnimation](https://learn.microsoft.com/en-us/dotnet/api/system.windows.systemparameters.clientareaanimation) — check the Windows client-area animation preference before starting the ident or fading the overlay.\n- [Windows Animations and Transitions Guidance](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-animations) — brief, responsive motion; avoid flashing; respect the system's unnecessary-animation preference.
 - [Microsoft UI Automation Overview](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/ui-automation-overview) — accessibility and automation foundation.
 
 ### Independent project/tool sources
