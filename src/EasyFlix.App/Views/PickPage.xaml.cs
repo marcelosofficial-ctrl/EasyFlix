@@ -12,6 +12,7 @@ namespace EasyFlix.App.Views;
 public partial class PickPage : UserControl
 {
     private const int HandMs = 460;
+    private const int RiseMs = 600;
     private readonly BrowseWindow _shell;
     private readonly BrowseViewModel _library;
     private readonly FilmPicker _picker;
@@ -75,7 +76,10 @@ public partial class PickPage : UserControl
                 _film = film;
                 ShowFilm(cards, title, film.Seconds);
             }
-            if (hadFocus) (PlayThis.IsVisible ? PlayThis : Again).Focus();
+            if (!hadFocus) return;
+            // The focus ring does not follow a button that is still rising.
+            if (Motion.On) await Task.Delay(RiseMs + 40, stop);
+            (PlayThis.IsVisible ? PlayThis : Again).Focus();
         }
         catch (OperationCanceledException)
         {
@@ -167,8 +171,8 @@ public partial class PickPage : UserControl
         if (Motion.On) pose.Set(y: 14);
         Motion.Set(Result, OpacityProperty, 0);
         Result.Visibility = Visibility.Visible;
-        pose.To(ms: 400, delay: 200);
-        Motion.Play(Result, OpacityProperty, 1, 400, 200);
+        pose.To(ms: RiseMs - 200, delay: 200);
+        Motion.Play(Result, OpacityProperty, 1, RiseMs - 200, 200);
     }
 
     private async void Length_Checked(object sender, RoutedEventArgs e)

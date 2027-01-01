@@ -94,7 +94,7 @@
                     </DockPanel>
                 </Grid>
 
-                <Border x:Name="Which" Style="{StaticResource Panel}" Margin="36,6,36,26" Padding="20,16,20,18" MaxWidth="900" HorizontalAlignment="Left" Visibility="Collapsed">
+                <Border x:Name="Which" MinWidth="484" Style="{StaticResource Panel}" Margin="36,6,36,26" Padding="20,16,20,18" MaxWidth="900" HorizontalAlignment="Left" Visibility="Collapsed">
                     <StackPanel>
                         <DockPanel>
                             <Button x:Name="NoneOfThese" DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="None of these" Margin="16,0,0,0" VerticalAlignment="Top" Click="NoneOfThese_Click"/>

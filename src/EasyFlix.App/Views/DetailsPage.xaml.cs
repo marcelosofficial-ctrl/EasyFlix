@@ -213,9 +213,14 @@ public partial class DetailsPage : UserControl
             catch (Exception exception) { Debug.WriteLine(exception); return null; }
         }));
         if (_leaving) return;
-        Choices.ItemsSource = titles.Zip(pictures, (title, picture) => new TitleChoice(title, picture)).ToArray();
+        ShowWhich(titles.Zip(pictures, (title, picture) => new TitleChoice(title, picture)).ToArray(), note);
+    }
+
+    private void ShowWhich(TitleChoice[] choices, string note)
+    {
+        Choices.ItemsSource = choices;
         WhichNote.Text = note;
-        if (Which.IsVisible) return;
+        if (Which.Visibility == Visibility.Visible) return;
         Which.Visibility = Visibility.Visible;
         Motion.Enter(Which);
     }
@@ -223,10 +228,13 @@ public partial class DetailsPage : UserControl
     private async void WrongTitle_Click(object sender, RoutedEventArgs e)
     {
         OtherName.Text = _viewModel.Title.DisplayTitle;
-        await FindOtherAsync();
+        // The answer takes a moment, and another name can be typed meanwhile.
+        ShowWhich([], string.Empty);
         Which.BringIntoView();
         OtherName.Focus();
         OtherName.SelectAll();
+        await FindOtherAsync();
+        Which.BringIntoView();
     }
 
     private async void FindOther_Click(object sender, RoutedEventArgs e) => await FindOtherAsync();
@@ -243,6 +251,7 @@ public partial class DetailsPage : UserControl
         var words = OtherName.Text.Trim();
         if (words.Length == 0 || !FindOther.IsEnabled) return;
         FindOther.IsEnabled = false;
+        WhichNote.Text = $"Looking for \u201c{words}\u201d.";
         try
         {
             var found = await _library.Finder.SearchAsync(_viewModel.Title.Kind, words);
