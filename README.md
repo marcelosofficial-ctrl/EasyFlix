@@ -8,7 +8,8 @@ EasyFlix is a local-first Windows media library for movies, TV and anime. It tur
 
 ## What it does
 
-- Browses Movies, TV and Anime from existing local folders without reorganizing the source files.
+- Browses Movies, TV and Anime from existing local folders without reorganizing the source files. All library shows everything on one page, with one card per show for all its seasons.
+- Reads messy file names: release tags, double season words, codecs, episode titles and group names are not part of the title.
 - Keeps removable and offline media represented instead of dropping titles when a drive disconnects.
 - Uses a rebuildable SQLite catalog while the filesystem remains the source of truth.
 - Finds posters, backdrops and descriptions by itself (TMDB for movies with your free key, TVmaze for shows, AniList for anime). Only a sure match is taken; the rest become a question with pictures to choose from.

@@ -1,6 +1,6 @@
 # EasyFlix Polish Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Turn EasyFlix's nine windows into one polished window with pages, fix the ten bugs in the spec, and make a 400-title library fast.
 
@@ -51,6 +51,16 @@ Test command: `dotnet test EasyFlix.slnx -c Release`. Baseline: 219 passed.
 
 Removed once their page exists: `TitleDetailsWindow`, `FirstRunWindow`, `MediaIntakeWindow`, `PlaybackHistoryWindow`, `PlaybackSettingsWindow`, `ProviderSettingsWindow`, `ActivityWindow`, `MainWindow`, `LibraryMaintenanceWindow`, `LegacyTextPolish`.
 
+## Record (2027-01-01)
+
+Done in the commits 6c19faf to f5429ae; every step below is ticked from those commits. What a tick does not say:
+
+- **Task 10, step 3 stays open:** seen at 125 % only. 100, 150 and 200 %: NOT RUN.
+- **Task 11:** three goals were missed and are written down with their numbers in the spec, section 8.
+- **Task 12, step 1:** the review was done by the author. Its findings have tests in `SafeguardContractTests.cs`. A second reader found two more on 2026-12-31, both fixed on `build/movie-night-2027-01-01`.
+- **Task 12, step 2:** all 550 test files have the same name, size and date as in the list from before Task 1.
+- **Task 12, step 4:** where each old action went: `2027-01-01-watch-together.md`, section 5. Numbers and what was not tested: `docs/CHECKS_2027-01-01.md`.
+
 ---
 
 ### Task 1: Folders can really be removed (bug 5)
@@ -67,8 +77,8 @@ Removed once their page exists: `TitleDetailsWindow`, `FirstRunWindow`, `MediaIn
 - `CatalogStore.LoadRootSummariesAsync(ct) : IReadOnlyList<CatalogRootSummary>` with `record CatalogRootSummary(string Path, bool IsOnline, int Movies, int TvShows, int Anime)`
 - `AppSettings(..., string RemovedRoots = "")`
 
-- [ ] **Step 0:** Save name, size and date of every test media file, for the comparison in Task 12.
-- [ ] **Step 1: Failing tests**
+- [x] **Step 0:** Save name, size and date of every test media file, for the comparison in Task 12.
+- [x] **Step 1: Failing tests**
 
 ```csharp
 Assert.Equal([@"D:\Shows"], LibraryFolders.Effective([], [@"D:\Movies", @"D:\Shows"], [@"d:\movies\"]));
@@ -84,9 +94,9 @@ Assert.Equal(@"This includes D:\Movies\Kids, which is already added. Remove that
 
 Store test: two roots, one title each, progress and favourite on the first. With `HiddenRoots` set to the first root, `LoadTitleSummariesAsync` returns one title and `LoadTitleDetailsAsync` returns no files from that root. After clearing it, both titles, the progress and the favourite are back.
 
-- [ ] **Step 2:** Run them. Expected: compile failure, then FAIL.
-- [ ] **Step 3:** Implement. The hidden filter goes into the `MediaFile` join of both queries, as parameters. `BuildScanOptionsAsync` uses `Effective` and sets `HiddenRoots`. `MainViewModel.ScanAsync` reads settings fresh and saves only `LibraryPath`, through `settings with { ... }`.
-- [ ] **Step 4:** Full suite passes. Commit `fix: let a library folder be removed without losing history`.
+- [x] **Step 2:** Run them. Expected: compile failure, then FAIL.
+- [x] **Step 3:** Implement. The hidden filter goes into the `MediaFile` join of both queries, as parameters. `BuildScanOptionsAsync` uses `Effective` and sets `HiddenRoots`. `MainViewModel.ScanAsync` reads settings fresh and saves only `LibraryPath`, through `settings with { ... }`.
+- [x] **Step 4:** Full suite passes. Commit `fix: let a library folder be removed without losing history`.
 
 ### Task 2: Sorting, rows, time and what Play picks
 
@@ -102,7 +112,7 @@ Store test: two roots, one title each, progress and favourite on the first. With
 - `PlaybackText.TimeLeft(double position, double? duration) : string`, `Duration(double seconds) : string`, `Position(double seconds) : string`, `Context(string? label) : string`
 - `CatalogStore.LoadPlayTargetAsync(string titleId, ct) : string?` (media file id)
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 Assert.Equal("15 min left", PlaybackText.TimeLeft(5100, 6000));
@@ -118,15 +128,15 @@ Assert.Equal([3, 3, 1], PosterGrid.Rows(Enumerable.Range(0, 7).ToArray(), 3).Sel
 
 `PosterGrid.Fit` picks the most columns whose gap is at least `minGap`, and never fewer than one. Sorting: "Newest" puts titles without a year last. `Ready` keeps only online titles. Counting: two seasons of one series count once. Play target, in order: file in progress, next episode after a finished one, first available file, `null` when nothing is available.
 
-- [ ] **Step 2:** Run, see them fail. **Step 3:** Implement. **Step 4:** Suite passes. Commit `feat: add library sorting, poster rows, time text and play target`.
+- [x] **Step 2:** Run, see them fail. **Step 3:** Implement. **Step 4:** Suite passes. Commit `feat: add library sorting, poster rows, time text and play target`.
 
 ### Task 3: Clean text (bug 7)
 
 **Files:** every file listed by the garbled-text search; delete `LegacyTextPolish.cs` and `src/EasyFlix.Core/Services/MediaNameParser.cs` if the build shows nothing uses it. Create `tests/EasyFlix.Core.Tests/SourceTextTests.cs`.
 
-- [ ] **Step 1:** Failing test: no `.cs`, `.xaml` or `.md` file under `src` and `docs` contains garbled box-drawing characters, except parser code that must recognise old broken imports (listed by name in the test).
-- [ ] **Step 2:** Turn every garbled group back into the character it stands for. Screen text that says ReelShelf now says EasyFlix.
-- [ ] **Step 3:** Suite passes. Commit `fix: repair garbled text at the source`.
+- [x] **Step 1:** Failing test: no `.cs`, `.xaml` or `.md` file under `src` and `docs` contains garbled box-drawing characters, except parser code that must recognise old broken imports (listed by name in the test).
+- [x] **Step 2:** Turn every garbled group back into the character it stands for. Screen text that says ReelShelf now says EasyFlix.
+- [x] **Step 3:** Suite passes. Commit `fix: repair garbled text at the source`.
 
 ### Task 4: Colours, controls, motion, dialog (bugs 2 and 6, part)
 
@@ -139,9 +149,9 @@ Assert.Equal([3, 3, 1], PosterGrid.Rows(Enumerable.Range(0, 7).ToArray(), 3).Sel
 - `SmoothScroll.Enabled` attached property for a `ScrollViewer` or list.
 - `AppDialog.Ask(Window, title, body, verb) : bool`, `AppDialog.Tell(Window, title, body)`.
 
-- [ ] **Step 1:** Failing test `ThemeTests`: only `Theme/Colors.xaml` contains hex colours; the combo box template contains `ContentTemplateSelector` and a `Foreground`. Old windows are exempt by name until their task removes them; the list must be empty after Task 9.
-- [ ] **Step 2:** Implement. Animations omit `From`, so an interrupted one continues from where it is.
-- [ ] **Step 3:** Run the app: audio, subtitle and history menus show readable names. Commit `feat: add shared theme, motion and dialog`.
+- [x] **Step 1:** Failing test `ThemeTests`: only `Theme/Colors.xaml` contains hex colours; the combo box template contains `ContentTemplateSelector` and a `Foreground`. Old windows are exempt by name until their task removes them; the list must be empty after Task 9.
+- [x] **Step 2:** Implement. Animations omit `From`, so an interrupted one continues from where it is.
+- [x] **Step 3:** Run the app: audio, subtitle and history menus show readable names. Commit `feat: add shared theme, motion and dialog`.
 
 ### Task 5: Fast artwork and poster grid
 
@@ -151,9 +161,9 @@ Assert.Equal([3, 3, 1], PosterGrid.Rows(Enumerable.Range(0, 7).ToArray(), 3).Sel
 
 Images load on a worker with `BitmapCacheOption.OnLoad`, `DecodePixelWidth` = shown width x screen scale, then `Freeze`. Cache key: path, width, last write time. Limit: 240 images, oldest out. A row that scrolls away before its image is ready drops the result. The grid is a `ListBox` of rows, recycling, `ScrollUnit=Pixel`. Arrow keys move between cards, Tab leaves the grid.
 
-- [ ] **Step 1:** Update the framing test; see it fail. **Step 2:** Implement.
-- [ ] **Step 3:** Check with the demo library: a missing and a broken poster both show the name card.
-- [ ] **Step 4:** Commit `feat: load artwork at the shown size and draw only visible posters`.
+- [x] **Step 1:** Update the framing test; see it fail. **Step 2:** Implement.
+- [x] **Step 3:** Check with the demo library: a missing and a broken poster both show the name card.
+- [x] **Step 4:** Commit `feat: load artwork at the shown size and draw only visible posters`.
 
 ### Task 6: Window, sidebar, Home (bugs 6, 9, 10)
 
@@ -161,10 +171,10 @@ Images load on a worker with `BitmapCacheOption.OnLoad`, `DecodePixelWidth` = sh
 
 **Produces:** `BrowseWindow.ShowPage(AppPage page)`, `enum AppPage { Home, Library, Movies, Tv, Anime, Favorites, AddMedia, History, Settings }`, `BrowseWindow.OpenTitle(CatalogTitleSummary title, string? mediaFileId, bool play, FrameworkElement? from)`, `BrowseWindow.Say(string message, string? action = null, Action? run = null)`, `BrowseViewModel.PageRows`, `Sort`, `Show`, `IsChecking`, `HasLibrary`.
 
-- [ ] **Step 1:** Build the shell: 208 px sidebar, 64 px rail under 1100 px, title bar over the artwork with a working snap menu, first size inside the work area, minimum 720 x 520. `Ctrl K` and `Ctrl F` focus search; `Esc` clears it, else goes back. `Say` also raises a UI Automation notification.
-- [ ] **Step 2:** Build Home: feature with 220 ms cross-fade, dots, pause button, 12 s timer that stops on hover, focus, reduced motion or an inactive window; parallax from the scroll event; six shelves, empty ones hidden. Shelves are virtualised. A title without wide artwork shows its poster over an enlarged copy decoded at 32 px, which looks soft without a blur effect.
-- [ ] **Step 3:** Lists are only replaced when `LibraryView.SameTitles` is false, and the feature keeps its title after a refresh.
-- [ ] **Step 4:** Checks in the running app: a new file added while scrolled keeps the position; snap menu; 720 x 520; startup order tests pass. Commit `feat: one window with a fixed sidebar and a new Home`.
+- [x] **Step 1:** Build the shell: 208 px sidebar, 64 px rail under 1100 px, title bar over the artwork with a working snap menu, first size inside the work area, minimum 720 x 520. `Ctrl K` and `Ctrl F` focus search; `Esc` clears it, else goes back. `Say` also raises a UI Automation notification.
+- [x] **Step 2:** Build Home: feature with 220 ms cross-fade, dots, pause button, 12 s timer that stops on hover, focus, reduced motion or an inactive window; parallax from the scroll event; six shelves, empty ones hidden. Shelves are virtualised. A title without wide artwork shows its poster over an enlarged copy decoded at 32 px, which looks soft without a blur effect.
+- [x] **Step 3:** Lists are only replaced when `LibraryView.SameTitles` is false, and the feature keeps its title after a refresh.
+- [x] **Step 4:** Checks in the running app: a new file added while scrolled keeps the position; snap menu; 720 x 520; startup order tests pass. Commit `feat: one window with a fixed sidebar and a new Home`.
 
 ### Task 7: Details and the poster transition (bugs 2, 3, 4)
 
@@ -172,41 +182,41 @@ Images load on a worker with `BitmapCacheOption.OnLoad`, `DecodePixelWidth` = sh
 
 **Produces:** `DetailsView(CatalogStore, string titleId, string? mediaFileId)`, `Task LoadAsync()`, `Task PlayAsync()`, `event Changed`.
 
-- [ ] **Step 1:** Repoint the tests; see them fail. **Step 2:** Build the page: seasons as tabs, episode list with progress, versions for movies, facts, menu.
-- [ ] **Step 3:** Track reading keeps only the newest request, so tracks are listed once. Menus show only when the player supports selection; otherwise the tracks are listed as text with "Choose these in VLC."
-- [ ] **Step 4:** Poster transition: 260 ms from the card's place, back to the same card on Back, fade only when the card is gone or motion is off.
-- [ ] **Step 5:** Checks: demo file with 2 audio and 3 subtitle tracks shows exactly 2 and 3; double click; Back while opening; file removed before Play. Commit `feat: new details page with poster transition`.
+- [x] **Step 1:** Repoint the tests; see them fail. **Step 2:** Build the page: seasons as tabs, episode list with progress, versions for movies, facts, menu.
+- [x] **Step 3:** Track reading keeps only the newest request, so tracks are listed once. Menus show only when the player supports selection; otherwise the tracks are listed as text with "Choose these in VLC."
+- [x] **Step 4:** Poster transition: 260 ms from the card's place, back to the same card on Back, fade only when the card is gone or motion is off.
+- [x] **Step 5:** Checks: demo file with 2 audio and 3 subtitle tracks shows exactly 2 and 3; double click; Back while opening; file removed before Play. Commit `feat: new details page with poster transition`.
 
 ### Task 8: First run and Add media (bug 1)
 
 **Files:** Create `Views/AddMediaView.xaml(.cs)`; modify `App.xaml.cs`, `MediaIntakeGuide.cs` (poster size); delete `FirstRunWindow`, `MediaIntakeWindow`; replace `SetupBrowseRefreshContractTests` with one that checks that adding a folder saves it and then calls `RefreshAsync`.
 
-- [ ] **Step 1:** Update the test; see it fail. **Step 2:** Build the page and window-wide drop: folder, video file, prepared list. Copy is fixed by the spec mockup.
-- [ ] **Step 3:** Checks: empty profile opens on "Where are your movies?"; a folder without videos says so; the prepared-list import still previews, backs up and verifies. Commit `feat: start with one question and add media by dropping a folder`.
+- [x] **Step 1:** Update the test; see it fail. **Step 2:** Build the page and window-wide drop: folder, video file, prepared list. Copy is fixed by the spec mockup.
+- [x] **Step 3:** Checks: empty profile opens on "Where are your movies?"; a folder without videos says so; the prepared-list import still previews, backs up and verifies. Commit `feat: start with one question and add media by dropping a folder`.
 
 ### Task 9: History, Settings, Library tools
 
 **Files:** Create `Views/HistoryView`, `SettingsView`, `LibraryToolsView`; delete the remaining old windows; update `HistoryFavoritesRefresh` and `LibraryMaintenanceBrowseRefresh` tests.
 
-- [ ] **Step 1:** Update tests; see them fail. **Step 2:** Build History with Undo for one item. **Step 3:** Build Settings with four tabs as in the spec. Keys use `SecretStore` unchanged. **Step 4:** Move Library tools: one main button, the single steps in a menu, activity below; the scan starts when the tab opens.
-- [ ] **Step 5:** `ThemeTests` exempt list is empty. Every old action is found in its new place; write the list for the handoff. Commit `feat: bring history, settings and tools into the window`.
+- [x] **Step 1:** Update tests; see them fail. **Step 2:** Build History with Undo for one item. **Step 3:** Build Settings with four tabs as in the spec. Keys use `SecretStore` unchanged. **Step 4:** Move Library tools: one main button, the single steps in a menu, activity below; the scan starts when the tab opens.
+- [x] **Step 5:** `ThemeTests` exempt list is empty. Every old action is found in its new place; write the list for the handoff. Commit `feat: bring history, settings and tools into the window`.
 
 ### Task 10: Keyboard, screen reader, worst cases
 
-- [ ] **Step 1:** Walk the whole app with Tab, arrows, Enter and Esc through UI Automation. No unnamed control, no hidden control with focus, focus returns after Back.
-- [ ] **Step 2:** Worst-case library: 120-character title, one letter, Japanese and Arabic names, no year, no poster, 60 episodes, zero titles in a kind. Nothing overlaps or leaves the window.
+- [x] **Step 1:** Walk the whole app with Tab, arrows, Enter and Esc through UI Automation. No unnamed control, no hidden control with focus, focus returns after Back.
+- [x] **Step 2:** Worst-case library: 120-character title, one letter, Japanese and Arabic names, no year, no poster, 60 episodes, zero titles in a kind. Nothing overlaps or leaves the window.
 - [ ] **Step 3:** 100, 125, 150 and 200% scale and 720 x 520. High contrast. Reduced motion on and off while running.
-- [ ] **Step 4:** Fix what fails. Commit `fix: keyboard, screen reader and long-text gaps`.
+- [x] **Step 4:** Fix what fails. Commit `fix: keyboard, screen reader and long-text gaps`.
 
 ### Task 11: Measure
 
-- [ ] **Step 1:** Same PC, same 400-title library, same way as before: ready time, memory, longest freeze. Targets: 2.5 s, 400 MB, 200 ms.
-- [ ] **Step 2:** Frame times while scrolling and opening a title. Target: 95% within 16.7 ms. If the poster light misses it, remove the light.
-- [ ] **Step 3:** Record real numbers in the spec table. Commit `docs: record measured speed`.
+- [x] **Step 1:** Same PC, same 400-title library, same way as before: ready time, memory, longest freeze. Targets: 2.5 s, 400 MB, 200 ms.
+- [x] **Step 2:** Frame times while scrolling and opening a title. Target: 95% within 16.7 ms. If the poster light misses it, remove the light.
+- [x] **Step 3:** Record real numbers in the spec table. Commit `docs: record measured speed`.
 
 ### Task 12: Review and hand over
 
-- [ ] **Step 1:** Code review and security review of the branch; fix confirmed findings with tests.
-- [ ] **Step 2:** Compare test media by name, size and date with the list taken before Task 1: no difference.
-- [ ] **Step 3:** Update `DESIGN_DNA.md` sections 7 and 8, `EASYFLIX_BROWSING_CONTRACT.md`, `ADDING_MEDIA.md`, and `docs/screenshots`.
-- [ ] **Step 4:** Write the handoff: what changed, where each action went, changed tests, numbers, what was not tested. Commit. Ask the owner before any push.
+- [x] **Step 1:** Code review and security review of the branch; fix confirmed findings with tests.
+- [x] **Step 2:** Compare test media by name, size and date with the list taken before Task 1: no difference.
+- [x] **Step 3:** Update `DESIGN_DNA.md` sections 7 and 8, `EASYFLIX_BROWSING_CONTRACT.md`, `ADDING_MEDIA.md`, and `docs/screenshots`.
+- [x] **Step 4:** Write the handoff: what changed, where each action went, changed tests, numbers, what was not tested. Commit. Ask the owner before any push.

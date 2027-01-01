@@ -120,6 +120,7 @@ EasyFlix 1.5 has a few moments with more light. They follow the same rules and h
 
 - a scene belongs to something the user does: the opening, the room going dark before a film, the ticket after it, the shuffle of the picker, a new poster sliding over its name;
 - it plays once and then rests; nothing loops, and only `Transform` and `Opacity` move;
+- a light larger than about a third of the window stands still: drawing it again takes longer than one frame. The opening moves on a thread of its own, because the library loads behind it;
 - it takes its colour from the poster on screen, never from a palette of its own;
 - a click or a key ends it at once, and it never delays what the user asked for by more than 0.9 s;
 - with Windows animations off it is a still picture or does not appear; with a contrast theme the dark room does not appear;
