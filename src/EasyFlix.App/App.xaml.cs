@@ -56,10 +56,34 @@ public partial class App : Application
             return;
         }
 
-        AppDialog.Tell(MainWindow, "EasyFlix could not start",
-            $"{e.Exception.Message}\n\nYour videos are not affected. If this happens again, rename the library file and start EasyFlix. "
-            + $"It then builds a new library from your folders. Favorites and history start empty.\n\n{CatalogLocation.DatabasePath}");
+        if (File.Exists(CatalogLocation.DatabasePath) && !LibraryCopies.IsGood(CatalogLocation.DatabasePath)) RepairLibrary();
+        else
+            AppDialog.Tell(MainWindow, "EasyFlix could not start",
+                $"{e.Exception.Message}\n\nYour videos and your library are not affected. Close other EasyFlix windows and try again.");
         Shutdown(1);
+    }
+
+    private void RepairLibrary()
+    {
+        var copies = new LibraryCopies(CatalogLocation.DatabasePath);
+        var copy = copies.Newest();
+        var yes = copy is null
+            ? AppDialog.Ask(MainWindow, "Your library file is damaged",
+                "Your videos are not affected. There is no copy of the library on this PC, but EasyFlix can build a new one from your folders. "
+                + "Favorites and history start empty. The damaged file is kept.", "Build a new library", careful: true)
+            : AppDialog.Ask(MainWindow, "Your library file is damaged",
+                $"Your videos are not affected. EasyFlix has a copy from {copy.Date:D}. Favorites and places saved after that are missing. "
+                + "The damaged file is kept.", "Use the copy");
+        if (!yes) return;
+        try
+        {
+            copies.PutBack(copy);
+            System.Diagnostics.Process.Start(Environment.ProcessPath!);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            AppDialog.Tell(MainWindow, "The library could not be replaced", $"{exception.Message}\n\nClose other EasyFlix windows and try again.");
+        }
     }
 
     private void UseWindowsColors()

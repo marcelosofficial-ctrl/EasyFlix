@@ -184,7 +184,7 @@ public static class MediaIntakeGuide
         return value.Replace(mojibakeDash, " - ", StringComparison.Ordinal);
     }
 
-    private static string GetProductVersion()
+    internal static string GetProductVersion()
     {
         var assembly = typeof(MediaIntakeGuide).Assembly;
         var informational = assembly

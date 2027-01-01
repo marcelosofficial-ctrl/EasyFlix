@@ -56,11 +56,17 @@ public sealed class CatalogStore
         await using var destination = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = path,
-            Mode = SqliteOpenMode.ReadWriteCreate
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            // The copy is closed when this ends, so it can be moved or sent right away.
+            Pooling = false
         }.ToString());
         await source.OpenAsync(cancellationToken);
         await destination.OpenAsync(cancellationToken);
         source.BackupDatabase(destination);
+        // One file without side files, so nothing is missing when it is moved or sent.
+        await using var single = destination.CreateCommand();
+        single.CommandText = "PRAGMA journal_mode = DELETE;";
+        await single.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private const string FavoriteFieldName = "favorite";

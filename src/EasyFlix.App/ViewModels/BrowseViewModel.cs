@@ -236,11 +236,26 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             await Task.Delay(300, _lifetime.Token);
+            await MakeTodaysCopyAsync();
             await ReconcileAndReloadAsync();
             StartChangeMonitor();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
+        }
+    }
+
+    private async Task MakeTodaysCopyAsync()
+    {
+        if (!HasTitles) return;
+        try
+        {
+            await Task.Run(() => new LibraryCopies(_store.DatabasePath)
+                .MakeAsync(DateOnly.FromDateTime(DateTime.Now), MediaIntakeGuide.GetProductVersion(), _lifetime.Token), _lifetime.Token);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Said?.Invoke("EasyFlix could not make today's copy of your library. " + exception.Message);
         }
     }
 
