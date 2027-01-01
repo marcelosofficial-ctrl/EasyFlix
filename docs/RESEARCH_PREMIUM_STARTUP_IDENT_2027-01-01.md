@@ -5,6 +5,8 @@
 **Prepared:** 2027-01-01  
 **Purpose:** Give the EasyFlix implementation worker a grounded, project-specific plan for a more polished, short, cyberpunk-cinematic startup ident.
 
+> **Second-pass implementation packet:** The research brief has been refined into an implementation-ready specification with exact motion timing, three controlled art directions, verified startup lifecycle details, reduced-motion behavior, storyboard ownership/cleanup, and Windows verification criteria. Read [STARTUP_IDENT_IMPLEMENTATION_PACKET_2027-01-01.md](STARTUP_IDENT_IMPLEMENTATION_PACKET_2027-01-01.md) before implementation.
+
 ---
 
 ## 1. Executive decision
