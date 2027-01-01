@@ -217,15 +217,14 @@ def glow(img, color, radius, strength):
     return layer
 
 
-def hero(mark_fn, tittle):
+def hero(mark_fn, tittle, vis=None, gap=36, mark_px=250):
     W, H = 1600, 900
     wm, wmw, cap = wordmark(size=112, tittle=tittle)
-    mark_px = 250
-    gap = 36
-    total = mark_px * 0.55 + gap + wmw          # mark's visual width is ~55% of its box
-    mx = (W - total) / 2 - mark_px * 0.29
+    v0, v1 = vis or (0.29, 0.84)                 # mark's visible left/right as a share of its box
+    total = mark_px * (v1 - v0) + gap + wmw
+    mx = (W - total) / 2 - mark_px * v0
     my = H / 2 - mark_px / 2 - 40
-    tx = mx + mark_px * 0.86 + gap
+    tx = mx + mark_px * v1 + gap
     ty = H / 2 - 40 + cap / 2
     tag_y = H / 2 + 150
     body = (f'<g transform="translate({mx:.1f},{my:.1f}) scale({mark_px / 100})">{mark_fn()}</g>'

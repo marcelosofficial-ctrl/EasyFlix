@@ -1,0 +1,227 @@
+{
+ "space": "All numbers are in the 100x100 mark box (y down). Scale uniformly.",
+ "colors": {
+  "bg": "#05060A",
+  "tile_hi": "#10111C",
+  "tile_lo": "#07080D",
+  "violet": "#7B6CFF",
+  "violet_deep": "#4B3FD6",
+  "cyan": "#35D3FF",
+  "white": "#F8FAFF",
+  "muted": "#8E9AAD",
+  "magenta": "#FF4FD8",
+  "steel_hi": "#F2F5FB",
+  "steel_mid": "#B9C1D0",
+  "steel_lo": "#6F788B",
+  "glass": "#07080E"
+ },
+ "tv": {
+  "body": {
+   "x": 9,
+   "y": 30,
+   "w": 82,
+   "h": 58,
+   "radius": 5.22,
+   "fill": "linear steel_hi -> steel_mid (0.55) -> steel_lo, direction (0,0)->(0.35,1)"
+  },
+  "screen": {
+   "x": 15.5,
+   "y": 36.5,
+   "w": 69.0,
+   "h": 45.0,
+   "radius": 5.85,
+   "fill": "glass",
+   "glow": "radial violet 45% -> 0 at r=0.6",
+   "sheen": "linear white 16% -> 0 at 45%, (0,0)->(1,1)"
+  },
+  "antennas": {
+   "from": [
+    50,
+    30
+   ],
+   "left_tip": [
+    36.06,
+    10.279999999999998
+   ],
+   "right_tip": [
+    60.66,
+    14.92
+   ],
+   "stroke": 2.61,
+   "color": "#C9D0DC",
+   "tip_dot": {
+    "r": 3.19,
+    "color": "cyan",
+    "on": "left_tip"
+   }
+  }
+ },
+ "play_rays_in_screen": {
+  "fringe": {
+   "cyan_offset_x": -1.4,
+   "magenta_offset_x": 1.4,
+   "order": "cyan, then magenta, then white on top"
+  },
+  "bars": [
+   {
+    "index": 0,
+    "glitchShiftX": 0,
+    "points": [
+     [
+      33.44,
+      42.731
+     ],
+     [
+      33.44,
+      45.955
+     ],
+     [
+      42.276,
+      45.955
+     ],
+     [
+      35.25,
+      42.731
+     ]
+    ]
+   },
+   {
+    "index": 1,
+    "glitchShiftX": 2,
+    "points": [
+     [
+      33.44,
+      47.616
+     ],
+     [
+      33.44,
+      50.841
+     ],
+     [
+      52.922,
+      50.841
+     ],
+     [
+      45.895,
+      47.616
+     ]
+    ]
+   },
+   {
+    "index": 2,
+    "glitchShiftX": 0,
+    "points": [
+     [
+      33.44,
+      52.502
+     ],
+     [
+      33.44,
+      55.727
+     ],
+     [
+      63.567,
+      55.727
+     ],
+     [
+      56.541,
+      52.502
+     ]
+    ]
+   },
+   {
+    "index": 3,
+    "glitchShiftX": -1.5,
+    "points": [
+     [
+      33.44,
+      57.388
+     ],
+     [
+      33.44,
+      60.612
+     ],
+     [
+      67.187,
+      60.612
+     ],
+     [
+      70.7,
+      59.0
+     ],
+     [
+      67.187,
+      57.388
+     ]
+    ]
+   },
+   {
+    "index": 4,
+    "glitchShiftX": 3,
+    "points": [
+     [
+      33.44,
+      62.273
+     ],
+     [
+      33.44,
+      65.498
+     ],
+     [
+      56.541,
+      65.498
+     ],
+     [
+      63.567,
+      62.273
+     ]
+    ]
+   },
+   {
+    "index": 5,
+    "glitchShiftX": 0,
+    "points": [
+     [
+      33.44,
+      67.159
+     ],
+     [
+      33.44,
+      70.384
+     ],
+     [
+      45.895,
+      70.384
+     ],
+     [
+      52.922,
+      67.159
+     ]
+    ]
+   },
+   {
+    "index": 6,
+    "glitchShiftX": 0.5,
+    "points": [
+     [
+      33.44,
+      72.045
+     ],
+     [
+      33.44,
+      75.269
+     ],
+     [
+      35.25,
+      75.269
+     ],
+     [
+      42.276,
+      72.045
+     ]
+    ]
+   }
+  ]
+ },
+ "small_icon_16_24px": "Use logo/final-tv/mark-small.svg (no antennas, five thick rays)."
+}
