@@ -77,8 +77,6 @@ The original “Prismatic Cinema Signal” idea is retained, but simplified into
 
 ### A. Prismatic Cinema Signal 2.0 — recommended
 
-<badge-placeholder/>
-
 **Composition**
 - Full-bleed canvas: existing `#05060A`.
 - A broad, extremely low-opacity violet/blue light well sits behind the centered mark. It should be felt more than seen.
