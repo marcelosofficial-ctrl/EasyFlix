@@ -31,6 +31,8 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>EasyFlix contributors</Authors>
     <Description>Local-first personal media library with safety-first discovery, metadata, subtitles, and playback.</Description>
+    <!-- Measuring and recompiling code while the window opens its first pages took frames away from the motion. -->
+    <TieredPGO>false</TieredPGO>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
