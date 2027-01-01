@@ -148,7 +148,7 @@ Target sequence: approximately **720 ms** from storyboard start to settled compo
 
 ### Motion budget
 
-- Maximum of 3 simultaneously animated groups.
+- Maximum of 3 simultaneously animated groups: (1) mark/light-well/spectral-echo group, (2) ribbon/mote group, and (3) wordmark/tagline group.
 - No more than 2 spectral echoes.
 - Exactly 2 main ribbons.
 - At most 1 mote.
