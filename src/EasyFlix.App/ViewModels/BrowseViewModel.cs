@@ -200,7 +200,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
 
     public string PageTitle => IsSearchActive ? $"Results for “{SearchText.Trim()}”" : SelectedSection switch
     {
-        "All" => "Library",
+        "All" => "All library",
         "TV" => "TV Shows",
         _ => SelectedSection
     };
@@ -250,7 +250,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
 
     public async Task InitializeAsync()
     {
-        await _store.InitializeAsync(_lifetime.Token);
+        await Task.Run(() => _store.InitializeAsync(_lifetime.Token));
 
         await ReloadCatalogViewAsync(_lifetime.Token, includePersonalized: false);
     }
@@ -423,7 +423,9 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
             {
                 _checkAgain = false;
                 // Titles show up folder by folder, not only when the last drive is done.
-                var result = await _localRefresh.RefreshAsync(cancellationToken: _lifetime.Token, folderSaved: () => ReloadCatalogViewAsync(_lifetime.Token));
+                var window = Application.Current.Dispatcher;
+                var result = await Task.Run(() => _localRefresh.RefreshAsync(cancellationToken: _lifetime.Token,
+                    folderSaved: () => window.InvokeAsync(() => ReloadCatalogViewAsync(_lifetime.Token)).Task.Unwrap()));
                 _scanOptions = result.ScanOptions;
                 await ReloadCatalogViewAsync(_lifetime.Token);
                 if (result.Legacy is { ImportedNow: true } legacy)
@@ -471,12 +473,12 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _lookingUp = true;
+        var total = new LookupResult(0, 0, 0, 0);
         try
         {
             await TakeFramesAsync();
             if (!asked && !LooksOnline) return;
             var unsureBefore = _unsureTitleIds.Count;
-            var total = new LookupResult(0, 0, 0, 0);
             do
             {
                 _lookAgain = false;
@@ -491,8 +493,8 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
                     await ReloadCatalogViewAsync(_lifetime.Token);
                 }
                 var result = await work;
-                total = new(total.Tried + result.Tried, total.Updated + result.Updated, total.Unsure + result.Unsure, total.Failed + result.Failed);
-                if (result.Tried > 0) await ReloadCatalogViewAsync(_lifetime.Token);
+                total = new(total.Tried + result.Tried, total.Updated + result.Updated, total.Unsure + result.Unsure, total.Failed + result.Failed) { NeedsCheck = total.NeedsCheck || result.NeedsCheck };
+                if (result.Tried > 0 || result.Updated > 0) await ReloadCatalogViewAsync(_lifetime.Token);
             }
             while (_lookAgain);
 
@@ -511,6 +513,8 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
             _lookingUp = false;
             ShowLookup(null);
         }
+        // One show under two names becomes one card with the next folder check.
+        if (total.NeedsCheck) await ReconcileAndReloadAsync();
     }
 
     private readonly HashSet<string> _framed = [];
@@ -583,13 +587,14 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
     private async Task ReloadCatalogViewAsync(CancellationToken cancellationToken, bool includePersonalized = true)
     {
         // Sorted by name; LibraryView keeps this order for equal titles.
-        _allTitles = (await _store.LoadTitleSummariesAsync(cancellationToken))
+        var titles = await Task.Run(() => _store.LoadTitleSummariesAsync(cancellationToken));
+        _allTitles = await Task.Run(() => titles
             .Where(title =>
                 title.Availability == CatalogAvailability.Online
                 || !MediaScanner.IsIgnoredCameraClip(title.DisplayTitle))
             .OrderBy(title => title.DisplayTitle, StringComparer.CurrentCultureIgnoreCase)
-            .ToArray();
-        _unsureTitleIds = (await Finder.UnsureTitlesAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToArray());
+        _unsureTitleIds = (await Task.Run(() => Finder.UnsureTitlesAsync(cancellationToken))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (_show == LibraryShow.Unsure && !HasUnsure) _show = LibraryShow.Everything;
 
         var online = LibraryView.Arrange(_allTitles, show: LibraryShow.Ready, sort: LibrarySort.RecentlyAdded);
@@ -628,7 +633,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
         await RefreshContinueWatchingAsync(cancellationToken);
         await RefreshUpNextAsync(cancellationToken);
 
-        var watchedTitleIds = (await _store.LoadPlaybackHistoryAsync(1000, cancellationToken))
+        var watchedTitleIds = (await Task.Run(() => _store.LoadPlaybackHistoryAsync(1000, cancellationToken)))
             .Select(entry => entry.TitleId)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         RebuildHeroCandidates(watchedTitleIds);
@@ -650,14 +655,14 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
 
     public async Task RefreshFavoritesAsync(CancellationToken cancellationToken = default)
     {
-        _favoriteTitleIds = (await _store.LoadFavoriteTitleIdsAsync(cancellationToken))
+        _favoriteTitleIds = (await Task.Run(() => _store.LoadFavoriteTitleIdsAsync(cancellationToken)))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         RebuildVisibleState();
     }
 
     public async Task RefreshContinueWatchingAsync(CancellationToken cancellationToken = default)
     {
-        var entries = await _store.LoadContinueWatchingAsync(20, cancellationToken);
+        var entries = await Task.Run(() => _store.LoadContinueWatchingAsync(20, cancellationToken));
         var titlesById = _allTitles.ToDictionary(
             title => title.Id,
             StringComparer.OrdinalIgnoreCase);
@@ -673,7 +678,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
 
     public async Task RefreshUpNextAsync(CancellationToken cancellationToken = default)
     {
-        var entries = await _store.LoadUpNextAsync(20, cancellationToken);
+        var entries = await Task.Run(() => _store.LoadUpNextAsync(20, cancellationToken));
         var titlesById = _allTitles.ToDictionary(
             title => title.Id,
             StringComparer.OrdinalIgnoreCase);

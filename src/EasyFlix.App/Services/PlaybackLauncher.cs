@@ -59,32 +59,32 @@ public sealed class WindowsDefaultPlaybackLauncher : IPlaybackLauncher
     public bool SupportsResume => false;
     public bool SupportsProgressTracking => false;
 
-    public Task<PlaybackLaunchResult> LaunchAsync(
+    public async Task<PlaybackLaunchResult> LaunchAsync(
         string mediaPath,
         string mediaFileId,
         PlaybackSelection selection,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(mediaPath) || !File.Exists(mediaPath))
-            return Task.FromResult(new PlaybackLaunchResult(false, false, false, Players.FileGone));
+            return new PlaybackLaunchResult(false, false, false, Players.FileGone);
         // Windows would run a program. A library from another PC or a prepared list can name any file.
         if (!MediaNameParser.IsVideo(mediaPath))
-            return Task.FromResult(new PlaybackLaunchResult(false, false, false, "This file is not a video."));
+            return new PlaybackLaunchResult(false, false, false, "This file is not a video.");
 
         try
         {
-            Process.Start(new ProcessStartInfo(mediaPath) { UseShellExecute = true });
-            return Task.FromResult(new PlaybackLaunchResult(true, false, false, selection.ResumePositionSeconds is null
+            await Task.Run(() => Process.Start(new ProcessStartInfo(mediaPath) { UseShellExecute = true }), CancellationToken.None);
+            return new PlaybackLaunchResult(true, false, false, selection.ResumePositionSeconds is null
                 ? "Opened in your Windows player."
-                : "Opened in your Windows player. It can't jump to your saved place."));
+                : "Opened in your Windows player. It can't jump to your saved place.");
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1155)
         {
-            return Task.FromResult(new PlaybackLaunchResult(false, false, false, "Windows has no player for this file. Install VLC or mpv, then press Play again."));
+            return new PlaybackLaunchResult(false, false, false, "Windows has no player for this file. Install VLC or mpv, then press Play again.");
         }
         catch (Exception ex)
         {
-            return Task.FromResult(new PlaybackLaunchResult(false, false, false, "Windows could not open this file. " + ex.Message));
+            return new PlaybackLaunchResult(false, false, false, "Windows could not open this file. " + ex.Message);
         }
     }
 }
@@ -126,7 +126,8 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
 
         try
         {
-            if (!process.Start())
+            // Not on the thread of the window: the lights are going down, and Windows can take a second to start a program.
+            if (!await Task.Run(process.Start, CancellationToken.None))
                 return new PlaybackLaunchResult(false, false, false, "mpv did not start. Try again, or choose another player in Settings.");
 
             pipe = new NamedPipeClientStream(

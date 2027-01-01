@@ -43,6 +43,10 @@ public sealed class SafeguardContractTests
         var start = Between(RepositoryRoot.Read("src", "EasyFlix.App", "App.xaml.cs"), "private async void App_Startup", "new BrowseWindow()");
 
         Assert.Contains("Environment.SetEnvironmentVariable(\"NoDefaultCurrentDirectoryInExePath\", \"1\");", start);
+
+        // EasyFlix looks for the players itself, and an entry like "." in PATH also means the current folder.
+        var players = RepositoryRoot.Read("src", "EasyFlix.App", "Services", "PlaybackSettingsService.cs");
+        Assert.Equal(2, players.Split("if (!Path.IsPathFullyQualified(path)) return;").Length - 1);
     }
 
     // Saved entries are applied again at every folder check, so one that fails must not stop the others.

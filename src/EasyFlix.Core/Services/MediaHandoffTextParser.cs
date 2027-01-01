@@ -289,7 +289,8 @@ public static class MediaHandoffTextParser
 
     private static string NormalizeTitle(string raw)
     {
-        var title = raw.Trim().Trim((char)0x2014, (char)0x0393, (char)0x00C7, (char)0x00F6, '-', ' ');
+        // The last one is a dash that an older version saved in the wrong encoding.
+        var title = Regex.Replace(raw, @"^(?:[\s\u2014-]|\u0393\u00C7\u00F6)+|(?:[\s\u2014-]|\u0393\u00C7\u00F6)+$", string.Empty);
         if (title.Length == 0) return title;
 
         var letters = title.Where(char.IsLetter).ToArray();

@@ -95,17 +95,20 @@ public static class Motion
     /// </summary>
     public static async Task Drawn()
     {
-        for (var frame = 0; frame < 2; frame++)
+        await NextFrame();
+        await NextFrame();
+    }
+
+    public static Task NextFrame()
+    {
+        var drawn = new TaskCompletionSource();
+        void Next(object? sender, EventArgs e)
         {
-            var drawn = new TaskCompletionSource();
-            void Next(object? sender, EventArgs e)
-            {
-                CompositionTarget.Rendering -= Next;
-                drawn.TrySetResult();
-            }
-            CompositionTarget.Rendering += Next;
-            await drawn.Task;
+            CompositionTarget.Rendering -= Next;
+            drawn.TrySetResult();
         }
+        CompositionTarget.Rendering += Next;
+        return drawn.Task;
     }
 
     /// <summary>A new page fades in and rises a little.</summary>

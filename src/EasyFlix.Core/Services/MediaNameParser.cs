@@ -40,7 +40,7 @@ public static partial class MediaNameParser
         var year = FindYearToken(title);
         if (year is not null)
         {
-            var before = title[..year.Index];
+            var before = Edition().Replace(title[..year.Index], "$1");
             title = HasText(before) ? before : title[(year.Index + year.Length)..];
         }
         else
@@ -135,6 +135,14 @@ public static partial class MediaNameParser
         return episode is null ? null : (mark?.Season ?? FindSeason(name) ?? folders.Select(FindSeason).FirstOrDefault(season => season is not null) ?? 1, episode.Value);
     }
 
+    /// <summary>What can hold a loose episode number: neither "Season 2" nor the sound after the name, AAC5.1.</summary>
+    public static string ForLooseNumber(string stem)
+    {
+        var data = PictureData().Matches(stem).FirstOrDefault(match => HasText(stem[..match.Index]));
+        if (data is not null) stem = stem[..data.Index].TrimEnd(' ', '.', '_', '-', '[', '(');
+        return SeasonToken().Replace(stem, match => new string(' ', match.Length));
+    }
+
     /// <summary>The series a file name speaks of: the text before the episode.</summary>
     public static string FindSeriesTitle(string value)
     {
@@ -150,6 +158,11 @@ public static partial class MediaNameParser
 
     public static int? FindSeason(string value)
         => SeasonToken().Match(value) is { Success: true } match ? Number(match.Groups["season"]) : null;
+
+    /// <summary>"Dark S02 1080p.mkv" holds all of a season. Open Season 2 (2008) is a movie.</summary>
+    public static bool IsWholeSeason(string name)
+        => SeasonToken().Match(name) is { Success: true } season && name[..season.Index].Any(char.IsLetter)
+            && (char.IsDigit(season.Value[1]) || !YearToken().IsMatch(name, season.Index));
 
     public static string FindSeasonLabel(string value) => FindSeason(value) is { } season ? $"Season {season:00}" : string.Empty;
 
@@ -215,14 +228,18 @@ public static partial class MediaNameParser
     [GeneratedRegex(@"^\[[^\]]+\]\s*")]
     private static partial Regex LeadingGroup();
 
-    [GeneratedRegex(@"\[(?=[^\]]*(?:group|tgx|yts|rartv|codec|audio|sub|1080|2160|720))[^\]]*\]", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"[\[{(](?:tt\d{6,}|(?:imdb|tmdb|tvdb|anidb)(?:id)?[-= ]?\w+)[\]})]|\[(?=[^\]]*(?:group|tgx|yts|rartv|codec|audio|sub|1080|2160|720))[^\]]*\]", RegexOptions.IgnoreCase)]
     private static partial Regex BracketNoise();
 
     [GeneratedRegex(@"(?<![\p{L}\d])(?:S\d{1,2}[ ._-]*E\d{1,4}|\d{1,2}x\d{2,3}(?![\p{L}\d])).*$", RegexOptions.IgnoreCase)]
     private static partial Regex EpisodeAndAfter();
 
+    /// <summary>"Avatar Extended Collectors Edition 2009". A word of these alone can be a title: The Darjeeling Limited.</summary>
+    [GeneratedRegex(@"([\p{L}\d].*?)(?<!^(?:the|an?))[ ._\-\[\(]+(?:(?:extended|special|ultimate|final|theatrical|unrated|director'?s|collector'?s|anniversary|\d+th)[ ._-]+)+(?:cut|edition)[\]\)]?[ ._\-\[\(]*$", RegexOptions.IgnoreCase)]
+    private static partial Regex Edition();
+
     /// <summary>How the picture or sound was made. No title goes on after one of these.</summary>
-    [GeneratedRegex(@"(?<![\p{L}\d])(?:(?:2160|1440|1080|720|576|480)[pi]|4k|uhd|blu-?ray|(?:bd|br|web|dvd|hd)-?rip|web-?dl|hdtv|remux|[xh]\.?26[45]|hevc|xvid|divx|av1|aac|e?ac3|ddp(?:\d\.\d)?|dts|atmos|truehd|hdr10\+?|10-?bit|yts|tgx|rartv)(?![\p{L}\d])", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<![\p{L}\d])(?:(?:2160|1440|1080|720|576|480)[pi]|\d{3,4}x\d{3,4}|4k|uhd|blu-?ray|(?:bd|br|web|dvd|hd)-?rip|web-?dl|hdtv|remux|[xh]\.?26[45]|hevc|xvid|divx|av1|aac|e?ac3|ddp(?:\d\.\d)?|dts|atmos|truehd|hdr10\+?|10-?bit|yts|tgx|rartv)(?![\p{L}\d])", RegexOptions.IgnoreCase)]
     private static partial Regex PictureData();
 
     /// <summary>Notes that are no title, wherever they end a name.</summary>
@@ -230,10 +247,10 @@ public static partial class MediaNameParser
     private static partial Regex TrailingNotes();
 
     /// <summary>Words that are also titles. They are notes only between the title and the picture data.</summary>
-    [GeneratedRegex(@"([\p{L}\d].*?)(?<!^(?:the|an?))(?:[ ._\-\[\(]+(?:dual[ ._-]?audio|multi[ ._-]?subs?|hdr|dv|dolby[ ._-]?vision|repack|proper|rerip|bd|dvd|web|internal|limited|uncut|unrated|imax|extended|remastered|(?:directors|director's|final|theatrical|extended|ultimate)[ ._-](?:cut|edition)|complete(?:[ ._-](?:series|season|collection))?)[\]\)]?)+[ ._\-\[\(]*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"([\p{L}\d].*?)(?<!^(?:the|an?))(?:[ ._\-\[\(]+(?:dual[ ._-]?audio|multi[ ._-]?subs?|hdr|dv|dolby[ ._-]?vision|repack|proper|rerip|bd|dvd|web|internal|limited|uncut|unrated|imax|extended|remastered|(?:directors|director's|final|theatrical|extended|ultimate)[ ._-](?:cut|edition)|complete(?:[ ._-](?:series|season|collection))?|(?-i:KOREAN|JAPANESE|CHINESE|ENGLISH|FRENCH|GERMAN|ITALIAN|SPANISH|PORTUGUESE|RUSSIAN|HINDI|MULTI|MULTi|VOSTFR|DUBBED|SUBBED))[\]\)]?)+[ ._\-\[\(]*$", RegexOptions.IgnoreCase)]
     private static partial Regex TrailingNotesBeforeData();
 
-    [GeneratedRegex(@"(?<!\d)(?:19|20)\d{2}(?!\d)")]
+    [GeneratedRegex(@"(?<!\d)(?:19|20)\d{2}(?!\d|x\d{3})", RegexOptions.IgnoreCase)]
     private static partial Regex YearToken();
 
     [GeneratedRegex(@"(?<![\p{L}\d])(?:S(?<season>\d{1,2})[ ._-]*E(?<episode>\d{1,4})(?!\d)|(?<season>\d{1,2})x(?<episode>\d{2,3})(?![\p{L}\d])|S(?<season>\d{1,2})[-._ ]+(?!(?:19|20)\d\d(?!\d))(?<episode>\d{1,4})(?![\p{L}\d]))|第\s*(?<episode>[0-9]{1,4})\s*[話话集回]", RegexOptions.IgnoreCase)]
@@ -245,7 +262,7 @@ public static partial class MediaNameParser
     [GeneratedRegex(@"[ ._-](?!(?:19|20)\d\d(?!\d))(?<episode>\d{1,4})(?=\s*(?:\[[^\]]*\]|\([^)]*\)|(?:720|1080|2160)p|4k|uhd|$))", RegexOptions.IgnoreCase)]
     private static partial Regex TrailingNumber();
 
-    [GeneratedRegex(@"(?<![\p{L}\d])(?:S(?<season>\d{1,2})(?:E\d{1,4}|P\d+)?(?![\p{L}\d])|Season[ ._-]*(?<season>\d{1,2})(?!\d))", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<![\p{L}\d])(?:S(?<season>\d{1,2})(?:E\d{1,4}|P\d+)?(?![\p{L}\d])|Season[ ._-]*(?<season>\d{1,2})(?!\d)|(?<season>\d{1,2})(?:st|nd|rd|th)[ ._-]+Season(?!\p{L}))", RegexOptions.IgnoreCase)]
     private static partial Regex SeasonToken();
 
     [GeneratedRegex(@"(?<![\p{L}\d])(?<abbr>Dr|Mr|Mrs|Ms|St|Vol)\. ?", RegexOptions.IgnoreCase)]

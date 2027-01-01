@@ -8,7 +8,11 @@ public delegate Task<string?> SavePicture(string titleId, string? role, Uri? pic
 
 /// <param name="Unsure">Titles that wait for the user to choose.</param>
 /// <param name="Failed">Titles that could not be asked for. They are tried again next time.</param>
-public sealed record LookupResult(int Tried, int Updated, int Unsure, int Failed);
+public sealed record LookupResult(int Tried, int Updated, int Unsure, int Failed)
+{
+    /// <summary>Two shows turned out to be one, so the folders should be checked again.</summary>
+    public bool NeedsCheck { get; init; }
+}
 
 /// <summary>Finds pictures and descriptions for the titles of the library and remembers what it asked.</summary>
 public sealed class TitleFinder(CatalogStore catalog, OnlineTitles online, SavePicture save)
@@ -36,6 +40,21 @@ public sealed class TitleFinder(CatalogStore catalog, OnlineTitles online, SaveP
         var due = titles.Where(title => IsDue(title, lookups.GetValueOrDefault(title.Id), online.KnowsMovies, again, time)).ToArray();
         int tried = 0, updated = 0, unsure = 0, failed = 0, failedInARow = 0;
 
+        foreach (var lost in await _store.LoadLostPicturesAsync(cancellationToken))
+        {
+            try
+            {
+                if (await save(lost.TitleId, lost.IsBackdrop ? "backdrop" : null, lost.Source, cancellationToken) is not { } path) continue;
+                await _store.MovePictureAsync(lost, path, cancellationToken);
+                updated++;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                failed++;
+                if (++failedInARow >= FailuresUntilItStops) break;
+            }
+        }
+
         await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = AtOnce, CancellationToken = cancellationToken }, async (title, token) =>
         {
             // Without internet there is no point in going through a whole library.
@@ -55,13 +74,13 @@ public sealed class TitleFinder(CatalogStore catalog, OnlineTitles online, SaveP
             var done = Interlocked.Increment(ref tried);
             progress?.Invoke(done, due.Length);
         });
-        return new(tried, updated, unsure, failed);
+        return new(tried, updated, unsure, failed) { NeedsCheck = updated > 0 && await _store.HasDoubleShowsAsync(cancellationToken) };
     }
 
     private async Task<OnlineAnswer> FindOneAsync(CatalogTitleSummary title, bool isGuess, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var details = await catalog.LoadTitleDetailsAsync(title.Id, cancellationToken);
-        var looksLikeAFilm = title.Year is not null || title.Quality != "Video"
+        var looksLikeAFilm = title.Kind != MediaKind.Movie || title.Year is not null || title.Quality != "Video"
             || details?.MovieFiles.Any(file => FolderNames.IsInMoviesFolder(file.Path, file.RootPath)) != false;
         var askedMovies = online.KnowsMovies;
         var answer = await online.FindAsync(title.Kind, MetadataSearchAliasBuilder.Build(title, details), title.Year, looksLikeAFilm, cancellationToken);

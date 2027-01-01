@@ -48,4 +48,22 @@ public sealed class PosterGridTests
         Assert.Equal(Enumerable.Range(0, 7), rows.SelectMany(row => row));
         Assert.Empty(PosterGrid.Rows(Array.Empty<int>(), 3));
     }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(2, false)] // half of it still shows
+    [InlineData(3, true)]
+    [InlineData(9, true)]
+    public void ARowOutOfSightCanTakeItsTime(int row, bool away)
+        => Assert.Equal(away, PosterGrid.IsAway(row, rowHeight: 300, offset: 0, viewport: 750));
+
+    [Fact]
+    public void ARowInSightIsNeverLeftForLater()
+    {
+        Assert.True(PosterGrid.IsAway(3, rowHeight: 300, offset: 1200, viewport: 750));
+        Assert.False(PosterGrid.IsAway(3, rowHeight: 300, offset: 1100, viewport: 750));
+        // Before the first layout nobody knows what is in sight.
+        Assert.False(PosterGrid.IsAway(9, rowHeight: 0, offset: 0, viewport: 750));
+        Assert.False(PosterGrid.IsAway(9, rowHeight: 300, offset: 0, viewport: 0));
+    }
 }

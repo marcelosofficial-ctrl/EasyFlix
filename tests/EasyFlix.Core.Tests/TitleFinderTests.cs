@@ -13,6 +13,7 @@ public sealed class TitleFinderTests : IDisposable
     private readonly List<string> _saved = [];
     private string? _key = "test";
     private bool _picturesBroken;
+    private string? _pictures;
 
     public TitleFinderTests() => _catalog = new CatalogStore(Path.Combine(_folder, "catalog.db"));
 
@@ -201,6 +202,63 @@ public sealed class TitleFinderTests : IDisposable
         Assert.Empty(_saved);
     }
 
+    [Fact]
+    public async Task AShowThatTurnsOutToBeAnimeStaysAnime()
+    {
+        _internet.Shows = "[" + FakeInternet.Show(48945, "Cyberpunk: Edgerunners", 2022, 98, "Anime") + "]";
+        _internet.Anime = FakeInternet.AnimeList(FakeInternet.Series(120377, "Cyberpunk: Edgerunners", 2022, 424954));
+        await AddAsync("Cyberpunk Edgerunners S01E01.mkv", "Cyberpunk Edgerunners S02 Season 2 1080p WEBRip x265.mkv");
+        Assert.Equal(MediaKind.TvShow, Assert.Single(await _catalog.LoadTitleSummariesAsync()).Kind);
+
+        Assert.Equal(1, (await FindAsync()).Updated);
+
+        await ScanAsync();
+        var title = Assert.Single(await _catalog.LoadTitleSummariesAsync());
+        Assert.Equal((MediaKind.Anime, "Cyberpunk: Edgerunners"), (title.Kind, title.DisplayTitle));
+        Assert.Equal([1, 2], (await _catalog.LoadTitleDetailsAsync(title.Id))!.Seasons.Select(season => season.SeasonNumber));
+    }
+
+    [Fact]
+    public async Task OneShowUnderTwoNamesBecomesOneCard()
+    {
+        // "Shingeki no Kyojin" is the Japanese name of "Attack on Titan".
+        _internet.Anime = FakeInternet.AnimeList(FakeInternet.Series(16498, "Attack on Titan", 2013, 950000, other: "Shingeki no Kyojin"));
+        await AddAsync("[SubsPlease] Shingeki no Kyojin - 01 (1080p).mkv", @"Anime\Attack on Titan S02E01.mkv", @"Anime\Attack on Titan S02E02.mkv");
+        var before = await _catalog.LoadTitleSummariesAsync();
+        Assert.Equal(2, before.Count);
+        var japanese = before.Single(title => title.DisplayTitle.StartsWith("Shingeki"));
+        await _catalog.SetTitleFavoriteAsync(japanese.Id, true);
+
+        Assert.True((await FindAsync()).NeedsCheck);
+
+        await ScanAsync();
+        await ScanAsync(); // and it stays one
+        var title = Assert.Single(await _catalog.LoadTitleSummariesAsync());
+        Assert.Equal([1, 2], (await _catalog.LoadTitleDetailsAsync(title.Id))!.Seasons.Select(season => season.SeasonNumber));
+        Assert.Contains(title.Id, await _catalog.LoadFavoriteTitleIdsAsync());
+        Assert.False((await FindAsync(again: true)).NeedsCheck);
+    }
+
+    [Fact]
+    public async Task APictureFileThatIsGoneIsLoadedAgainEvenForAChosenTitle()
+    {
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3000)];
+        await AddAsync("Dune (1984).mkv");
+        _pictures = Path.Combine(_folder, "artwork");
+        await FindAsync();
+        var title = Assert.Single(await _catalog.LoadTitleSummariesAsync());
+        await Finder().ChooseAsync(title.Id, (await Finder().SearchAsync(MediaKind.Movie, "Dune"))[0]);
+        Assert.Equal(0, (await FindAsync()).Updated);
+        Assert.True(File.Exists(title.ArtworkPath));
+
+        File.Delete(title.ArtworkPath!);
+        var asked = _internet.Asked.Count;
+        Assert.Equal(1, (await FindAsync()).Updated);
+
+        Assert.True(File.Exists(Assert.Single(await _catalog.LoadTitleSummariesAsync()).ArtworkPath));
+        Assert.Equal(asked, _internet.Asked.Count); // its address is known, so nothing is looked up
+    }
+
     private TitleFinder Finder() => new(_catalog, new OnlineTitles(new HttpClient(_internet), () => _key) { Pause = TimeSpan.Zero }, SaveAsync);
 
     private async Task<LookupResult> FindAsync(bool again = false, DateTimeOffset? now = null)
@@ -211,6 +269,12 @@ public sealed class TitleFinderTests : IDisposable
         if (picture is null) return Task.FromResult<string?>(null);
         if (_picturesBroken) throw new HttpRequestException("Gone.");
         _saved.Add(picture.ToString());
+        if (_pictures is not null)
+        {
+            var file = Path.Combine(Directory.CreateDirectory(_pictures).FullName, Path.GetFileName(picture.LocalPath));
+            File.WriteAllBytes(file, [1]);
+            return Task.FromResult<string?>(file);
+        }
         return Task.FromResult<string?>(picture.ToString());
     }
 

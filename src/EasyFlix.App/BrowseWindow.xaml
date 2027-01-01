@@ -54,7 +54,7 @@
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Top">
                         <RadioButton x:Name="NavHome" Style="{StaticResource NavItem}" GroupName="Pages" Tag="Home" Content="Home" ui:Look.Icon="&#xE80F;" IsChecked="True"/>
-                        <RadioButton Style="{StaticResource NavItem}" GroupName="Pages" Tag="Library" Content="Library" ui:Look.Icon="&#xF168;" ui:Look.Count="{Binding AllCount}"/>
+                        <RadioButton Style="{StaticResource NavItem}" GroupName="Pages" Tag="Library" Content="All library" ui:Look.Icon="&#xF168;" ui:Look.Count="{Binding AllCount}"/>
                         <RadioButton Style="{StaticResource NavItem}" GroupName="Pages" Tag="Movies" Content="Movies" ui:Look.Icon="&#xE8B2;" ui:Look.Count="{Binding MovieCount}"/>
                         <RadioButton Style="{StaticResource NavItem}" GroupName="Pages" Tag="Tv" Content="TV Shows" ui:Look.Icon="&#xE7F4;" ui:Look.Count="{Binding TvCount}"/>
                         <RadioButton Style="{StaticResource NavItem}" GroupName="Pages" Tag="Anime" Content="Anime" ui:Look.Icon="&#xE734;" ui:Look.Count="{Binding AnimeCount}"/>
@@ -116,7 +116,8 @@
         <Border x:Name="SceneHost" Grid.ColumnSpan="2" Visibility="Collapsed" Background="Transparent" MouseDown="SceneHost_MouseDown" WindowChrome.IsHitTestVisibleInChrome="True" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle"/>
 
         <Border x:Name="StartupOverlay" Grid.ColumnSpan="2" Background="{DynamicResource Canvas}">
-            <local:Opening x:Name="Opening"/>
+            <!-- The library opens at the same time, which keeps the thread of this window busy. -->
+            <ui:OwnThread Content="{x:Type local:Opening}" AutomationProperties.Name="Opening your library"/>
         </Border>
     </Grid>
 </Window>

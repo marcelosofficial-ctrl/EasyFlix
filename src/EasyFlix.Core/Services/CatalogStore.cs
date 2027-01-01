@@ -428,7 +428,7 @@ public sealed class CatalogStore
                     $id, $kind, $display, $sort, $year, $description, $quality,
                     $artwork, $backdrop, $now, $now)
                 ON CONFLICT(Id) DO UPDATE SET
-                    Kind = excluded.Kind,
+                    Kind = CASE WHEN excluded.Kind = $tv AND EXISTS(SELECT 1 FROM ProviderMatch WHERE TitleId = MediaTitle.Id AND Provider = 'AniList') THEN $anime ELSE excluded.Kind END,
                     DisplayTitle = COALESCE((SELECT Title FROM LookupState WHERE TitleId = MediaTitle.Id), excluded.DisplayTitle),
                     SortTitle = COALESCE((SELECT Title FROM LookupState WHERE TitleId = MediaTitle.Id), excluded.SortTitle),
                     Year = COALESCE((SELECT Year FROM LookupState WHERE TitleId = MediaTitle.Id), excluded.Year, MediaTitle.Year),
@@ -438,7 +438,7 @@ public sealed class CatalogStore
                     BackdropPath = COALESCE(MediaTitle.BackdropPath, excluded.BackdropPath),
                     UpdatedUtc = excluded.UpdatedUtc;
                 """, cancellationToken,
-                ("$id", mappedTitleId), ("$kind", (int)title.Kind), ("$display", title.DisplayTitle),
+                ("$id", mappedTitleId), ("$kind", (int)title.Kind), ("$tv", (int)MediaKind.TvShow), ("$anime", (int)MediaKind.Anime), ("$display", title.DisplayTitle),
                 ("$sort", title.SortTitle), ("$year", title.Year), ("$description", title.Description),
                 ("$quality", title.Quality), ("$artwork", title.ArtworkPath), ("$backdrop", title.BackdropPath),
                 ("$now", now));
@@ -1364,7 +1364,8 @@ public sealed class CatalogStore
                         SELECT COUNT(*)
                         FROM MediaFile f
                         WHERE f.TitleId = t.Id
-                    ) AS FileCount
+                    ) AS FileCount,
+                    EXISTS(SELECT 1 FROM ProviderMatch p3 WHERE p3.TitleId = t.Id AND (p3.IsManual = 1 OR p3.Confidence >= $sure)) AS IsSure
                 FROM MediaTitle t
                 WHERE t.Kind <> $movie
                   AND EXISTS (
@@ -1374,6 +1375,7 @@ public sealed class CatalogStore
                         AND p.Confidence >= 0.80
                   );
                 """;
+            command.Parameters.AddWithValue("$sure", MetadataMatchPolicy.SureConfidence);
             command.Parameters.AddWithValue("$movie", (int)MediaKind.Movie);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
@@ -1383,7 +1385,8 @@ public sealed class CatalogStore
                     (MediaKind)Convert.ToInt32(reader.GetInt64(1)),
                     reader.GetString(2),
                     reader.GetString(3),
-                    Convert.ToInt32(reader.GetInt64(4))));
+                    Convert.ToInt32(reader.GetInt64(4)),
+                    reader.GetBoolean(5)));
             }
         }
 
@@ -1394,6 +1397,14 @@ public sealed class CatalogStore
             .ToLookup(file => file.TitleId, file => titleBefore[file.Id]);
         foreach (var incoming in snapshot.Titles.Where(title => title.Kind != MediaKind.Movie))
         {
+            // The same show under another name, such as its Japanese one: both are known to be the same online title.
+            if (known.FirstOrDefault(title => title.IsSure && title.Id.Equals(incoming.Id, StringComparison.OrdinalIgnoreCase)) is { } own
+                && known.Where(title => title.IsSure && title.ProviderKey == own.ProviderKey).ToArray() is { Length: > 1 } names)
+            {
+                result[incoming.Id] = names.OrderByDescending(title => title.FileCount).ThenBy(title => title.Id, StringComparer.Ordinal).First().Id;
+                continue;
+            }
+
             var ranked = known
                 .Select(candidate => new
                 {
@@ -1491,7 +1502,8 @@ public sealed class CatalogStore
         MediaKind Kind,
         string DisplayTitle,
         string ProviderKey,
-        int FileCount);
+        int FileCount,
+        bool IsSure);
 
     internal async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
     {

@@ -34,6 +34,14 @@ internal sealed class FakeInternet : HttpMessageHandler
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, Nonsense ? "text/html" : "application/json") };
     }
 
+    public static string Show(int id, string name, int year, int weight, string genre = "Drama")
+        => $$$"""{"score":1,"show":{"id":{{{id}}},"name":"{{{name}}}","url":"https://www.tvmaze.com/shows/{{{id}}}","premiered":"{{{year}}}-09-13","weight":{{{weight}}},"genres":["Action","{{{genre}}}"],"summary":"<p>About it.</p>","image":{"original":"https://static.tvmaze.com/{{{id}}}.jpg"} } }""";
+
+    public static string Series(int id, string name, int year, int popularity, string? other = null)
+        => $$$"""{"id":{{{id}}},"siteUrl":"https://anilist.co/anime/{{{id}}}","format":"TV","popularity":{{{popularity}}},"startDate":{"year":{{{year}}}},"title":{"romaji":"{{{other ?? name}}}","english":"{{{name}}}","native":null},"synonyms":[],"description":"About it.","coverImage":{"extraLarge":"https://s4.anilist.co/{{{id}}}.jpg"},"bannerImage":null}""";
+
+    public static string AnimeList(params string[] media) => "{\"data\":{\"Page\":{\"media\":[" + string.Join(",", media) + "]}}}";
+
     public static string Movie(int id, string title, int year, int votes)
         => $$"""{"id":{{id}},"title":"{{title}}","original_title":"{{title}}","release_date":"{{year}}-05-01","overview":"About it.","poster_path":"/p{{id}}.jpg","backdrop_path":null,"vote_count":{{votes}}}""";
 }

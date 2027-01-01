@@ -151,6 +151,47 @@ public sealed class OnlineTitlesTests
     }
 
     [Theory]
+    [InlineData("Arcane", "55138")]
+    [InlineData("The Walking Dead Dead City", "60879")]
+    [InlineData("Avatar", null)] // two well known shows are called so
+    [InlineData("Beef", "59000")] // little known, but a file with an episode number is a show
+    public async Task AShowIsFoundByTheShortNameInFileNames(string name, string? expected)
+    {
+        _internet.Shows = "[" + string.Join(",",
+            FakeInternet.Show(55138, "Arcane: League of Legends", 2021, 99), FakeInternet.Show(63633, "Arcane: Bridging the Rift", 2022, 71), FakeInternet.Show(90154, "Arcanes", 2025, 42),
+            FakeInternet.Show(60879, "The Walking Dead: Dead City", 2023, 100), FakeInternet.Show(59000, "Beef", 2023, 40),
+            FakeInternet.Show(555, "Avatar: The Last Airbender", 2005, 97), FakeInternet.Show(45039, "Avatar: The Last Airbender", 2024, 96)) + "]";
+        Assert.Equal(expected, (await Online(key: null).FindAsync(MediaKind.TvShow, [name], null, true)).Sure?.ProviderId);
+    }
+
+    [Theory]
+    [InlineData("Borat", "2006", "496")]
+    [InlineData("Borat", "2007", null)]
+    [InlineData("The Lord of the Rings", null, null)] // the little known one of 1978 is hardly the one that is meant
+    [InlineData("The Lord of the Rings", "1978", "123")]
+    public async Task AFilmIsFoundByTheNameBeforeItsSubtitle(string name, string? year, string? expected)
+    {
+        _internet.Movies = [FakeInternet.Movie(496, "Borat: Cultural Learnings of America", 2006, 7000), FakeInternet.Movie(123, "The Lord of the Rings", 1978, 900),
+            FakeInternet.Movie(120, "The Lord of the Rings: The Fellowship of the Ring", 2001, 26000)];
+        Assert.Equal(expected, (await Online().FindAsync(MediaKind.Movie, [name], year, true)).Sure?.ProviderId);
+    }
+
+    [Fact]
+    public async Task AShowThatIsAnimeIsLookedUpWithTheAnimeSource()
+    {
+        _internet.Shows = "[" + FakeInternet.Show(48945, "Cyberpunk: Edgerunners", 2022, 98, "Anime") + "]";
+        _internet.Anime = FakeInternet.AnimeList(FakeInternet.Series(120377, "Cyberpunk: Edgerunners", 2022, 424954));
+        var online = Online(key: null);
+
+        Assert.Equal(("AniList", "120377"), Key(await online.FindAsync(MediaKind.TvShow, ["Cyberpunk Edgerunners"], null, true)));
+
+        _internet.Anime = FakeInternet.AnimeList();
+        Assert.Equal(("TVmaze", "48945"), Key(await online.FindAsync(MediaKind.TvShow, ["Cyberpunk Edgerunners"], null, true)));
+
+        static (string?, string?) Key(OnlineAnswer answer) => (answer.Sure?.Provider, answer.Sure?.ProviderId);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("1")]
     [InlineData("()[]")]

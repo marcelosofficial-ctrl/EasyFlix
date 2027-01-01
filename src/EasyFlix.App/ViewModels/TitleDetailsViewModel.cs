@@ -103,7 +103,7 @@ public sealed class TitleDetailsViewModel(CatalogStore store, CatalogTitleSummar
 
     public async Task LoadAsync(string? mediaFileId)
     {
-        var details = await store.LoadTitleDetailsAsync(Title.Id);
+        var details = await Task.Run(() => store.LoadTitleDetailsAsync(Title.Id));
         var progress = await store.LoadTitleProgressAsync(Title.Id);
         mediaFileId ??= await store.LoadPlayTargetAsync(Title.Id);
 
@@ -179,18 +179,23 @@ public sealed class TitleDetailsViewModel(CatalogStore store, CatalogTitleSummar
                 return;
             }
 
-            var tracks = _probe.InspectAsync(file.Path, cancellationToken: reading.Token);
-            var length = Title.Kind == MediaKind.Movie ? await CatalogMediaProbeService.DurationAsync(file.Path, cancellationToken: reading.Token) : null;
-            var found = await tracks;
+            // Not on the thread of the window: the folder may be on a slow drive, and the first name of a language takes long.
+            var (found, length, audio, subtitles) = await Task.Run(async () =>
+            {
+                var tracks = _probe.InspectAsync(file.Path, cancellationToken: reading.Token);
+                var time = Title.Kind == MediaKind.Movie ? await CatalogMediaProbeService.DurationAsync(file.Path, cancellationToken: reading.Token) : null;
+                var streams = await tracks;
+                return (streams, time, TrackText.Audio(streams.AudioStreams), TrackText.Subtitles(streams.SubtitleTracks));
+            }, reading.Token);
             if (reading.IsCancellationRequested) return;
 
             RunningTime = length is { } time ? PlaybackText.Duration(time.TotalSeconds) : null;
             OnPropertyChanged(nameof(Facts));
             ShowTracks(file,
-                found.AudioStreams.Zip(TrackText.Audio(found.AudioStreams), (stream, label) => new AudioTrackChoice(stream, label)).ToArray(),
-                [new(null, "Off"), .. found.SubtitleTracks.Zip(TrackText.Subtitles(found.SubtitleTracks), (track, label) => new SubtitleTrackChoice(track, label))],
+                found.AudioStreams.Zip(audio, (stream, label) => new AudioTrackChoice(stream, label)).ToArray(),
+                [new(null, "Off"), .. found.SubtitleTracks.Zip(subtitles, (track, label) => new SubtitleTrackChoice(track, label))],
                 null);
-            await store.SaveStreamSnapshotAsync(file.Id, found);
+            await Task.Run(() => store.SaveStreamSnapshotAsync(file.Id, found));
         }
         catch (OperationCanceledException)
         {

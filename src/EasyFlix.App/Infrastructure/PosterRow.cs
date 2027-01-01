@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 using EasyFlix.Core.Models;
 using EasyFlix.Core.Services;
 
@@ -21,6 +23,14 @@ public sealed class PosterRow : Panel
 
     public const double CardWidth = 168;
 
+    // All cards are equally high, so a row that is still empty already has its size.
+    private static double _cardHeight;
+    private int _filled;
+
+    // Rows out of sight that still need cards.
+    private static readonly Queue<PosterRow> Waiting = [];
+    private static bool _isFilling;
+
     public IReadOnlyList<CatalogTitleSummary>? Titles
     {
         get => (IReadOnlyList<CatalogTitleSummary>?)GetValue(TitlesProperty);
@@ -38,6 +48,7 @@ public sealed class PosterRow : Panel
             card.Measure(new Size(CardWidth, double.PositiveInfinity));
             height = Math.Max(height, card.DesiredSize.Height);
         }
+        height = _cardHeight = Math.Max(height, _cardHeight);
         // Ask for little and use what the page gives. A row that asked for the full width would keep it when the window shrinks.
         return new Size(CardWidth, height);
     }
@@ -54,20 +65,64 @@ public sealed class PosterRow : Panel
 
     private void Fill()
     {
-        var titles = Titles ?? [];
-        for (var i = 0; i < Math.Max(titles.Count, InternalChildren.Count); i++)
+        _filled = 0;
+        if (!IsAway())
         {
-            if (i == InternalChildren.Count)
-                InternalChildren.Add(new ContentPresenter { ContentTemplate = (DataTemplate)FindResource("PosterCard") });
-            var card = (ContentPresenter)InternalChildren[i];
-            card.Visibility = i < titles.Count ? Visibility.Visible : Visibility.Collapsed;
-            if (i < titles.Count) card.Content = titles[i];
+            while (FillNext()) { }
+            return;
         }
+
+        foreach (UIElement card in InternalChildren) card.Visibility = Visibility.Hidden;
+        if (!Waiting.Contains(this)) Waiting.Enqueue(this);
+        FillWaiting();
+    }
+
+    /// <summary>A card takes up to half a frame, so there is never more than one between two frames.</summary>
+    private static async void FillWaiting()
+    {
+        if (_isFilling) return;
+        _isFilling = true;
+        while (Waiting.TryPeek(out var row))
+        {
+            await Motion.NextFrame();
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (row.FillNext()) row.UpdateLayout();
+            else Waiting.Dequeue();
+        }
+        _isFilling = false;
+    }
+
+    /// <summary>Returns false when the row is complete.</summary>
+    private bool FillNext()
+    {
+        var titles = Titles ?? [];
+        if (_filled >= titles.Count)
+        {
+            for (var i = titles.Count; i < InternalChildren.Count; i++) InternalChildren[i].Visibility = Visibility.Collapsed;
+            return false;
+        }
+
+        if (_filled == InternalChildren.Count)
+            InternalChildren.Add(new ContentPresenter { ContentTemplate = (DataTemplate)FindResource("PosterCard") });
+        var card = (ContentPresenter)InternalChildren[_filled];
+        card.Content = titles[_filled++];
+        card.Visibility = Visibility.Visible;
+        return true;
+    }
+
+    private bool IsAway()
+    {
+        DependencyObject? parent = this;
+        while (parent is not (null or VirtualizingStackPanel)) parent = VisualTreeHelper.GetParent(parent);
+        return _cardHeight > 0 && parent is VirtualizingStackPanel list && DataContext is PosterRowItem item
+            && PosterGrid.IsAway(item.Index, _cardHeight + Margin.Top + Margin.Bottom, list.VerticalOffset, list.ViewportHeight);
     }
 }
 
 public sealed class PosterRowItem : INotifyPropertyChanged
 {
+    public int Index { get; init; }
+
     public IReadOnlyList<CatalogTitleSummary> Titles
     {
         get;
@@ -89,7 +144,7 @@ public sealed class PosterRowItem : INotifyPropertyChanged
         for (var i = 0; i < wanted.Count; i++)
         {
             if (i < rows.Count) rows[i].Titles = wanted[i];
-            else rows.Add(new PosterRowItem { Titles = wanted[i] });
+            else rows.Add(new PosterRowItem { Index = i, Titles = wanted[i] });
         }
     }
 }

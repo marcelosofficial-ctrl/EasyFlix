@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using EasyFlix.Core.Models;
 using Microsoft.Data.Sqlite;
 
 namespace EasyFlix.Core.Services;
@@ -29,6 +30,8 @@ public sealed record CatalogMetadataUpdate(
 /// <param name="IsGuess">True if its picture comes from a match that is not sure enough.</param>
 public sealed record TitleLookup(DateTimeOffset? Tried, bool AskedMovies, bool IsUnsure, bool IsGuess);
 
+public sealed record LostPicture(string TitleId, bool IsBackdrop, Uri Source, string Path);
+
 public sealed class CatalogMetadataStore(CatalogStore catalogStore)
 {
     public async Task ApplyAsync(
@@ -54,6 +57,7 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
                     WHEN (Year IS NULL OR Year = '') AND $year IS NOT NULL AND $year <> '' THEN $year
                     ELSE Year
                 END,
+                Kind = CASE WHEN Kind = $tv AND $provider = 'AniList' THEN $anime ELSE Kind END,
                 Description = CASE
                     WHEN (Description = '' OR $replaces) AND $description <> '' THEN $description
                     ELSE Description
@@ -87,6 +91,7 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
             ("$artworkPath", update.ArtworkPath),
             ("$backdropPath", update.BackdropPath),
             ("$replaces", update.Replaces ? 1 : 0),
+            ("$provider", update.Provider), ("$tv", (int)MediaKind.TvShow), ("$anime", (int)MediaKind.Anime),
             ("$now", now),
             ("$titleId", update.TitleId));
 
@@ -206,6 +211,52 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
         command.CommandText = "SELECT Choices FROM LookupState WHERE TitleId = $id;";
         command.Parameters.AddWithValue("$id", titleId);
         return await command.ExecuteScalarAsync(cancellationToken) is string { Length: > 0 } choices ? JsonSerializer.Deserialize<OnlineTitle[]>(choices) ?? [] : [];
+    }
+
+    /// <summary>Pictures from the internet whose file is gone, although the drive is there.</summary>
+    public async Task<IReadOnlyList<LostPicture>> LoadLostPicturesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT a.TitleId, a.Kind, a.SourceUrl, a.LocalPath FROM ArtworkAsset a JOIN MediaTitle t ON t.Id = a.TitleId
+            WHERE a.Kind IN ('poster', 'backdrop') AND a.LocalPath IN (t.ArtworkPath, t.BackdropPath) AND a.SourceUrl LIKE 'https://%';
+            """;
+        var lost = new List<LostPicture>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            if (reader.GetString(3) is var path && Path.IsPathFullyQualified(path) && !File.Exists(path) && Directory.Exists(Path.GetPathRoot(path)))
+                lost.Add(new(reader.GetString(0), reader.GetString(1) == "backdrop", new Uri(reader.GetString(2)), path));
+        return lost;
+    }
+
+    public async Task MovePictureAsync(LostPicture lost, string path, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
+        await ExecuteAsync(connection, transaction, """
+            UPDATE ArtworkAsset SET LocalPath = $path WHERE TitleId = $id AND LocalPath = $old;
+            UPDATE MediaTitle SET ArtworkPath = $path WHERE Id = $id AND ArtworkPath = $old;
+            UPDATE MediaTitle SET BackdropPath = $path WHERE Id = $id AND BackdropPath = $old;
+            """, cancellationToken, ("$path", path), ("$old", lost.Path), ("$id", lost.TitleId));
+        transaction.Commit();
+    }
+
+    /// <summary>True if two shows turned out to be the same one. The next folder check makes one card of them.</summary>
+    public async Task<bool> HasDoubleShowsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT EXISTS(
+                SELECT 1 FROM ProviderMatch p JOIN MediaTitle t ON t.Id = p.TitleId
+                WHERE t.Kind <> $movie AND (p.IsManual = 1 OR p.Confidence >= $sure) AND EXISTS(SELECT 1 FROM MediaFile f WHERE f.TitleId = t.Id AND f.Availability = $online)
+                GROUP BY p.Provider, p.ProviderId HAVING COUNT(DISTINCT t.Id) > 1);
+            """;
+        command.Parameters.AddWithValue("$movie", (int)MediaKind.Movie);
+        command.Parameters.AddWithValue("$online", (int)CatalogAvailability.Online);
+        command.Parameters.AddWithValue("$sure", MetadataMatchPolicy.SureConfidence);
+        return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken)) == 1;
     }
 
     /// <summary>Gives a home video the picture taken out of it, unless it has one.</summary>

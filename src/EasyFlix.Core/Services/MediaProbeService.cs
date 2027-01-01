@@ -33,7 +33,7 @@ public sealed class MediaProbeService
                 RedirectStandardError = true
             };
             start.ArgumentList.Add("-version");
-            using var process = Process.Start(start);
+            using var process = await Task.Run(() => Process.Start(start), CancellationToken.None);
             if (process is null) return false;
             await process.WaitForExitAsync(cancellationToken);
             return process.ExitCode == 0;
@@ -86,7 +86,7 @@ public sealed class MediaProbeService
         };
         foreach (var argument in new[] { "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", videoPath })
             start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("FFprobe could not be started.");
+        using var process = await Task.Run(() => Process.Start(start), CancellationToken.None) ?? throw new InvalidOperationException("FFprobe could not be started.");
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
@@ -135,7 +135,7 @@ public sealed class MediaProbeService
         };
         foreach (var argument in new[] { "-v", "error", "-show_entries", "stream=index,codec_type:stream_tags=language,title", "-of", "json", path })
             start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("FFprobe could not be started.");
+        using var process = await Task.Run(() => Process.Start(start), CancellationToken.None) ?? throw new InvalidOperationException("FFprobe could not be started.");
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);

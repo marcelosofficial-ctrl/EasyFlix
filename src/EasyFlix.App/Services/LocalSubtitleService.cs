@@ -212,7 +212,7 @@ public sealed class LocalSubtitleService
         var start = new ProcessStartInfo { FileName = "ffmpeg", UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
         foreach (var argument in new[] { "-nostdin", "-hide_banner", "-loglevel", "error", "-i", mediaPath, "-map", $"0:{streamIndex}", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wavPath })
             start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("FFmpeg could not be started.");
+        using var process = await Task.Run(() => Process.Start(start), CancellationToken.None) ?? throw new InvalidOperationException("FFmpeg could not be started.");
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
         var error = await errorTask;
@@ -225,7 +225,7 @@ public sealed class LocalSubtitleService
         {
             var start = new ProcessStartInfo { FileName = name, UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
             start.ArgumentList.Add("-version");
-            using var process = Process.Start(start);
+            using var process = await Task.Run(() => Process.Start(start), CancellationToken.None);
             if (process is null) return false;
             await process.WaitForExitAsync(cancellationToken);
             return process.ExitCode == 0;

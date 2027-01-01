@@ -6,6 +6,27 @@ namespace EasyFlix.Core.Tests;
 public sealed class MediaHandoffTextParserTests
 {
     [Theory]
+    [InlineData("Malmö")]
+    [InlineData("Ça commence aujourd'hui")]
+    public void ATitleKeepsItsFirstAndLastLetter(string title)
+    {
+        foreach (var dash in new[] { "\u2014", "\u0393\u00C7\u00F6" })
+        {
+            var result = MediaHandoffTextParser.Parse($"""
+                EASYFLIX {dash} MEDIA ADDITIONS
+
+                MOVIES
+
+                {title} (2024) {dash} [1080p]
+                Description: A test.
+                Media: X:\Sample Media\film.mkv
+                """);
+
+            Assert.Equal(title, Assert.Single(result.Entries).Title);
+        }
+    }
+
+    [Theory]
     [InlineData("\u2014", "\u2013")]
     [InlineData("\u0393\u00C7\u00F6", "\u0393\u00C7\u00F4")] // lists saved by an older version in the wrong encoding
     public void ParsesMultiSeasonHandoffIntoOneEntryPerSource(string dash, string range)

@@ -10,7 +10,10 @@ namespace EasyFlix.Core.Services;
 /// <summary>A film or show as an online source knows it.</summary>
 /// <param name="Popularity">How many people know it, within one source.</param>
 public sealed record OnlineTitle(
-    string Provider, string ProviderId, string Title, string? Year, string Description, Uri Page, Uri? Poster, Uri? Backdrop, double Popularity, IReadOnlyList<string> Names);
+    string Provider, string ProviderId, string Title, string? Year, string Description, Uri Page, Uri? Poster, Uri? Backdrop, double Popularity, IReadOnlyList<string> Names)
+{
+    public bool IsAnime { get; init; }
+}
 
 /// <param name="Sure">The one that is right, or null.</param>
 /// <param name="Choices">Up to three that could be meant, for the user to choose from.</param>
@@ -95,13 +98,23 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
                     break;
                 }
                 if (MetadataMatchPolicy.Pick(names, year, looksLikeAFilm, found) is { } sure && !(kind == MediaKind.Movie && year is null && sure.Title.Provider == AniList))
+                {
+                    if (kind == MediaKind.TvShow && sure.Title.IsAnime && await AsAnimeAsync(sure.Title) is { } anime) sure = anime;
                     return new(sure.Title, sure.Confidence, []);
+                }
             }
             choices.AddRange(MetadataMatchPolicy.Choices(names, year, looksLikeAFilm, found)
                 .Where(title => choices.All(known => known.Year != title.Year || !MediaNameParser.SameText(known.Title, title.Title))));
         }
 
         return choices.Count == 0 && problem is not null ? throw problem : new(null, 0, choices.Take(3).ToArray());
+
+        // All anime comes from one source, so one show under two names is noticed.
+        async Task<(OnlineTitle Title, double Confidence)?> AsAnimeAsync(OnlineTitle show)
+        {
+            try { return MetadataMatchPolicy.Pick([show.Title, .. names], show.Year, true, await Anime(show.Title, films: false)); }
+            catch (HttpRequestException) { return null; }
+        }
 
         async Task<IReadOnlyList<OnlineTitle>> Movies(string name)
         {
@@ -152,7 +165,7 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
         return (rows ?? []).Select(row => row.Show).OfType<TvMazeShow>().Where(show => show.Name is { Length: > 0 } && show.Url is not null).Select(show => new OnlineTitle(
             "TVmaze", show.Id.ToString(), show.Name!, YearOf(show.Premiered), PlainText(show.Summary), new Uri(show.Url!), Link(show.Image?.Original ?? show.Image?.Medium), null,
             // Its weight goes from 0 to 100. Ten times as well known is 25 points more.
-            Math.Pow(10, show.Weight / 25.0), Names(show.Name))).ToArray();
+            Math.Pow(10, show.Weight / 25.0), Names(show.Name)) { IsAnime = show.Genres?.Contains("Anime") == true }).ToArray();
     }
 
     private async Task<IReadOnlyList<OnlineTitle>> SearchAniListAsync(string name, bool films, CancellationToken cancellationToken)
@@ -168,7 +181,7 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
             .Where(item => item.Names.Length > 0 && item.Media.SiteUrl is not null)
             .Select(item => new OnlineTitle(
                 AniList, item.Media.Id.ToString(), item.Names[0], item.Media.StartDate?.Year?.ToString(), PlainText(item.Media.Description), new Uri(item.Media.SiteUrl!),
-                Link(item.Media.CoverImage?.ExtraLarge), Link(item.Media.BannerImage), item.Media.Popularity, item.Names)).ToArray();
+                Link(item.Media.CoverImage?.ExtraLarge), Link(item.Media.BannerImage), item.Media.Popularity, item.Names) { IsAnime = true }).ToArray();
     }
 
     private async Task<T?> AskAsync<T>(Func<HttpRequestMessage> request, CancellationToken cancellationToken)
@@ -245,6 +258,7 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
         [property: JsonPropertyName("premiered")] string? Premiered,
         [property: JsonPropertyName("weight")] int Weight,
         [property: JsonPropertyName("summary")] string? Summary,
+        [property: JsonPropertyName("genres")] string[]? Genres,
         [property: JsonPropertyName("image")] TvMazeImage? Image);
     private sealed record TvMazeImage([property: JsonPropertyName("medium")] string? Medium, [property: JsonPropertyName("original")] string? Original);
 

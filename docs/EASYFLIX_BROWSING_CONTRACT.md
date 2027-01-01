@@ -6,7 +6,7 @@ familiar streaming interaction patterns but must not copy Netflix branding or pr
 ## Home
 
 - dark cinematic shell with minimal chrome;
-- one window: a fixed sidebar for Home, Library, Movies, TV Shows, Anime and Favorites with counts, and for Add media,
+- one window: a fixed sidebar for Home, All library, Movies, TV Shows, Anime and Favorites with counts, and for Add media,
   History and Settings;
 - search in the page header, also with `Ctrl K` or `Ctrl F`;
 - horizontal rows of posters and cards; a row with nothing in it is not shown;

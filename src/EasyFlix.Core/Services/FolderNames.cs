@@ -34,6 +34,10 @@ public sealed partial class FolderNames
         _holdsMovies = _above.FirstOrDefault(name => MoviesFolder().IsMatch(name) || SeriesFolder().IsMatch(name)) is { } kind && MoviesFolder().IsMatch(kind);
         _files = files.Select(Path.GetFileName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)
             .ToDictionary(name => name, name => Read(name), StringComparer.OrdinalIgnoreCase);
+        // "Arcane S02E05 1080p\a8f3c1d9.mkv": the folder is named after its only episode.
+        if (_files.Count == 1 && _files.Values.Single() is { Mark: null } only && !HomeVideo.IsMatch(only.Name)
+            && _above.Length > 0 && MediaNameParser.FindEpisodeMark(_above[0]) is { IsCertain: true } mark)
+            _files[only.Name] = new FileName(only.Name, mark, null, MediaNameParser.FindSeriesTitle(_above[0]));
 
         var series = _files.Values.Where(file => file.Mark is not null && HasLetters(file.Series)).Select(file => MediaNameParser.TextOnly(file.Series)).Distinct().ToArray();
         _isMixed = series.Any(one => series.Any(other => !one.Contains(other) && !other.Contains(one)));
@@ -54,11 +58,12 @@ public sealed partial class FolderNames
         if (file.Mark is { IsCertain: true }) return true;
         if (_holdsMovies || NumberedMovie().IsMatch(file.Name)) return false;
         if (IsExtra) return true;
+        if (file.Mark is null && MediaNameParser.IsWholeSeason(file.Name)) return true;
 
         var others = _files.Values.Where(other => other != file).ToArray();
         var year = MediaNameParser.FindYear(file.Name);
         if (file.Mark is { } mark)
-            return (year is null && mark.Digits > 1)
+            return (mark.Digits > 1 && MediaNameParser.FindYear(file.Name[..mark.Index]) == year)
                 || others.Any(other => other.Mark is { } next && next.Episode != mark.Episode && MediaNameParser.FindYear(other.Name) == year
                     && MediaNameParser.TextOnly(other.Series) == MediaNameParser.TextOnly(file.Series));
         if (file.Number is not { } number || year is not null) return false;
@@ -81,18 +86,37 @@ public sealed partial class FolderNames
     public bool IsExtra => !_holdsMovies && _above.Any(name => ExtrasFolder().IsMatch(name)) && SeriesFromFolders is not null;
 
     public bool IsAnime(string? fileName = null)
-        => _above.Any(name => AnimeWord().IsMatch(name) || AnimeRelease().IsMatch(name)) || (fileName is not null && (AnimeRelease().IsMatch(fileName) || AnimeWord().IsMatch(fileName)));
+        => _above.Any(name => AnimeWord().IsMatch(name) || AnimeRelease().IsMatch(name))
+            || (fileName is not null && (AnimeRelease().IsMatch(fileName) || AnimeWord().IsMatch(fileName) || AnimeEpisode().IsMatch(fileName)));
 
     public (int? Season, int? Episode) Number(string fileName)
     {
         var file = Get(fileName);
-        return (file.Mark?.Season ?? MediaNameParser.FindSeason(file.Name) ?? _above.Select(MediaNameParser.FindSeason).FirstOrDefault(season => season is not null),
-            file.Mark?.Episode ?? file.Number?.Value);
+        return (SeasonInName(file) ?? Sequel(file, SeriesName(file)).Season, file.Mark?.Episode ?? file.Number?.Value);
     }
 
     public string SeriesTitle(string fileName)
     {
         var file = Get(fileName);
+        return Sequel(file, SeriesName(file)).Title;
+    }
+
+    private int? SeasonInName(FileName file)
+        => file.Mark?.Season ?? MediaNameParser.FindSeason(file.Name) ?? _above.Select(MediaNameParser.FindSeason).FirstOrDefault(season => season is not null);
+
+    /// <summary>"Mob Psycho 100 II - 05" is season 2 of Mob Psycho 100. Other shows are called so too: Planet Earth II S01E01.</summary>
+    private (string Title, int? Season) Sequel(FileName file, string title)
+    {
+        if (SequelName().Match(title) is not { Success: true } match) return (title, null);
+        var number = match.Groups["number"].Value;
+        var roman = Array.IndexOf(["", "", "II", "III", "IV"], number.ToUpperInvariant());
+        var season = roman > 0 ? roman : int.Parse(number);
+        return SeasonInName(file) is { } named ? (roman > 0 && named == season ? match.Groups["name"].Value : title, null)
+            : IsAnime(file.Name) ? (match.Groups["name"].Value, season) : (title, null);
+    }
+
+    private string SeriesName(FileName file)
+    {
         if (_above.Select(SeriesName).FirstOrDefault(name => name is not null && Related(name, file.Series)) is { } related) return related;
         var folder = SeriesFromFolders;
         var isName = HasLetters(file.Series) || file is { Mark.IsCertain: true, Series.Length: > 0 };
@@ -132,7 +156,7 @@ public sealed partial class FolderNames
     {
         var mark = MediaNameParser.FindEpisodeMark(name);
         var number = mark is null ? FindNumber(name) : null;
-        return new FileName(name, mark, number, mark is not null ? MediaNameParser.FindSeriesTitle(name) : MediaNameParser.CleanTitle(number?.Before ?? string.Empty));
+        return new FileName(name, mark, number, mark is not null || (number is null && MediaNameParser.FindSeason(name) is not null) ? MediaNameParser.FindSeriesTitle(name) : MediaNameParser.CleanTitle(number?.Before ?? string.Empty));
     }
 
     private static LooseNumber? FindNumber(string name)
@@ -143,6 +167,7 @@ public sealed partial class FolderNames
                 browser.Groups["first"].Success ? int.Parse(browser.Groups["first"].Value) : browser.Groups["copy"].Success ? int.Parse(browser.Groups["copy"].Value) + 1 : 1,
                 string.Empty, browser.Groups["first"].Success ? "browser" : "copy", 2);
 
+        stem = MediaNameParser.ForLooseNumber(stem);
         var match = NumberBeforeQuality().Match(stem);
         if (!match.Success) match = NumberAtEnd().Match(stem);
         if (!match.Success) match = NumberInside().Match(stem);
@@ -200,8 +225,16 @@ public sealed partial class FolderNames
     [GeneratedRegex(@"^(?:horriblesubs|subsplease)|[\[-](?:horriblesubs|subsplease|animerg|anime ?time|judas|ember|tenrai[^\]]*|erai-raws)(?:\]|\.|$)|\[ah\d*\]", RegexOptions.IgnoreCase)]
     private static partial Regex AnimeRelease();
 
+    /// <summary>Not "Ranma 1 2".</summary>
+    [GeneratedRegex(@"^(?<name>.*?\p{L}.*?)(?<!(?<!\d)\d) (?<number>II|III|IV|[2-4])$", RegexOptions.IgnoreCase)]
+    private static partial Regex SequelName();
+
     [GeneratedRegex(@"^\[[^\]]+\]")]
     private static partial Regex ReleaseGroup();
+
+    /// <summary>"[Group] One Punch Man S2 - 03 [1080p]" is how anime is named, and nothing else.</summary>
+    [GeneratedRegex(@"^\[[^\].]+\].*\p{L}.*[ _]-[ _](?:S\d{1,2}E)?(?!(?:19|20)\d\d(?!\d))\d{2,4}(?:v\d)?(?![\p{L}\d])", RegexOptions.IgnoreCase)]
+    private static partial Regex AnimeEpisode();
 
     [GeneratedRegex(@"^(?:horriblesubs|subsplease)[ ._-]*", RegexOptions.IgnoreCase)]
     private static partial Regex GroupPrefix();
