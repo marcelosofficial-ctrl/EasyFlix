@@ -103,4 +103,15 @@ public sealed class MediaNameParserTests
     [InlineData("Movie.2026.2160p.Dolby.Vision.mkv")]
     public void RecognizesDolbyVisionAsHdr(string filename)
         => Assert.Equal("4K HDR", MediaNameParser.FindQuality(filename));
+
+    [Theory]
+    [InlineData("WandaVision.S01E01.1080p.mkv", "WandaVision")]
+    [InlineData("FBI Most Wanted S01E01.mkv", "FBI Most Wanted")]
+    [InlineData("iZombie.S01E01.mkv", "iZombie")]
+    [InlineData("the.dark.knight.2008.mkv", "The Dark Knight")]
+    [InlineData("THE DARK KNIGHT (2008).mkv", "The Dark Knight")]
+    [InlineData("The king's speech (2010).mkv", "The King's Speech")]
+    [InlineData("M.A.S.H.1970.mkv", "M.A.S.H.")]
+    public void CleanTitle_KeepsHowANameIsWritten(string raw, string expected)
+        => Assert.Equal(expected, MediaNameParser.CleanTitle(raw));
 }

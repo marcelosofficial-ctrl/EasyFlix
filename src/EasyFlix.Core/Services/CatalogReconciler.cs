@@ -55,12 +55,7 @@ public sealed class CatalogReconciler(
 
             if (!Directory.Exists(root))
             {
-                progress?.Report($"Offline: {root}");
-                var offlineWrite = Stopwatch.StartNew();
-                await store.MarkRootOfflineAsync(root, cancellationToken);
-                offlineWrite.Stop();
-                rootTimings.Add(new CatalogRootReconcileTiming(false, TimeSpan.Zero, TimeSpan.Zero, offlineWrite.Elapsed, 0, 0));
-                offline++;
+                await MarkOfflineAsync();
                 continue;
             }
 
@@ -75,6 +70,12 @@ public sealed class CatalogReconciler(
             var snapshotStopwatch = Stopwatch.StartNew();
             var snapshot = _snapshotBuilder.BuildRoot(root, found);
             snapshotStopwatch.Stop();
+            // The drive was pulled during the check: what could not be read is not gone.
+            if (!Directory.Exists(root))
+            {
+                await MarkOfflineAsync();
+                continue;
+            }
 
             var writeStopwatch = Stopwatch.StartNew();
             await store.ReplaceOnlineRootAsync(snapshot, cancellationToken);
@@ -84,8 +85,19 @@ public sealed class CatalogReconciler(
             titles += snapshot.Titles.Count;
             files += snapshot.Files.Count;
             if (folderSaved is not null) await folderSaved();
+
+            async Task MarkOfflineAsync()
+            {
+                progress?.Report($"Offline: {root}");
+                var offlineWrite = Stopwatch.StartNew();
+                await store.MarkRootOfflineAsync(root, cancellationToken);
+                offlineWrite.Stop();
+                rootTimings.Add(new CatalogRootReconcileTiming(false, TimeSpan.Zero, TimeSpan.Zero, offlineWrite.Elapsed, 0, 0));
+                offline++;
+            }
         }
 
+        await store.FollowMovedFilesAsync(cancellationToken);
         totalStopwatch.Stop();
         return new CatalogReconcileSummary(online, offline, titles, files)
         {

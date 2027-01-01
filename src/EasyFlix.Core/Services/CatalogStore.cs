@@ -349,10 +349,12 @@ public sealed class CatalogStore
         var now = DateTimeOffset.UtcNow.ToString("O");
         await using var connection = await OpenAsync(cancellationToken);
         using var transaction = connection.BeginTransaction();
+        var titleBefore = await LoadTitleIdsOfFilesAsync(connection, transaction, cancellationToken);
         var titleIdMap = await ResolveKnownSeriesTitleIdsAsync(
             connection,
             transaction,
-            snapshot.Titles,
+            snapshot,
+            titleBefore,
             cancellationToken);
         var seasonIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var episodeIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -490,7 +492,121 @@ public sealed class CatalogStore
                 ("$online", (int)CatalogAvailability.Online), ("$now", now));
         }
 
+        await CarryTitlesAsync(connection, transaction, snapshot.Files
+            .Where(file => titleBefore.ContainsKey(file.Id))
+            .Select(file => (titleBefore[file.Id], titleIdMap.GetValueOrDefault(file.TitleId, file.TitleId))), cancellationToken);
         transaction.Commit();
+    }
+
+    /// <summary>
+    /// Gives a file that was renamed or moved, or whose drive has a new letter, the place, favorite and date of the entry it
+    /// had before. Only if size, date and type of exactly one gone and one present file agree, so nothing lands on the wrong film.
+    /// </summary>
+    public async Task FollowMovedFilesAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        await using var connection = await OpenAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
+        var files = new List<(string Id, string TitleId, string Path, string Look, bool IsGone)>();
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = $"""
+                SELECT Id, TitleId, Path, SizeBytes || '|' || LastWriteUtc, Availability <> $online OR NOT ({Shown(command, "f")})
+                FROM MediaFile f
+                WHERE SizeBytes > 0 AND LastWriteUtc IS NOT NULL;
+                """;
+            command.Parameters.AddWithValue("$online", (int)CatalogAvailability.Online);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                files.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetBoolean(4)));
+        }
+
+        var moved = files
+            .GroupBy(file => file.Look + Path.GetExtension(file.Path).ToLowerInvariant())
+            .Where(group => group.Any(file => file.IsGone) && group.Any(file => !file.IsGone))
+            .SelectMany(group => group.Count() == 2 ? [group] : group.GroupBy(file => Path.GetFileName(file.Path).ToLowerInvariant()))
+            .Where(group => group.Count(file => file.IsGone) == 1 && group.Count(file => !file.IsGone) == 1)
+            .Select(group => (Gone: group.Single(file => file.IsGone), Present: group.Single(file => !file.IsGone)))
+            .ToArray();
+
+        foreach (var (gone, present) in moved)
+            await ExecuteAsync(connection, transaction, """
+                UPDATE OR IGNORE PlaybackProgress SET MediaFileId = $present WHERE MediaFileId = $gone;
+                DELETE FROM PlaybackProgress WHERE MediaFileId = $gone;
+                UPDATE MediaFile SET AddedUtc = MIN(AddedUtc, (SELECT AddedUtc FROM MediaFile WHERE Id = $gone)) WHERE Id = $present;
+                DELETE FROM AudioTrack WHERE MediaFileId = $gone;
+                DELETE FROM SubtitleTrack WHERE MediaFileId = $gone;
+                DELETE FROM MediaFile WHERE Id = $gone;
+                """, cancellationToken, ("$gone", gone.Id), ("$present", present.Id));
+        await CarryTitlesAsync(connection, transaction, moved.Select(pair => (pair.Gone.TitleId, pair.Present.TitleId)), cancellationToken);
+        transaction.Commit();
+        if (moved.Length > 0) ProgressChanged?.Invoke();
+    }
+
+    private static async Task<Dictionary<string, string>> LoadTitleIdsOfFilesAsync(
+        SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT Id, TitleId FROM MediaFile;";
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken)) result[reader.GetString(0)] = reader.GetString(1);
+        return result;
+    }
+
+    /// <summary>
+    /// What the user saved for a title goes with its files when they get another title. The old title keeps its own copy, because
+    /// an older library binding can bring it back. A picture goes along only if it was chosen by hand or the name is still the same.
+    /// </summary>
+    private static async Task CarryTitlesAsync(
+        SqliteConnection connection, SqliteTransaction transaction, IEnumerable<(string Old, string New)> files, CancellationToken cancellationToken)
+    {
+        foreach (var group in files.Distinct().Where(pair => pair.Old != pair.New).GroupBy(pair => pair.Old).ToArray())
+        {
+            foreach (var (old, title) in group)
+                await ExecuteAsync(connection, transaction, """
+                    INSERT OR IGNORE INTO UserOverride(Id, TitleId, FieldName, Value, UpdatedUtc)
+                    SELECT $favorite, $title, FieldName, Value, UpdatedUtc FROM UserOverride WHERE TitleId = $old AND FieldName = $field;
+                    """, cancellationToken,
+                    ("$favorite", FavoriteOverrideId(title)), ("$title", title), ("$old", old), ("$field", FavoriteFieldName));
+
+            if (group.Count() == 1 && await IsSameTitleAsync(connection, transaction, group.Key, group.Single().New, cancellationToken))
+                await ExecuteAsync(connection, transaction, """
+                    UPDATE MediaTitle SET
+                        ArtworkPath = COALESCE(NULLIF(ArtworkPath, ''), (SELECT ArtworkPath FROM MediaTitle WHERE Id = $old)),
+                        BackdropPath = COALESCE(NULLIF(BackdropPath, ''), (SELECT BackdropPath FROM MediaTitle WHERE Id = $old)),
+                        Description = COALESCE(NULLIF(Description, ''), (SELECT Description FROM MediaTitle WHERE Id = $old), ''),
+                        Year = COALESCE(Year, (SELECT Year FROM MediaTitle WHERE Id = $old))
+                    WHERE Id = $title;
+                    INSERT OR IGNORE INTO ArtworkAsset(Id, TitleId, Kind, SourceUrl, LocalPath, Width, Height)
+                    SELECT REPLACE(Id, $old, $title), $title, Kind, SourceUrl, LocalPath, Width, Height FROM ArtworkAsset WHERE TitleId = $old;
+                    INSERT OR IGNORE INTO ProviderMatch(Id, TitleId, Provider, ProviderId, ProviderUrl, Confidence, IsManual, UpdatedUtc)
+                    SELECT REPLACE(Id, $old, $title), $title, Provider, ProviderId, ProviderUrl, Confidence, IsManual, UpdatedUtc FROM ProviderMatch WHERE TitleId = $old;
+                    """, cancellationToken, ("$old", group.Key), ("$title", group.Single().New));
+        }
+    }
+
+    private static async Task<bool> IsSameTitleAsync(
+        SqliteConnection connection, SqliteTransaction transaction, string old, string title, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT o.DisplayTitle, t.DisplayTitle,
+                (o.Kind = $movie) = (t.Kind = $movie) AND (o.Year IS NULL OR t.Year IS NULL OR o.Year = t.Year),
+                EXISTS(SELECT 1 FROM ProviderMatch WHERE TitleId = o.Id AND IsManual = 0),
+                EXISTS(SELECT 1 FROM MediaFile WHERE TitleId = o.Id)
+            FROM MediaTitle o JOIN MediaTitle t ON t.Id = $title
+            WHERE o.Id = $old;
+            """;
+        command.Parameters.AddWithValue("$movie", (int)MediaKind.Movie);
+        command.Parameters.AddWithValue("$old", old);
+        command.Parameters.AddWithValue("$title", title);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken) || reader.GetBoolean(4)) return false;
+        return !reader.GetBoolean(3) || (reader.GetBoolean(2) && MediaNameParser.SameText(reader.GetString(0), reader.GetString(1)));
     }
 
     public async Task<IReadOnlyList<CatalogTitleSummary>> LoadTitleSummariesAsync(CancellationToken cancellationToken = default)
@@ -1183,7 +1299,8 @@ public sealed class CatalogStore
     private static async Task<Dictionary<string, string>> ResolveKnownSeriesTitleIdsAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,
-        IReadOnlyCollection<CatalogTitleRecord> incomingTitles,
+        CatalogRootSnapshot snapshot,
+        IReadOnlyDictionary<string, string> titleBefore,
         CancellationToken cancellationToken)
     {
         var known = new List<KnownSeriesIdentity>();
@@ -1235,7 +1352,11 @@ public sealed class CatalogStore
         }
 
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var incoming in incomingTitles.Where(title => title.Kind != MediaKind.Movie))
+        var readNames = snapshot.Titles.Select(title => NormalizeIdentityText(title.DisplayTitle)).ToHashSet(StringComparer.Ordinal);
+        var knownBefore = snapshot.Files
+            .Where(file => titleBefore.ContainsKey(file.Id))
+            .ToLookup(file => file.TitleId, file => titleBefore[file.Id]);
+        foreach (var incoming in snapshot.Titles.Where(title => title.Kind != MediaKind.Movie))
         {
             var ranked = known
                 .Select(candidate => new
@@ -1244,7 +1365,9 @@ public sealed class CatalogStore
                     Score = SeriesIdentityScore(
                         incoming.Kind,
                         incoming.DisplayTitle,
-                        candidate)
+                        candidate,
+                        // A longer name can only be the same series if it has these files already and is no series of its own.
+                        knownBefore[incoming.Id].Contains(candidate.Id) && !readNames.Contains(NormalizeIdentityText(candidate.DisplayTitle)))
                 })
                 .Where(value => value.Score >= 70)
                 .OrderByDescending(value => value.Score)
@@ -1294,7 +1417,8 @@ public sealed class CatalogStore
     private static int SeriesIdentityScore(
         MediaKind incomingKind,
         string incomingTitle,
-        KnownSeriesIdentity candidate)
+        KnownSeriesIdentity candidate,
+        bool mayBeLonger)
     {
         var incoming = NormalizeIdentityText(incomingTitle);
         var known = NormalizeIdentityText(candidate.DisplayTitle);
@@ -1304,35 +1428,16 @@ public sealed class CatalogStore
         if (string.Equals(incoming, known, StringComparison.Ordinal))
             return 100 + kindBonus;
 
-        if (incoming.Length >= 4
-            && known.EndsWith(" " + incoming, StringComparison.Ordinal))
-            return 90 + kindBonus;
-
-        if (incoming.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 2
-            && known.StartsWith(incoming + " ", StringComparison.Ordinal))
-            return 88 + kindBonus;
-
-        var incomingTokens = incoming
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .ToHashSet(StringComparer.Ordinal);
-        var knownTokens = known
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .ToHashSet(StringComparer.Ordinal);
-        var shared = incomingTokens.Intersect(knownTokens, StringComparer.Ordinal).Count();
-        var union = incomingTokens.Union(knownTokens, StringComparer.Ordinal).Count();
-        if (shared < 2 || union == 0) return 0;
-
-        var ratio = (double)shared / union;
-        return ratio >= 0.65
-            ? 70 + (int)Math.Round(ratio * 20) + kindBonus
-            : 0;
+        if (!mayBeLonger) return 0;
+        if (incoming.Length >= 4 && known.EndsWith(" " + incoming, StringComparison.Ordinal)) return 90 + kindBonus;
+        return incoming.Contains(' ') && known.StartsWith(incoming + " ", StringComparison.Ordinal) ? 88 + kindBonus : 0;
     }
 
     private static string NormalizeIdentityText(string value)
         => string.Join(
             ' ',
             new string(
-                    value.ToLowerInvariant()
+                    value.ToLowerInvariant().Replace("&", " and ")
                         .Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ')
                         .ToArray())
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries));

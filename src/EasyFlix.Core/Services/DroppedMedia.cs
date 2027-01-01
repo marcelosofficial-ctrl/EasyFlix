@@ -10,7 +10,7 @@ public sealed record DroppedMedia(IReadOnlyList<string> Folders, string? Video =
         if (paths.Count == 1 && !isFolder(paths[0]) && IsList(paths[0])) return new([], List: paths[0]);
 
         var folders = paths
-            .Select(path => isFolder(path) ? path : MediaScanner.IsVideo(path) ? Path.GetDirectoryName(path) : null)
+            .Select(path => isFolder(path) ? path : MediaNameParser.IsVideo(path) ? Path.GetDirectoryName(path) : null)
             .OfType<string>()
             .Select(PathSafety.Normalize)
             .Distinct(StringComparer.OrdinalIgnoreCase)

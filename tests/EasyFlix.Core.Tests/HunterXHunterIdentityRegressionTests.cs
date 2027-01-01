@@ -10,7 +10,7 @@ public sealed class HunterXHunterIdentityRegressionTests
         const string directory = @"M:\Anime\Hunter x Hunter";
         const string episode = "Hunter.x.Hunter.S01E01.1080p.WEB-DL.mkv";
 
-        Assert.True(LibraryIdentityHeuristics.LooksLikeAnimeSeries(directory, [episode]));
+        Assert.True(new FolderNames(directory, @"M:\Anime", [episode]).IsAnime(episode));
         Assert.Equal("Hunter X Hunter", MediaNameParser.FindSeriesTitle(episode));
         Assert.True(MetadataMatchPolicy.IsAcceptable("Hunter x Hunter", "Hunter X Hunter"));
     }

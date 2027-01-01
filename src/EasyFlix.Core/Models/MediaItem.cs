@@ -20,6 +20,10 @@ public sealed class MediaItem : INotifyPropertyChanged
     public bool IsFolder { get; init; }
     public bool IsRemovable { get; init; }
     public int VideoCount { get; init; }
+    /// <summary>The videos of this item as the folder check saw them.</summary>
+    public IReadOnlyList<FoundVideo> Videos { get; init; } = [];
+    /// <summary>Title of a movie.</summary>
+    public string Title { get; init; } = string.Empty;
     public string SeriesTitle { get; init; } = string.Empty;
     public string SeasonLabel { get; init; } = string.Empty;
     public string LibrarySection => Kind switch
@@ -79,3 +83,5 @@ public sealed class MediaItem : INotifyPropertyChanged
         OnPropertyChanged(propertyName);
     }
 }
+
+public sealed record FoundVideo(string Path, long Size, DateTimeOffset LastWrite, int? Season = null, int? Episode = null);
