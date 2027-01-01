@@ -45,6 +45,18 @@
                     </DockPanel>
                 </Border>
 
+                <Border x:Name="MoveRow" Style="{StaticResource Panel}" Margin="0,14,0,0" Padding="16,14">
+                    <DockPanel>
+                        <Button x:Name="BringIn" DockPanel.Dock="Right" Content="Choose file" Margin="16,0,0,0" VerticalAlignment="Center" Click="BringIn_Click"
+                                AutomationProperties.Name="Bring a library in"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" FontSize="17" Foreground="{DynamicResource TextMuted}" Margin="0,0,15,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Label}" Text="EasyFlix is already on another PC?"/>
+                            <TextBlock Style="{StaticResource Caption}" Text="Save your library there, under Settings, Move and update. Then bring the file in here." TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
                 <Border x:Name="ListRow" Style="{StaticResource Panel}" Margin="0,14,0,0" Padding="16,14">
                     <StackPanel>
                         <DockPanel>

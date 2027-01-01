@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -51,6 +52,7 @@ public partial class SettingsPage : UserControl
         _tools = new LibraryTools(shell, library) { Visibility = Visibility.Collapsed };
         Panels.Children.Add(_tools);
         FoldersTab.IsChecked = true;
+        Version.Text = "EasyFlix " + MediaIntakeGuide.GetProductVersion();
         IsVisibleChanged += (_, _) => { if (IsVisible) ShowFolders(); };
         library.PropertyChanged += (_, e) =>
         {
@@ -64,7 +66,8 @@ public partial class SettingsPage : UserControl
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        var chosen = e.OriginalSource == PlaybackTab ? Playback : e.OriginalSource == KeysTab ? Keys : e.OriginalSource == ToolsTab ? _tools : (FrameworkElement)Folders;
+        var chosen = e.OriginalSource == PlaybackTab ? Playback : e.OriginalSource == KeysTab ? Keys : e.OriginalSource == ToolsTab ? _tools
+            : e.OriginalSource == MoveTab ? Move : (FrameworkElement)Folders;
         foreach (FrameworkElement panel in Panels.Children) panel.Visibility = panel == chosen ? Visibility.Visible : Visibility.Collapsed;
         if (chosen == Playback) ShowPlayerRows();
         Motion.Enter(chosen);
@@ -195,6 +198,64 @@ public partial class SettingsPage : UserControl
         {
             _shell.Say($"{place} could not be opened. {ex.Message}");
         }
+    }
+
+    // ---- Move and update ----
+
+    private async void SaveLibrary_Click(object sender, RoutedEventArgs e) => await WhileOffAsync(SaveLibrary, () => LibraryMove.SaveAsync(_shell));
+
+    private async void BringIn_Click(object sender, RoutedEventArgs e) => await WhileOffAsync(BringIn, () => LibraryMove.BringInAsync(_shell));
+
+    private static async Task WhileOffAsync(Button button, Func<Task> action)
+    {
+        button.IsEnabled = false;
+        try { await action(); }
+        finally { button.IsEnabled = true; }
+    }
+
+    private static readonly Lazy<HttpClient> Internet = new(() => new HttpClient());
+    private NewVersion? _newVersion;
+
+    private async void Update_Click(object sender, RoutedEventArgs e) => await WhileOffAsync(Update, async () =>
+    {
+        try
+        {
+            if (_newVersion is null) await AskForUpdateAsync();
+            else if (_newVersion.Installer is null) Open(_newVersion.Page.AbsoluteUri);
+            else await InstallAsync(_newVersion);
+        }
+        catch (Exception problem) when (problem is HttpRequestException or TaskCanceledException)
+        {
+            UpdateNote.Text = "GitHub could not be reached. Check your internet and try again.";
+        }
+        catch (Exception problem) when (problem is IOException or InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            UpdateNote.Text = problem.Message;
+        }
+    });
+
+    private async Task AskForUpdateAsync()
+    {
+        UpdateNote.Text = "Looking for a new version.";
+        _newVersion = await UpdateCheck.AskAsync(Internet.Value, typeof(SettingsPage).Assembly.GetName().Version!);
+        UpdateNote.Text = _newVersion is null ? "You have the newest version." : $"EasyFlix {_newVersion.Name} is ready. Your library stays as it is.";
+        if (_newVersion is not null) Update.Content = _newVersion.Installer is null ? "Open its page" : "Download";
+    }
+
+    private async Task InstallAsync(NewVersion version)
+    {
+        var shown = -1;
+        var installer = await UpdateCheck.DownloadAsync(Internet.Value, version, Path.Combine(Path.GetTempPath(), "EasyFlix update"), done =>
+        {
+            if ((int)(done * 100) is var percent && percent == shown) return;
+            shown = percent;
+            UpdateNote.Text = $"Downloading, {percent} %";
+        });
+        UpdateNote.Text = $"EasyFlix {version.Name} is downloaded and is the published file.";
+        if (!AppDialog.Ask(_shell, $"Install EasyFlix {version.Name}?", "EasyFlix closes for this. Your library, your settings and your videos stay as they are.", "Close and install")) return;
+        // The installer waits until this window is gone.
+        Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true, Arguments = $"--parent-pid {Environment.ProcessId}" });
+        Application.Current.Shutdown();
     }
 
     private async Task TryAsync(string problem, Func<Task> action)

@@ -39,6 +39,7 @@ public partial class AddMediaPage : UserControl
     private async Task PrepareAsync()
     {
         ListRow.Visibility = _library.HasTitles ? Visibility.Visible : Visibility.Collapsed;
+        MoveRow.Visibility = _library.HasTitles ? Visibility.Collapsed : Visibility.Visible;
         if (!_busy) Show(null);
         OpensLists.IsChecked = Environment.ProcessPath is { } exe && _listFiles.IsRegistered(exe);
         VideosRow.Visibility = await _library.CanAddFolderAsync(VideosFolder) ? Visibility.Visible : Visibility.Collapsed;
@@ -102,6 +103,8 @@ public partial class AddMediaPage : UserControl
         if (result.Titles == 0) _shell.Say("The folder was added. Nothing in it was new.");
         else _shell.Say(result.Titles == 1 ? "1 title added." : $"{result.Titles:N0} titles added.", first ? null : "Show", _shell.ShowNewest);
     }
+
+    private async void BringIn_Click(object sender, RoutedEventArgs e) => await LibraryMove.BringInAsync(_shell);
 
     private int _new;
 

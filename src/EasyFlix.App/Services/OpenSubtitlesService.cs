@@ -16,7 +16,7 @@ public sealed record OpenSubtitlesCredentials(string ApiKey, string Username, st
 public sealed partial class OpenSubtitlesService
 {
     private const string DefaultBaseUrl = "https://api.opensubtitles.com/api/v1";
-    private const string UserAgent = "EasyFlix/1.4.0";
+    private static readonly string UserAgent = "EasyFlix/" + MediaIntakeGuide.GetProductVersion();
     private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     { ".mkv", ".mp4", ".m4v", ".avi", ".mov", ".wmv", ".ts", ".m2ts" };
     private readonly HttpClient _apiHttp = new(new HttpClientHandler { AllowAutoRedirect = false })

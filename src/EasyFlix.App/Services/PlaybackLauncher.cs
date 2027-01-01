@@ -67,6 +67,9 @@ public sealed class WindowsDefaultPlaybackLauncher : IPlaybackLauncher
     {
         if (string.IsNullOrWhiteSpace(mediaPath) || !File.Exists(mediaPath))
             return Task.FromResult(new PlaybackLaunchResult(false, false, false, Players.FileGone));
+        // Windows would run a program. A library from another PC or a prepared list can name any file.
+        if (!MediaNameParser.IsVideo(mediaPath))
+            return Task.FromResult(new PlaybackLaunchResult(false, false, false, "This file is not a video."));
 
         try
         {

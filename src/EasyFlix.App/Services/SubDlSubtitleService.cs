@@ -156,7 +156,7 @@ public sealed partial class SubDlSubtitleService
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        request.Headers.UserAgent.ParseAdd("EasyFlix/1.4.0");
+        request.Headers.UserAgent.ParseAdd("EasyFlix/" + MediaIntakeGuide.GetProductVersion());
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         var response = await _apiHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if ((int)response.StatusCode is >= 300 and < 400)
@@ -173,7 +173,7 @@ public sealed partial class SubDlSubtitleService
             ?? throw new InvalidDataException("Provider URL is not an approved direct-SRT path.");
         using var request = new HttpRequestMessage(HttpMethod.Get,
             $"https://dl.subdl.com{directPath}?api_key={Uri.EscapeDataString(apiKey)}");
-        request.Headers.UserAgent.ParseAdd("EasyFlix/1.4.0");
+        request.Headers.UserAgent.ParseAdd("EasyFlix/" + MediaIntakeGuide.GetProductVersion());
         using var response = await _downloadHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if ((int)response.StatusCode is >= 300 and < 400)
             throw new InvalidDataException("Subtitle download redirects are not accepted.");

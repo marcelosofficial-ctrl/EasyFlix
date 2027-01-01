@@ -40,6 +40,10 @@ public partial class App : Application
             if (change.PropertyName == nameof(SystemParameters.HighContrast)) UseWindowsColors();
         };
 
+        // A message before the first window must not end the program when it closes.
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        LibraryMove.TakeIn();
+
         var browse = new BrowseWindow();
         MainWindow = browse;
         ShutdownMode = ShutdownMode.OnMainWindowClose;

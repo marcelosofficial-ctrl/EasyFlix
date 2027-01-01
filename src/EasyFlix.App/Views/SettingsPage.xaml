@@ -13,6 +13,7 @@
                     <RadioButton x:Name="PlaybackTab" Style="{StaticResource Tab}" Content="Playback"/>
                     <RadioButton x:Name="KeysTab" Style="{StaticResource Tab}" Content="Artwork and subtitles"/>
                     <RadioButton x:Name="ToolsTab" Style="{StaticResource Tab}" Content="Library tools"/>
+                    <RadioButton x:Name="MoveTab" Style="{StaticResource Tab}" Content="Move and update"/>
                 </WrapPanel>
             </Border>
         </StackPanel>
@@ -142,6 +143,51 @@
                         </ItemsControl>
                     </Border>
                     <TextBlock Style="{StaticResource Note}" Text="Without mpv or VLC, EasyFlix opens videos in your Windows player. It can't remember your place there." Margin="2,11,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer x:Name="Move" ui:SmoothScroll.Enabled="True" Focusable="False" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="36,26,36,48" Width="{Binding ActualWidth, ElementName=Panels, Converter={x:Static local:RowWidth.Converter}}">
+                    <TextBlock Style="{StaticResource SectionHeading}" Text="Your library on another PC" Margin="0,0,0,13"/>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,0" Padding="16,14">
+                                <DockPanel>
+                                    <Button x:Name="SaveLibrary" DockPanel.Dock="Right" Content="Save file" Margin="16,0,0,0" VerticalAlignment="Center" Click="SaveLibrary_Click" AutomationProperties.Name="Save library to a file"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource Label}" FontSize="14" Text="Save library to a file"/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Titles, pictures, favorites, places and tickets in one file. Your videos and your keys are not in it." Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14">
+                                <DockPanel>
+                                    <Button x:Name="BringIn" DockPanel.Dock="Right" Content="Choose file" Margin="16,0,0,0" VerticalAlignment="Center" Click="BringIn_Click" AutomationProperties.Name="Bring a library in"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource Label}" FontSize="14" Text="Bring a library in"/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Takes the place of the library on this PC, which is kept. EasyFlix finds your folders, also under another drive letter." Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource SectionHeading}" Text="This version" Margin="0,32,0,13"/>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,0" Padding="16,14">
+                                <DockPanel>
+                                    <Button x:Name="Update" DockPanel.Dock="Right" Content="Check for updates" Margin="16,0,0,0" VerticalAlignment="Center" Click="Update_Click"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="Version" Style="{StaticResource Label}" FontSize="14" Text="EasyFlix"/>
+                                        <TextBlock x:Name="UpdateNote" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Note}" Text="Looks at the EasyFlix page on GitHub when you press this, never by itself." Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource Note}" Margin="2,11,0,0"
+                               Text="Title letters: League Gothic, by the League Gothic Project Authors. Handwriting: Nanum Pen Script, by NHN Corporation. Both under the SIL Open Font License."/>
                 </StackPanel>
             </ScrollViewer>
 
