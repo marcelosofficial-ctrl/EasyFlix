@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EasyFlix logo, Pass 1</title>
+<style>
+  :root { --bg:#05060A; --s1:#0B0E14; --s2:#151A23; --line:#263143; --v:#7B6CFF; --c:#35D3FF; --t:#F8FAFF; --t2:#C7D0DD; --m:#8E9AAD; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--t2); font:16px/1.55 system-ui, "Segoe UI", Inter, sans-serif; }
+  main { max-width:1120px; margin:0 auto; padding:40px 24px 80px; }
+  h1 { color:var(--t); font-size:clamp(28px,4vw,44px); line-height:1.08; letter-spacing:-.02em; margin:0 0 8px; }
+  h2 { color:var(--t); font-size:22px; letter-spacing:-.01em; margin:56px 0 14px; }
+  h3 { color:var(--t); font-size:16px; margin:0 0 4px; }
+  p { margin:0 0 12px; max-width:70ch; }
+  .lede { color:var(--m); }
+  img { display:block; max-width:100%; height:auto; border-radius:6px; }
+  .hero { margin:28px 0 10px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .why { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-top:18px; }
+  .card { background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .card p { font-size:14.5px; margin:0; }
+  .row2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; }
+  .alt { background:var(--s1); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .alt .top { display:grid; grid-template-columns:96px 1fr; gap:14px; padding:14px; align-items:center; }
+  .alt .top img { width:96px; }
+  .alt p { font-size:14px; margin:0; }
+  .verdict { font-size:13px; color:var(--m); padding:0 14px 14px; }
+  .win { outline:1px solid var(--c); }
+  .tag { display:inline-block; font:600 11px/1 ui-monospace, "Cascadia Mono", monospace; letter-spacing:.06em; color:var(--bg); background:var(--c); padding:4px 6px; border-radius:3px; margin-left:6px; vertical-align:2px; }
+  ul { margin:0 0 12px; padding-left:20px; } li { margin:4px 0; }
+  .swatches { display:flex; flex-wrap:wrap; gap:10px; }
+  .sw { width:150px; background:var(--s1); border:1px solid var(--line); border-radius:6px; overflow:hidden; font:12px/1.4 ui-monospace, monospace; }
+  .sw i { display:block; height:54px; }
+  .sw span { display:block; padding:6px 8px; }
+  .muted { color:var(--m); font-size:14px; }
+  code { font:13px ui-monospace, "Cascadia Mono", monospace; color:var(--t); }
+</style>
+</head>
+<body>
+<main>
+  <h1>EasyFlix logo, Pass 1</h1>
+  <p class="lede">The new mark is the <strong style="color:var(--t)">E Monogram</strong>: a machined E whose middle arm is a cyan play arrow. Six other directions are kept below for comparison. This is research only. Nothing in the app has changed.</p>
+
+  <div class="hero"><img src="img/hero-dark.png" alt="E Monogram with the EasyFlix wordmark on black"></div>
+
+  <div class="why">
+    <div class="card"><h3>A letter you can own</h3><p>Netflix owns an N and keeps its wordmark separate. A bare play triangle belongs to every media app. An E with a play arrow inside it belongs to EasyFlix.</p></div>
+    <div class="card"><h3>Sleek, not rounded</h3><p>Hard, machined cuts. Cyberpunk 2077's own artists call round, bright shapes "kitsch" and the minimal, sleek style "neomilitarism". The cuts run at 90° to the arrow's edges, so everything comes from one equilateral geometry.</p></div>
+    <div class="card"><h3>One owned colour</h3><p>The mark is white with cyan. Violet steps back to room light. This avoids the violet-to-cyan gradient that reads as generic "AI neon".</p></div>
+    <div class="card"><h3>Built for the intro</h3><p>It can assemble on screen: a light line traces the E, the arrow springs in once (the cute beat), and a colour split flickers on its edges and settles to nothing. Pass 2 designs this.</p></div>
+  </div>
+
+  <h2>Sizes on Windows, dark and light</h2>
+  <p class="muted">The 16 to 24 px sizes use their own bolder drawing, and 32 to 40 px use a medium one, as Windows allows per-size art. All sizes are rendered from vector and were checked by eye at 8× zoom. They have not been seen on a real Windows desktop yet (NOT RUN).</p>
+  <img src="img/size-sheet.png" alt="App icon from 16 to 256 px on dark and light Windows backgrounds">
+
+  <h2>Construction and lockups</h2>
+  <div class="row2">
+    <img src="img/construction.png" alt="Construction grid of the E Monogram">
+    <div>
+      <img src="img/lockup-horizontal.png" alt="Horizontal lockup" style="margin-bottom:12px">
+      <img src="img/lockup-stacked.png" alt="Stacked lockup for the splash" style="margin-bottom:12px">
+      <img src="img/mark-on-light.png" alt="Mark on a light background" style="width:50%">
+    </div>
+  </div>
+  <p class="muted" style="margin-top:12px">The wordmark is drawn from Geist SemiBold (SIL Open Font License), tightened slightly. The only custom detail is the i: its dot is a round cyan light, the one soft shape against all the hard ones.</p>
+
+  <h2>Palette</h2>
+  <div class="swatches">
+    <div class="sw"><i style="background:#05060A"></i><span>#05060A set (bg)</span></div>
+    <div class="sw"><i style="background:#F8FAFF"></i><span>#F8FAFF mark</span></div>
+    <div class="sw"><i style="background:#35D3FF"></i><span>#35D3FF arrow, i dot</span></div>
+    <div class="sw"><i style="background:#7B6CFF"></i><span>#7B6CFF room light</span></div>
+    <div class="sw"><i style="background:#4B3FD6"></i><span>#4B3FD6 arrow on light</span></div>
+    <div class="sw"><i style="background:#FF4FD8"></i><span>#FF4FD8 motion only</span></div>
+  </div>
+
+  <h2>All seven directions</h2>
+  <div class="grid">
+    <div class="alt win"><div class="top"><img src="img/G-e-monogram-icon.png" alt=""><div><h3>G · E Monogram <span class="tag">PICK</span></h3><p>A machined E whose middle arm is a cyan play arrow.</p></div></div><img src="img/G-e-monogram-hero.jpg" alt=""><p class="verdict">The clearest at 16 px and the most brand-like. It reads as a letter first and a player second.</p></div>
+    <div class="alt"><div class="top"><img src="img/A-prism-seam-icon.png" alt=""><div><h3>A · Prism Seam</h3><p>A play triangle split by one slanted cyan and violet seam, like light through a prism.</p></div></div><img src="img/A-prism-seam-hero.jpg" alt=""><p class="verdict">Runner-up. It has the best link to chromatic aberration, but the silhouette is still a generic triangle.</p></div>
+    <div class="alt"><div class="top"><img src="img/F-blade-icon.png" alt=""><div><h3>F · Prism Blade</h3><p>A hybrid: Chamfer's cut corners plus Prism Seam's spectral cut.</p></div></div><img src="img/F-blade-hero.jpg" alt=""><p class="verdict">Sleeker than A, but the cut back corners make a pentagon that reads as a "next" sign.</p></div>
+    <div class="alt"><div class="top"><img src="img/C-blink-icon.png" alt=""><div><h3>C · Blink</h3><p>The play arrow gets one cyan eye and becomes a small creature facing forward.</p></div></div><img src="img/C-blink-hero.jpg" alt=""><p class="verdict">The cutest option. It leans mascot, and a dot inside a triangle is easy to copy.</p></div>
+    <div class="alt"><div class="top"><img src="img/D-chamfer-icon.png" alt=""><div><h3>D · Chamfer</h3><p>A play arrow with machined, cut back corners and one cyan facet.</p></div></div><img src="img/D-chamfer-hero.jpg" alt=""><p class="verdict">Sleek, but the silhouette reads as a house or a road sign at small sizes.</p></div>
+    <div class="alt"><div class="top"><img src="img/E-trail-icon.png" alt=""><div><h3>E · Light Trail</h3><p>A play arrow dragging a violet light trail, after Akira's tail lights.</p></div></div><img src="img/E-trail-hero.jpg" alt=""><p class="verdict">Great as motion and weak as a still: at small sizes it is a plain "forward" arrow. I'm keeping the trail idea for the intro.</p></div>
+    <div class="alt"><div class="top"><img src="img/B-e-stack-icon.png" alt=""><div><h3>B · E-Stack</h3><p>Three bars on a spine: an E, a shelf of films and a play arrow at once.</p></div></div><img src="img/B-e-stack-hero.jpg" alt=""><p class="verdict">The idea led to G, but the drawing reads as a fork or a plug.</p></div>
+    <div class="alt"><div class="top"><img src="img/current-icon.png" alt=""><div><h3>Today's icon</h3><p>A lime film reel on stacked plates. The startup screen shows a different violet play tile.</p></div></div><p class="verdict" style="padding-top:0">The icon and the startup screen don't match, and lime is not in the app's palette. That mismatch is most of why the current brand feels sloppy.</p></div>
+  </div>
+
+  <h2>Open questions for you</h2>
+  <ul>
+    <li>Is the E Monogram the one, or should A (Prism Seam) or C (Blink) come back?</li>
+    <li>Should the wordmark keep a capital F ("EasyFlix") or go all lowercase for a softer tone?</li>
+    <li>Trademark: I have not searched for similar E-and-play marks (UNKNOWN). A quick search is worth doing before the logo goes public.</li>
+  </ul>
+  <p class="muted">Research, sources and all SVG and PNG files are in the EasyFlix repo, on branch <code>research/cyberpunk-identity-2027-01-01</code>, folder <code>research/cyberpunk-identity/</code>.</p>
+</main>
+</body>
+</html>
