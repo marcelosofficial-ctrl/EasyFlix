@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EasyFlix logo, Pass 1</title>
+<title>EasyFlix logo and intro</title>
 <style>
   :root { --bg:#05060A; --s1:#0B0E14; --s2:#151A23; --line:#263143; --v:#7B6CFF; --c:#35D3FF; --t:#F8FAFF; --t2:#C7D0DD; --m:#8E9AAD; }
   * { box-sizing:border-box; }
@@ -34,14 +34,45 @@
   .sw i { display:block; height:54px; }
   .sw span { display:block; padding:6px 8px; }
   .muted { color:var(--m); font-size:14px; }
+  .sb { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+  .sbf { margin:0; background:var(--s1); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .sbf img { border-radius:0; }
+  .sbf figcaption { font-size:13.5px; padding:10px 12px; color:var(--t2); }
+  .sbf b { color:var(--t); font-weight:600; margin-right:4px; }
   code { font:13px ui-monospace, "Cascadia Mono", monospace; color:var(--t); }
 </style>
 </head>
 <body>
 <main>
-  <h1>EasyFlix logo, Pass 1</h1>
-  <p class="lede">The new mark is the <strong style="color:var(--t)">E Monogram</strong>: a machined E whose middle arm is a cyan play arrow. Six other directions are kept below for comparison. This is research only. Nothing in the app has changed.</p>
+  <h1>EasyFlix logo and intro</h1>
+  <p class="lede">Your direction, built: the new logo is a <strong style="color:var(--t)">retro TV firing a play button made of chromatic, glitching rays</strong>. Below it are the intro storyboard and what your Claude Code chat gets. Pass 1's E Monogram and its alternatives are kept further down.</p>
 
+  <div class="hero"><img src="img/tv-hero.png" alt="Retro TV logo with the EasyFlix wordmark"></div>
+
+  <h2>Three TV directions</h2>
+  <div class="grid">
+    <div class="alt win"><div class="top"><img src="img/T2-broadcast-icon.png" alt=""><div><h3>T2 · Broadcast <span class="tag">LOGO</span></h3><p>A minimal steel CRT. Its glass screen shows the play button as split, glitching scan-line rays. One antenna ends in a cyan dot.</p></div></div><p class="verdict">Stays a TV even at 16 px. This becomes the app icon and the startup logo.</p></div>
+    <div class="alt win"><div class="top"><img src="img/T3-breakout-icon.png" alt=""><div><h3>T3 · Breakout <span class="tag">KEY FRAME</span></h3><p>The play button is too big for the screen and bursts through the bezel toward you.</p></div></div><p class="verdict">Too busy for an icon; right for the intro's launch moment and a website hero.</p></div>
+    <div class="alt"><div class="top"><img src="img/T1-glitch-trail-icon.png" alt=""><div><h3>T1 · Glitch Trail</h3><p>Pass 1's Light Trail pushed hard: nine split rays, glitch shifts and fading trails.</p></div></div><p class="verdict">The best motion motif. It becomes the rays the camera flies into.</p></div>
+  </div>
+
+  <h2>Sizes on Windows, dark and light</h2>
+  <p class="muted">16 to 24 px use their own drawing: no antennas, five thick rays. Not yet seen on a real Windows desktop (NOT RUN).</p>
+  <img src="img/tv-size-sheet.png" alt="TV icon from 16 to 256 px">
+
+  <h2>Intro storyboard: "Broadcast Punch", 2.2 s</h2>
+  <p class="muted">These are stills rendered with the same recipes the build will use, over a real EasyFlix screenshot. Your Claude Code chat animates them. Any click skips to the end. Later launches the same day run in about 0.9 s, and with Windows animations off it's a 0.2 s fade.</p>
+  <div class="sb"><figure class="sbf"><img src="img/sb/frame-00-0000ms.jpg" alt="0 ms"><figcaption><b>0 ms</b> Cold open: the TV and wordmark on frame one, screen dim.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-01-0120ms.jpg" alt="120 ms"><figcaption><b>120 ms</b> Power on: a CRT line opens. First colour spike.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-02-0420ms.jpg" alt="420 ms"><figcaption><b>420 ms</b> Charge: play rays light up inside the screen; a steel highlight sweeps.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-03-0580ms.jpg" alt="580 ms"><figcaption><b>580 ms</b> Launch: the play button flies at the camera, with a ghost trail and a 32 px split.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-04-0760ms.jpg" alt="760 ms"><figcaption><b>760 ms</b> Pass-through: its rays fill the frame; row tears.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-05-1050ms.jpg" alt="1,050 ms"><figcaption><b>1,050 ms</b> Zoom into rays: speed lines, one VHS band.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-06-1330ms.jpg" alt="1,330 ms"><figcaption><b>1,330 ms</b> Punch-through: the app shows inside the rays. Input works from here.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-07-1650ms.jpg" alt="1,650 ms"><figcaption><b>1,650 ms</b> Spread: the rays grow past the edges; the app settles.</figcaption></figure><figure class="sbf"><img src="img/sb/frame-08-2200ms.jpg" alt="2,200 ms"><figcaption><b>2,200 ms</b> Handoff: clean app.</figcaption></figure></div>
+
+  <h2>What your Claude Code chat gets</h2>
+  <ul>
+    <li>A build spec: layers, a millisecond timeline, how it plugs into startup without delaying it, skip and reduced motion, cleanup, and 11 acceptance tests, including a flash-safety check.</li>
+    <li>It's XAML and C# only, with no new packages, so it also works without a graphics card.</li>
+    <li>The logo files, a Windows ICO and every shape's numbers in JSON.</li>
+    <li>A paste-ready message: <code>pass-4/MESSAGE-FOR-CLAUDE-CODE.md</code>.</li>
+  </ul>
+
+  <h2 style="margin-top:72px">Pass 1: the E Monogram (kept for comparison)</h2>
   <div class="hero"><img src="img/hero-dark.png" alt="E Monogram with the EasyFlix wordmark on black"></div>
 
   <div class="why">
@@ -90,9 +121,9 @@
 
   <h2>Open questions for you</h2>
   <ul>
-    <li>Is the E Monogram the one, or should A (Prism Seam) or C (Blink) come back?</li>
-    <li>Should the wordmark keep a capital F ("EasyFlix") or go all lowercase for a softer tone?</li>
-    <li>Trademark: I have not searched for similar E-and-play marks (UNKNOWN). A quick search is worth doing before the logo goes public.</li>
+    <li>Is T2 Broadcast the logo, with T3 Breakout as the intro's key frame?</li>
+    <li>A TV with a play button is a common idea, so a trademark search matters before the logo goes public (UNKNOWN).</li>
+    <li>2.2 s or the 1.6 s version can only be judged in a real recording on your PC (NOT RUN).</li>
   </ul>
   <p class="muted">Research, sources and all SVG and PNG files are in the EasyFlix repo, on branch <code>research/cyberpunk-identity-2027-01-01</code>, folder <code>research/cyberpunk-identity/</code>.</p>
 </main>

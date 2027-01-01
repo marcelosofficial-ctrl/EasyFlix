@@ -62,3 +62,9 @@ All links used, by pass. The claims each one supports are tagged in the pass fil
 - https://raw.githubusercontent.com/vercel/geist-font/main/LICENSE.txt
 - https://github.com/google/fonts/tree/main/ofl/geist (Geist font file used for the wordmark outlines)
 - Repo files read: src/EasyFlix.App/Assets/EasyFlix.ico, src/EasyFlix.App/BrowseWindow.xaml (StartupOverlay), docs/DESIGN_DNA.md (main a567b94)
+
+## Passes 2 and 3
+
+Full source lists:
+- pass-2/research-intro.md, section 'Source list'
+- pass-3/research-tools.md, section 'Sources'
