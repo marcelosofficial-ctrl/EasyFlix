@@ -35,13 +35,14 @@ This is the identity for the new logo and intro. The logo still needs the owner'
 - Don't rotate the play.
 - No glitch on the wordmark in stills.
 
-## 2b. Legs and light (round 3)
+## 2b. Legs and light (round 4)
 
-- **Legs:** two skeletal cyberpunk legs replace the stand.
-  - Steel thighs with pistons and graphite shins with rods.
-  - Joint discs with cyan cores, and chamfered feet with magenta toe strips.
-  - Knees bow outward.
-  - Files: `logo/final-crt-legs/`, with the rig in `rig.json` and the six poses in `pose-sheet.png`.
+- **Legs:** two short, pointed crab legs replace the stand, one at each bottom corner.
+  - An armoured graphite arm with a steel spine rises outward to a high knee, with a small steel barb past it.
+  - A steel blade drops from the knee to a sharp point. A magenta light edge runs down its lower part.
+  - The joints are hexagons with cyan cores. Every part is one hard polygon: no pads, pistons or round discs.
+  - The knees fold outward and stay level with or above the hips, which is what reads as a crab.
+  - Files: `logo/final-crt-crab/`, with the rig in `rig.json` and the six poses in `pose-sheet.png`. The round-3 legs are set aside.
   - At 16–24 px, use the leg-free drawing.
 - **Acting:** Pixar-lamp body language: anticipation before a hop, one overshoot on the stand-up and the landing, and a nod. No face, no eyes.
 - **Light:** the screen is the only light source. While the glass is lit it lights the room: bloom, volumetric shafts, a floor pool and a rim on the steel. When the glass is off, everything is dark, including the joint lights.
@@ -60,7 +61,7 @@ This is the identity for the new logo and intro. The logo still needs the owner'
 | `Violet` | `#7B6CFF` | Room light: screen glow, icon top line, intro bloom. Never a fill. |
 | `Violet.Deep` | `#4B3FD6` | Accent on light backgrounds |
 | `Muted` | `#8E9AAD` | Tagline, status line |
-| `Legs` | `#3A4050` / `#20242E` graphite; joints `#35D3FF`; toes `#FF4FD8` | Lights on only while the screen is lit |
+| `Legs` | `#2A2F3B` / `#20242E` graphite and steel; joints `#35D3FF`; blade edge `#FF4FD8` | Lights on only while the screen is lit |
 | `Room light` | on `#9670FF`, flicker `#AAC8FF`, charged `#AF5FFF`, breakout `#C85AF0` | Emitted by the glass |
 
 ## 4. Typography
