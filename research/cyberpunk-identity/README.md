@@ -1,5 +1,7 @@
 # EasyFlix cyberpunk identity and intro: research
 
+**Start with [`00-CONCLUSION.md`](00-CONCLUSION.md): the final logo, palette, the three animations, the key rules and what to read next. The full study is listed below it.**
+
 This is a four-pass research project for a new EasyFlix logo and startup intro. It is research only: nothing here is app code, and no existing app file, asset or doc is changed on this branch.
 
 | Pass | Topic | Status |
@@ -9,6 +11,7 @@ This is a four-pass research project for a new EasyFlix logo and startup intro. 
 | 2 | Intro animation research and the "Broadcast Punch" storyboard | **Done** (`pass-2/`, `storyboard/`) |
 | 3 | Tools, skills, plugins and the AI logo sites | **Done** (`pass-3/`) |
 | 4 | Identity guide and Claude Code handoff | **Done** (`pass-4/`). Updated for round 2 |
+| Round 3 | Robot legs with a skeletal rig; the screen as the only light (room glow only while the glass is lit) | **Done** (`round-3/`, `storyboard-v3/`, `logo/final-crt-legs/`) |
 | Round 2 | The owner's changes: a CRT monitor, a prism play, Netflix-style zoom; OPEN, CLOSE and PLAYER versions | **Done** (`round-2/`, `storyboard-v2/`, `logo/final-crt/`) |
 
 After Pass 1, the owner said "continue onwards, be faster", so Passes 1b–4 ran back to back. The animation is built by the owner's EasyFlix Claude Code chat from `pass-4/CLAUDE-CODE-HANDOFF.md`, not here. `pass-4/MESSAGE-FOR-CLAUDE-CODE.md` is the paste-ready message for that chat.

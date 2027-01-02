@@ -1,0 +1,75 @@
+{
+ "space": "100x100 mark box, y down",
+ "body": {
+  "x": 10,
+  "y": 4,
+  "w": 80,
+  "h": 60
+ },
+ "hips_at_rest": [
+  [
+   30.0,
+   64.0
+  ],
+  [
+   70.0,
+   64.0
+  ]
+ ],
+ "thigh": 14.0,
+ "shin": 15.0,
+ "feet_planted": [
+  [
+   27.0,
+   93.0
+  ],
+  [
+   73.0,
+   93.0
+  ]
+ ],
+ "floor_y": 95.5,
+ "ik": "two-bone: knee = hip + thigh * dir(atan2(foot-hip) -/+ acos((thigh^2 + d^2 - shin^2) / (2*thigh*d))); left knee bows left, right knee bows right",
+ "pose_params": {
+  "crouch": "body down 9*crouch",
+  "lift": "body up (jump)",
+  "tilt": "degrees about body centre",
+  "squash": "body scaleY 1-0.12*s, scaleX 1+0.06*s",
+  "feet_lift": "feet up in the air",
+  "spread": "feet apart"
+ },
+ "poses": {
+  "rest": {
+   "crouch": 0.55
+  },
+  "stand": {
+   "crouch": 0.0
+  },
+  "nod": {
+   "crouch": 0.1,
+   "tilt": -7
+  },
+  "anticipate": {
+   "crouch": 0.95,
+   "squash": 0.5,
+   "spread": 2
+  },
+  "jump": {
+   "crouch": 0.0,
+   "lift": 10,
+   "feet_lift": 4,
+   "tilt": 4
+  },
+  "land": {
+   "crouch": 0.8,
+   "squash": 0.8,
+   "spread": 3
+  }
+ },
+ "lights": {
+  "joint_core": "#35D3FF",
+  "toe_strip": "#FF4FD8",
+  "rule": "joint and toe lights are on only while the screen is lit"
+ },
+ "small_icon": "16-24 px use logo/final-crt/icon-tile-small.svg (no legs)"
+}

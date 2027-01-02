@@ -44,7 +44,7 @@ def prism_play(x0, x1, yt, yb, n=7, gap=0.3, shifts=None, fringe=1.2, prefix='sp
     return defs_spectrum(prefix) + ''.join(fr + body)
 
 
-def crt(x=10, y=12, w=80, h=64, chin=11, led=True, stand=True):
+def crt(x=10, y=12, w=80, h=64, chin=11, led=True, stand=True, glow=True):
     """Front-view CRT monitor: steel housing, deep-set curved glass, a chin with a cyan power LED, a short neck
     and a base. Returns (svg, screen_rect)."""
     r = 5.5
@@ -62,7 +62,8 @@ def crt(x=10, y=12, w=80, h=64, chin=11, led=True, stand=True):
     # a recessed inner bezel gives the glass depth
     parts.append(f'<rect x="{sx - 2.2:.2f}" y="{sy - 2.2:.2f}" width="{sw + 4.4:.2f}" height="{sh + 4.4:.2f}" rx="{sr + 1.8:.2f}" fill="url(#bezelIn)"/>')
     parts.append(f'<rect x="{sx:.2f}" y="{sy:.2f}" width="{sw:.2f}" height="{sh:.2f}" rx="{sr:.2f}" fill="{C["glass"]}"/>')
-    parts.append(f'<rect x="{sx:.2f}" y="{sy:.2f}" width="{sw:.2f}" height="{sh:.2f}" rx="{sr:.2f}" fill="url(#glow)"/>')
+    if glow:   # the glass glows only while the display is on
+        parts.append(f'<rect x="{sx:.2f}" y="{sy:.2f}" width="{sw:.2f}" height="{sh:.2f}" rx="{sr:.2f}" fill="url(#glow)"/>')
     cy = y + h - chin / 2 + 0.6
     parts.append(f'<rect x="{x + 9:.2f}" y="{cy - 0.7:.2f}" width="14" height="1.4" rx="0.7" fill="#7A8396"/>')
     if led:

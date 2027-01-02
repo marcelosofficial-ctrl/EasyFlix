@@ -35,6 +35,17 @@ This is the identity for the new logo and intro. The logo still needs the owner'
 - Don't rotate the play.
 - No glitch on the wordmark in stills.
 
+## 2b. Legs and light (round 3)
+
+- **Legs:** two skeletal cyberpunk legs replace the stand.
+  - Steel thighs with pistons and graphite shins with rods.
+  - Joint discs with cyan cores, and chamfered feet with magenta toe strips.
+  - Knees bow outward.
+  - Files: `logo/final-crt-legs/`, with the rig in `rig.json` and the six poses in `pose-sheet.png`.
+  - At 16–24 px, use the leg-free drawing.
+- **Acting:** Pixar-lamp body language: anticipation before a hop, one overshoot on the stand-up and the landing, and a nod. No face, no eyes.
+- **Light:** the screen is the only light source. While the glass is lit it lights the room: bloom, volumetric shafts, a floor pool and a rim on the steel. When the glass is off, everything is dark, including the joint lights.
+
 ## 3. Colour (HEX)
 
 | Token | HEX | Role |
@@ -49,6 +60,8 @@ This is the identity for the new logo and intro. The logo still needs the owner'
 | `Violet` | `#7B6CFF` | Room light: screen glow, icon top line, intro bloom. Never a fill. |
 | `Violet.Deep` | `#4B3FD6` | Accent on light backgrounds |
 | `Muted` | `#8E9AAD` | Tagline, status line |
+| `Legs` | `#3A4050` / `#20242E` graphite; joints `#35D3FF`; toes `#FF4FD8` | Lights on only while the screen is lit |
+| `Room light` | on `#9670FF`, flicker `#AAC8FF`, charged `#AF5FFF`, breakout `#C85AF0` | Emitted by the glass |
 
 ## 4. Typography
 

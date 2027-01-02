@@ -1,8 +1,8 @@
 # Claude Code handoff: EasyFlix OPEN, CLOSE and PLAYER animations, plus the CRT logo
 
-**Version 2** (round 2, 2027-01-01). It replaces version 1, the TV "Broadcast Punch" spec, which is still in git history at `5fa775a`.
+**Version 3** (round 3, 2027-01-02): robot legs and the screen as the only light source, in section 2b. Version 2 (round 2) was the CRT and prism; version 1, the TV "Broadcast Punch" spec, is in git history at `5fa775a`. Read `../00-CONCLUSION.md` first.
 - **Audience:** the EasyFlix Claude Code chat on the owner's Windows PC.
-- **Sources of truth, in order:** this file, `IDENTITY-GUIDE.md`, `../storyboard-v2/` (frames plus `FRAMES.md` per version), `../logo/final-crt/brand-geometry.json` and `../round-2/ROUND-2-REPORT.md`.
+- **Sources of truth, in order:** this file, `IDENTITY-GUIDE.md`, `../storyboard-v3/open|close` and `../storyboard-v2/player` (frames plus `FRAMES.md`), `../logo/final-crt-legs/rig.json`, `../logo/final-crt/brand-geometry.json`, and `../round-3/` and `../round-2/` reports.
 - You should not need to redo any research.
 - **Tags:** VERIFIED = checked against a source or the repo (main `a567b94`). INFERRED = design decision. NOT RUN = nobody has run it yet.
 
@@ -29,8 +29,8 @@
 
 | Version | Trigger | Length | Storyboard |
 |---|---|---|---|
-| **OPEN** | `BrowseWindow` first render | 1,650 ms when the app is ready by 1,000 ms; otherwise it holds in the ray storm until ready | `storyboard-v2/open/` (10 frames) |
-| **CLOSE** | User closes `BrowseWindow` | 650 ms | `storyboard-v2/close/` (6 frames) |
+| **OPEN** | `BrowseWindow` first render | 1,650 ms when the app is ready by 1,000 ms; otherwise it holds in the ray storm until ready | `storyboard-v3/open/` (11 frames) |
+| **CLOSE** | User closes `BrowseWindow` | 650 ms | `storyboard-v3/close/` (6 frames) |
 | **PLAYER** | Pressing Play in `TitleDetailsWindow` | 380 ms, in parallel with the launch | `storyboard-v2/player/` (4 frames) |
 
 ## 2. Architecture (INFERRED)
@@ -58,6 +58,73 @@
 **Root effect.** `ChannelSplitEffect` goes on the `IntroHost` root. Its two parameters (`Lateral` px, `Radial` %) come from the timeline every frame. Set `Effect = null` whenever both are 0, so there is no shader cost at rest.
 
 **One clock.** `CompositionTarget.Rendering` plus a `Stopwatch`. The event can fire more than once per frame (VERIFIED), so skip a tick when `RenderingEventArgs.RenderingTime` hasn't changed. Unsubscribe at the end.
+
+## 2b. Round 3: legs and the screen as the only light (INFERRED)
+
+### Legs (`logo/final-crt-legs/rig.json`)
+- **Rig.** The housing is a `Canvas` with the monitor drawing. Under it are two legs, each with three parts as separate elements: thigh (steel bar + piston), shin (graphite bar + rod) and foot (chamfered pad + magenta toe strip). Joints are discs with cyan cores.
+- **Solve.** Each frame, solve **two-bone IK** (formula in `rig.json`, thigh 14, shin 15 in mark units), so the feet stay planted while the body moves.
+  - Hips follow the body's transform (crouch, lift, tilt, squash).
+  - Knees bow outward: left knee to the left, right knee to the right.
+  - Place each bone with a `RotateTransform` + `TranslateTransform`.
+  - Add a unit test that bones keep their length.
+- **Poses** (`rig.json` → `poses`, drawn in `pose-sheet.png`):
+
+| Pose | Values |
+|---|---|
+| rest | crouch 0.55 |
+| stand | crouch 0 |
+| nod | crouch 0.1, tilt −7° |
+| anticipate | crouch 0.95, squash 0.5, spread 2 |
+| jump | lift 10, feet lift 4, tilt +5° |
+| land | crouch 0.8, squash 0.8, spread 3 |
+
+- **Acting on the OPEN timeline:**
+
+| ms | Legs |
+|---|---|
+| 0–80 | rest |
+| 80–300 | On each flicker ON step, crouch −0.05 for 2 frames (a twitch) |
+| 300–420 | rest → stand on a spring (bounce 0.2, about 180 ms) |
+| 380–520 | nod tilt 0 → −6° → 0 (ease-in-out) |
+| 460–600 | stand → anticipate (ease-in) |
+| 600–700 | anticipate → jump (ease-out); the play fires at 630 |
+| 700–820 | The body keeps its jump pose while it recoils and fades with the camera move (section 4) |
+
+- **Acting on CLOSE:**
+
+| ms | Legs |
+|---|---|
+| 330–450 | jump → land with the squash; land → rest on a spring |
+| 450–520 | nod +4° and back |
+| 560 | Joint and toe lights off, after the screen |
+
+- **Reduced motion:** the stand pose, still.
+- **PLAYER:** no legs (the monitor is not on screen).
+
+### The screen is the only light
+- **One value drives everything.** Add `ScreenBrightness` (0–1) to `IntroSample`. It drives, in the same frame:
+  - the glass (flicker rect opacity and prism line opacity);
+  - the **room light**;
+  - the LED, joint and toe lights.
+  When it is 0 (every flicker OFF step, the off state, after switch-off), the room light and the joint lights are 0 too. This is the owner's "acts like a real display". Add a test that light = 0 whenever brightness = 0.
+- **Room light layers**, all behind `Monitor` and above `Plate`, textures in `logo/final-crt-legs/light/`:
+  - `Bloom`: a `Rectangle` filled with the light colour, `OpacityMask = ImageBrush(bloom.png)`, centred on the glass, about 3.5× the glass width. It follows the body's position and tilt.
+  - `Shafts`: the same approach with `shafts.png`, about 4× the glass width, rotating slowly (10°/s) for life, at 40% of the brightness.
+  - `FloorPool`: `floor-pool.png`, stretched under the feet, with a fixed Y on the floor line.
+  - `Rim`: the same light colour at 30% over the housing and legs, as a second copy of the drawings with `Opacity` bound to brightness. This is the light catching the steel.
+- **Light colour** (from the timeline):
+
+| State | Colour |
+|---|---|
+| Flicker | `#AAC8FF` |
+| On | `#9670FF` |
+| Charged | `#AF5FFF` |
+| Breakout | `#C85AF0` |
+
+- **Cost:** textures scale on the GPU; set `RenderOptions.BitmapScalingMode=Linear` on them. No `BlurEffect` on the window. Cache `Bloom` and `Shafts` (`BitmapCache`).
+- **Flash budget:** the flicker now lights the room, so it counts as a large-area flash. Keep the flicker ON steps to **at most 3 in any 1 s**. The pattern in section 4 has two ON steps (80 and 190 ms) and then a smooth 150 ms ramp. With the breakout spike at 630 ms, that makes exactly 3 flashes in the first second. Don't add more, and keep the overwhelm (1,000–1,200) out of that second. Don't run the room light above 0.6 during the flicker.
+- **Storyboard:** `storyboard-v3/open` frames 01 (flicker ON, room lit) and 02 (flicker OFF, room black) show the rule.
 
 ## 3. OPEN: lifecycle and readiness (INFERRED, follows the owner's "distraction while loading")
 
@@ -97,7 +164,7 @@ Split values are in px at 1080p; scale them by window height / 1080. Curves: `ea
 | ms | What | Curve | Split (lateral / radial) |
 |---|---|---|---|
 | 0 | Monitor OFF (glass dark, faint violet glow 20%), wordmark 90% | — | 0 |
-| 80–300 | **Flicker on**, inside the glass only. `ScreenFx` opacity pattern 0 → 0.5 → 0.1 → 0.6 → 0.2 (steps at 80/120/170/210/260), a 6%-high bright bar rolling top → bottom, power LED on at 80 | steps | 5 px, spike at 120–170; bars 2 and 5 shift ±2 units |
+| 80–300 | **Flicker on**, inside the glass. `ScreenBrightness` steps: ON 0.6 at 80–150, OFF 0 at 150–190, ON 0.7 at 190–230, OFF 0 at 230–270, then a **smooth ramp** 0 → 1 over 270–420, which is not a flash. A 6%-high bright bar rolls top → bottom while ON. The power LED follows brightness | steps | 5 px, spike at 80–130; bars 2 and 5 shift ±2 units |
 | 260–420 | Glass settles to `#07080E` with violet glow 45% | ease-out | 3 |
 | 300–460 | **Light draws in**: `PlayLines` clip width 0 → 100%, left to right (Netflix draws its N in) | ease-out | 3 |
 | 460–600 | **Charged**: bloom behind the screen 0 → 70%, split builds | ease-in | 8 |
@@ -179,7 +246,9 @@ Check each on the owner's PC and report it as pass, fail or NOT RUN.
    - split = 0 at each end;
    - HOLD has no spikes;
    - the compressed OPEN ≈ 930 ms;
-   - the reduced mode has no motion.
+   - the reduced mode has no motion;
+   - bones keep their length in every pose;
+   - room light = 0 whenever screen brightness = 0.
 2. **OPEN look:** record 1080p60. Extract frames at each `storyboard-v2/open/FRAMES.md` time with FFmpeg and put them side by side with the storyboard.
 3. **Loading:**
    - With a fast catalog: usable ≤ 1,450 ms after launch, and the app is never revealed before `InitializeAsync` completes.
@@ -192,11 +261,11 @@ Check each on the owner's PC and report it as pass, fail or NOT RUN.
 9. **DPI and size:** correct at 100%, 125%, 150% and 200%, on a second monitor, and when resized mid-animation.
 10. **Software rendering:** with `RenderOptions.ProcessRenderMode = SoftwareOnly` in a debug switch, all three still render correctly, if slower.
 
-## 8. Logo rollout (after the owner has seen `logo/final-crt/` once more)
+## 8. Logo rollout (after the owner has seen `logo/final-crt-legs/` once more)
 
 | Where | Change |
 |---|---|
-| `src/EasyFlix.App/Assets/EasyFlix.ico` | Replace with `logo/final-crt/EasyFlix-CRT.ico`, keeping the name. `ApplicationIcon` points to it (VERIFIED). Check the desktop, taskbar and Alt-Tab on his PC. |
+| `src/EasyFlix.App/Assets/EasyFlix.ico` | Replace with `logo/final-crt-legs/EasyFlix-CRT-Legs.ico` (leg-free drawing at 16–24 px), keeping the name. `ApplicationIcon` points to it (VERIFIED). Check the desktop, taskbar and Alt-Tab on his PC. |
 | `src/EasyFlix.App/Assets/EasyFlix.png` | Replace with `icon-256.png` after `grep -rn EasyFlix.png src`. |
 | In-app logo uses | `grep -rn "EasyFlix" src --include=*.xaml` |
 | Installer (`src/EasyFlix.Setup`) | Check for its own icon or banner. |
