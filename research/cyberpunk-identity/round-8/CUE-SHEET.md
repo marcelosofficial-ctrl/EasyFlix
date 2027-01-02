@@ -20,10 +20,11 @@ This is everything the EasyFlix Claude Code chat needs to build its own opening 
 | 460 | The beam leaves the whole glass and EASYFLIX scans onto the floor, far to near (120 ms). |  |
 | 580 | The prism play lines draw in on the glass (100 ms). The TV holds still. |  |
 | 700 | Charged: everything swells toward violet. |  |
-| 760 | Breakout: the glass cracks and the play jumps out of it, throwing shards outward. The TV kicks back, the antenna whips, the beam dies, the title tears like a broken projector. | glass-break + electric-burst |
-| 800 | The dive: the play grows toward the camera. Its lines are windows: through them you see the storm, and then the app behind. | light-swell + dive-wind |
-| 1000 | Gate: if the app is still loading, hold here, lines filling the screen, the storm drifting inside them. | hold-loop while holding |
-| 1000 | When ready: the app shows through the lines (120 ms), then the gaps close (140 ms). |  |
+| 760 | Breakout: the glass cracks and the play jumps out of it, throwing shards outward. The TV kicks back, the antenna whips, the beam dies, the title tears like a broken projector. | electric-burst |
+| 800 | The play zooms toward the viewer and past the camera. As it passes, its light lines stream outward and engulf the whole screen; inside its bars you glimpse what is behind. | light-swell + dive-wind |
+| 900 | The play has passed: the viewer is surrounded by light lines rushing past. |  |
+| 1000 | Gate: if the app is still loading, hold here, surrounded by the drifting light lines (no flashes). | hold-loop while holding |
+| 1000 | When ready: the light lines part and thin out, and the app is there behind them (120 ms, then 140 ms to clean). |  |
 | 1260 | Usable. |  |
 | 1360 | Clean. |  |
 
@@ -39,27 +40,27 @@ This is everything the EasyFlix Claude Code chat needs to build its own opening 
 
 - TV: still, except a 1.2 degree shudder on each flicker; at 760 it kicks back 4 degrees and drops 1.4 units, settling on a damped spring (3 Hz), while it fades by 900.
 - Antenna: whips up 16 degrees at 760 and swings back past its rest on a damped spring (5 Hz); the red light rides on its tip.
-- Play: jumps out of the glass at 760 (scale 1 to 1.5 and up 2% in 60 ms), then grows to about 14x by 1000, centred on its centroid.
+- Play: jumps out of the glass at 760 (scale 1 to 1.5 in 60 ms), then accelerates toward the viewer (exponential scale, about 40x by 900) and passes the camera: it is not a camera dropped into a window, the play flies past us.
+- Light lines: from 820 radial spectrum streaks start at the play and rush outward past the frame edges (scale 0.6 to 3), engulfing the whole screen by 900; the storm fills the space behind them.
 - Shards: 28 triangles from the glass, each launched outward from the glass centre with its own speed and spin, toward the camera, with a little gravity; they fade by 1,000.
 - Title 760-860: torn slices slip sideways, the frame is knocked and skewed, prism colours split, then it fades.
 
-## The window into the app
+## The zoom past the camera, and the window into the app
 
-- The play's 7 bars are a **mask**. After the breakout, the bars grow toward the camera and become windows.
-- Through the windows you see the colour storm while the app is still loading, and the app itself once it is ready, as if the app is inside the lines.
-- The bars' own colours and their cyan and magenta fringes fade as they grow, so the lines turn from light into glass. Then the gaps between them close and the app fills the screen.
-- In WPF: an `OpacityMask` built from the 7 bar polygons (`construction.json` → `bars`), with a `ScaleTransform` about the centroid, over the storm and the app. On the web: `mask-image` with the same polygons.
+- After the breakout, the play flies toward the viewer and **past the camera**: it accelerates (exponential scale, about 40x by 900 ms) rather than the camera dropping into it.
+- As it passes, its **light lines engulf the whole screen**: radial spectrum streaks start at the play and rush outward past the frame edges, with the colour storm behind them.
+- The play's 7 bars are also a **mask**. While it flies past, you glimpse the app through them, as if the app is inside the lines. After it has passed, the viewer is surrounded by light lines until the app is ready. Then the lines part and thin out, and the app is there.
+- In WPF: an `OpacityMask` built from the 7 bar polygons (`construction.json` → `bars`), with a `ScaleTransform` about the centroid, plus a cached streak layer scaled about the same point. On the web: `mask-image` and transforms.
 
 ## Sound (optional)
 
-- off; a setting "Opening sound" turns it on. Never with reduced motion. All sounds are synthesised from scratch (`tools/make_r7.py`); replace them only with CC0 or self-made ones. Never use the PlayStation 2 sound or anything close to it.
+- off; a setting "Opening sound" turns it on. Never with reduced motion. All sounds are synthesised from scratch (`tools/make_r7.py`); replace them only with CC0 or self-made ones. Never use the PlayStation 2 sound or anything close to it. No glass-break sound (the owner removed it).
 
 | ms | File | Gain | What |
 |---|---|---|---|
 | 0 | `crt-cold-start.wav` | 0.8 | relay thunk, degauss hum, flyback whine |
 | 80 | `flicker-buzz.wav` | 0.6 | old-bulb buzz, flicker 1 |
 | 260 | `flicker-buzz.wav` | 0.6 | old-bulb buzz, flicker 2 |
-| 755 | `glass-break.wav` | 0.9 | the glass breaks |
 | 760 | `electric-burst.wav` | 0.8 | electric explosion |
 | 800 | `light-swell.wav` | 0.7 | original console-style swell as the lines pass |
 | 800 | `dive-wind.wav` | 0.6 | wind rush during the dive |

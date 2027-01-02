@@ -49,17 +49,19 @@ CUES = {
         [460, 'The beam leaves the whole glass and EASYFLIX scans onto the floor, far to near (120 ms).', ''],
         [580, 'The prism play lines draw in on the glass (100 ms). The TV holds still.', ''],
         [700, 'Charged: everything swells toward violet.', ''],
-        [760, 'Breakout: the glass cracks and the play jumps out of it, throwing shards outward. The TV kicks back, the antenna whips, the beam dies, the title tears like a broken projector.', 'glass-break + electric-burst'],
-        [800, 'The dive: the play grows toward the camera. Its lines are windows: through them you see the storm, and then the app behind.', 'light-swell + dive-wind'],
-        [1000, 'Gate: if the app is still loading, hold here, lines filling the screen, the storm drifting inside them.', 'hold-loop while holding'],
-        [1000, 'When ready: the app shows through the lines (120 ms), then the gaps close (140 ms).', ''],
+        [760, 'Breakout: the glass cracks and the play jumps out of it, throwing shards outward. The TV kicks back, the antenna whips, the beam dies, the title tears like a broken projector.', 'electric-burst'],
+        [800, 'The play zooms toward the viewer and past the camera. As it passes, its light lines stream outward and engulf the whole screen; inside its bars you glimpse what is behind.', 'light-swell + dive-wind'],
+        [900, 'The play has passed: the viewer is surrounded by light lines rushing past.', ''],
+        [1000, 'Gate: if the app is still loading, hold here, surrounded by the drifting light lines (no flashes).', 'hold-loop while holding'],
+        [1000, 'When ready: the light lines part and thin out, and the app is there behind them (120 ms, then 140 ms to clean).', ''],
         [1260, 'Usable.', ''],
         [1360, 'Clean.', ''],
     ],
     'motion': [
         'TV: still, except a 1.2 degree shudder on each flicker; at 760 it kicks back 4 degrees and drops 1.4 units, settling on a damped spring (3 Hz), while it fades by 900.',
         'Antenna: whips up 16 degrees at 760 and swings back past its rest on a damped spring (5 Hz); the red light rides on its tip.',
-        'Play: jumps out of the glass at 760 (scale 1 to 1.5 and up 2% in 60 ms), then grows to about 14x by 1000, centred on its centroid.',
+        'Play: jumps out of the glass at 760 (scale 1 to 1.5 in 60 ms), then accelerates toward the viewer (exponential scale, about 40x by 900) and passes the camera: it is not a camera dropped into a window, the play flies past us.',
+        'Light lines: from 820 radial spectrum streaks start at the play and rush outward past the frame edges (scale 0.6 to 3), engulfing the whole screen by 900; the storm fills the space behind them.',
         'Shards: 28 triangles from the glass, each launched outward from the glass centre with its own speed and spin, toward the camera, with a little gravity; they fade by 1,000.',
         'Title 760-860: torn slices slip sideways, the frame is knocked and skewed, prism colours split, then it fades.',
     ],
@@ -69,7 +71,6 @@ CUES = {
             {'t': 0, 'file': 'crt-cold-start.wav', 'gain': 0.8, 'what': 'relay thunk, degauss hum, flyback whine'},
             {'t': 80, 'file': 'flicker-buzz.wav', 'gain': 0.6, 'what': 'old-bulb buzz, flicker 1'},
             {'t': 260, 'file': 'flicker-buzz.wav', 'gain': 0.6, 'what': 'old-bulb buzz, flicker 2'},
-            {'t': 755, 'file': 'glass-break.wav', 'gain': 0.9, 'what': 'the glass breaks'},
             {'t': 760, 'file': 'electric-burst.wav', 'gain': 0.8, 'what': 'electric explosion'},
             {'t': 800, 'file': 'light-swell.wav', 'gain': 0.7, 'what': 'original console-style swell as the lines pass'},
             {'t': 800, 'file': 'dive-wind.wav', 'gain': 0.6, 'what': 'wind rush during the dive'},
@@ -78,7 +79,7 @@ CUES = {
     },
     'px': {},
     'layers': ['antenna-glow.jpg', 'antenna.png', 'tv-off.png', 'tv-flicker.png', 'tv-on.png', 'room.jpg', 'beam.jpg',
-               'title.jpg', 'play.png', 'play-mask.png', 'crack.png', 'title-broken-1.jpg', 'title-broken-2.jpg', 'storm.jpg', 'app.jpg'],
+               'title.jpg', 'play.png', 'play-mask.png', 'crack.png', 'title-broken-1.jpg', 'title-broken-2.jpg', 'storm.jpg', 'streaks.jpg', 'app.jpg'],
 }
 
 
@@ -118,6 +119,19 @@ def build_layers():
     storm = V.open_frames()
     save(storm[6][3], 'storm.jpg')         # the ray storm
     save(storm[-1][3], 'app.jpg')          # the app, clean
+    import numpy as np, random as rr
+    r = rr.Random(21)                       # radial light lines rushing past the camera
+    im = Image.new('RGB', (W, H)); d = ImageDraw.Draw(im)
+    cx, cy = G.to_px(G.CX, G.CY)
+    spec = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in G.SPEC]
+    for i in range(420):
+        a = r.uniform(0, 2 * math.pi); r0 = r.uniform(60, 520); r1 = r0 + r.uniform(220, 1400)
+        col = spec[r.randrange(len(spec))]
+        d.line([(cx + math.cos(a) * r0, cy + math.sin(a) * r0), (cx + math.cos(a) * r1, cy + math.sin(a) * r1)], fill=col, width=r.choice((1, 2, 2, 3, 5)))
+    im = Image.blend(im, im.filter(ImageFilter.GaussianBlur(3)), 0.5)
+    yy, xx = np.mgrid[0:H, 0:W]
+    fade = np.clip((np.hypot(xx - cx, yy - cy) - 40) / 260, 0, 1)[:, :, None]     # dark hole where the play was
+    save(Image.fromarray((np.asarray(im, float) * fade).astype('uint8')), 'streaks.jpg')
     q = [P.project(p) for p in P.title_corners()]
     cx, cy = G.to_px(G.CX, G.CY)
     tri = [G.to_px(*p) for p in G.play_points()]
@@ -165,16 +179,16 @@ This is everything the EasyFlix Claude Code chat needs to build its own opening 
 
 """ + '\n'.join(f'- {m}' for m in c['motion']) + f"""
 
-## The window into the app
+## The zoom past the camera, and the window into the app
 
-- The play's 7 bars are a **mask**. After the breakout, the bars grow toward the camera and become windows.
-- Through the windows you see the colour storm while the app is still loading, and the app itself once it is ready, as if the app is inside the lines.
-- The bars' own colours and their cyan and magenta fringes fade as they grow, so the lines turn from light into glass. Then the gaps between them close and the app fills the screen.
-- In WPF: an `OpacityMask` built from the 7 bar polygons (`construction.json` → `bars`), with a `ScaleTransform` about the centroid, over the storm and the app. On the web: `mask-image` with the same polygons.
+- After the breakout, the play flies toward the viewer and **past the camera**: it accelerates (exponential scale, about 40x by 900 ms) rather than the camera dropping into it.
+- As it passes, its **light lines engulf the whole screen**: radial spectrum streaks start at the play and rush outward past the frame edges, with the colour storm behind them.
+- The play's 7 bars are also a **mask**. While it flies past, you glimpse the app through them, as if the app is inside the lines. After it has passed, the viewer is surrounded by light lines until the app is ready. Then the lines part and thin out, and the app is there.
+- In WPF: an `OpacityMask` built from the 7 bar polygons (`construction.json` → `bars`), with a `ScaleTransform` about the centroid, plus a cached streak layer scaled about the same point. On the web: `mask-image` and transforms.
 
 ## Sound (optional)
 
-- {c['sound']['default']}. All sounds are synthesised from scratch (`tools/make_r7.py`); replace them only with CC0 or self-made ones. Never use the PlayStation 2 sound or anything close to it.
+- {c['sound']['default']}. All sounds are synthesised from scratch (`tools/make_r7.py`); replace them only with CC0 or self-made ones. Never use the PlayStation 2 sound or anything close to it. No glass-break sound (the owner removed it).
 
 | ms | File | Gain | What |
 |---|---|---|---|
@@ -197,7 +211,8 @@ L.beam = mk('beam.jpg', 1); L.title = mk('title.jpg', 1);
 L.b1 = mk('title-broken-1.jpg', 1); L.b2 = mk('title-broken-2.jpg', 1);
 const win = document.createElement('div'); win.id = 'win'; stage.appendChild(win);
 L.storm = mk('storm.jpg', 0, win); L.appIn = mk('app.jpg', 0, win);
-L.fly = mk('play.png');                       // the coloured bars that jump out and fade into windows
+L.streak = mk('streaks.jpg', 1);
+L.fly = mk('play.png');                       // the coloured bars that jump out and fly past the camera
 L.app = mk('app.jpg');
 const sh = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 sh.setAttribute('width', 1600); sh.setAttribute('height', 900); sh.style.position = 'absolute'; sh.style.left = 0; sh.style.top = 0; sh.style.pointerEvents = 'none';
@@ -249,17 +264,22 @@ function frame(t, ready) {
     const o = t >= a && t < b ? 1 - (t - a) / (b - a) * 0.5 : 0;
     set(id, el, o, o ? `translate(${(rnd() - .5) * 26}px, ${(rnd() - .5) * 8}px)` : 'none');
   }
-  // the play jumps out of the glass and grows into windows
-  const s = t < 760 ? 1 : 1 + 0.5 * clamp((t - 760) / 60) + 13 * Math.pow(clamp((t - 800) / 200), 2.2);
-  const lift = t < 760 ? 0 : -18 * clamp((t - 760) / 60) * (1 - clamp((t - 800) / 200));
+  // the play jumps out of the glass, then flies toward us and past the camera; its light lines engulf the screen
+  const s = t < 760 ? 1 : 1 + 0.5 * clamp((t - 760) / 60) + (Math.exp(3.7 * clamp((t - 800) / 100)) - 1);
+  const lift = t < 760 ? 0 : -18 * clamp((t - 760) / 60) * (1 - clamp((t - 800) / 60));
   const org = `${ccx}px ${ccy}px`;
-  L.fly.style.transformOrigin = org; win.style.transformOrigin = org;
-  set('fly', L.fly, t >= 760 && t < 1000 ? clamp(1 - (t - 820) / 180) : 0, `translateY(${lift}px) scale(${s})`);
-  set('win', win, t >= 760 ? 1 : 0, `translateY(${lift}px) scale(${s})`);
-  for (const el of [L.storm, L.appIn]) { el.style.transformOrigin = org; el.style.transform = `scale(${1 / s}) translateY(${-lift}px)`; }
+  L.fly.style.transformOrigin = org; win.style.transformOrigin = org; L.streak.style.transformOrigin = org; L.storm.style.transformOrigin = org;
+  const passing = t >= 760 && t < 920;
+  set('fly', L.fly, passing ? clamp(1 - (t - 860) / 50) : 0, `translateY(${lift}px) scale(${s})`);
+  set('win', win, passing ? clamp(1 - (t - 870) / 40) : 0, `translateY(${lift}px) scale(${s})`);
+  for (const el of [L.appIn]) { el.style.transformOrigin = org; el.style.transform = `scale(${1 / s}) translateY(${-lift}px)`; }
+  set('appIn', L.appIn, passing ? 1 : 0);
+  const eng = t < 820 ? 0 : clamp((t - 820) / 80);
+  const hold = t >= 900 && t < 1000;
+  set('streak', L.streak, t < 820 ? 0 : eng * (t < 1120 ? 1 : clamp(1 - (t - 1120) / 120)), `scale(${0.6 + 2.4 * clamp((t - 820) / 280)}) rotate(${(t - 820) * 0.004}deg)`);
+  set('storm', L.storm, t < 820 ? 0 : eng * (t < 1000 ? 1 : clamp(1 - (t - 1000) / 160)), `scale(${1.6 - 0.5 * clamp((t - 820) / 300)})`);
   const appIn = ready === undefined ? clamp((t - 1000) / 120) : ready;
-  set('storm', L.storm, t >= 760 ? 1 : 0); set('appIn', L.appIn, t >= 760 ? appIn : 0);
-  set('app', L.app, clamp((t - 1120) / 140));
+  set('app', L.app, t < 1000 ? 0 : appIn, `scale(${1.02 - 0.02 * clamp((t - 1120) / 140)})`);
   const st = (t - 760) / 1000;
   for (const d of shards) {
     const on = t >= 760 && t < 1000;
@@ -374,7 +394,7 @@ for (let t = 0; t <= C.end_ms; t++) {
   const O = frame.frame(t);
   const steady = t >= C.light_on_ms && t < 760;
   if (!steady) for (const k of screenLit) assert.equal(O[k], 0, `${k} must be dark at ${t} ms`);
-  if (t < 760) for (const k of ['b1', 'b2', 'fly', 'win', 'app', 'shards', 'crack']) assert.equal(O[k] || 0, 0, `${k} must not show before the breakout, ${t} ms`);
+  if (t < 760) for (const k of ['b1', 'b2', 'fly', 'win', 'app', 'shards', 'crack', 'streak', 'storm']) assert.equal(O[k] || 0, 0, `${k} must not show before the breakout, ${t} ms`);
   if (t < 900) assert.equal(O.ant, 1, `the antenna light stays on, ${t} ms`);
   if (t < 900) assert.equal(O.glow, 1, `the antenna glow stays on, ${t} ms`);
   checked++;

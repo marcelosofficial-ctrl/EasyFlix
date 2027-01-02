@@ -27,7 +27,7 @@
   - the beam is a soft, wide glow from the whole glass, with **no drawn lines**.
 - **Length:** a warm start is ready in about 1.0 to 1.2 s (measured, `round-7/ROUND-7-REPORT.md`). Fit the opening to that: the app appears at about 1.2 s and is usable at 1.3 s. Hold in the storm only while the app is still loading, as on a cold first start. **Never make startup slower**: measure the start with and without your opening and report both.
 - **Sound, as a setting, off by default:**
-  - the cues are CRT cold start, bulb buzz, glass break with an electric burst, a swell while the light lines pass, and a wind rush during the dive;
+  - the cues are CRT cold start, bulb buzz, an electric burst (no glass-break sound), a swell while the light lines pass, and a wind rush during the dive;
   - our seven synthesised placeholders are in `prototype/sound/`, free to use or replace;
   - don't use the PlayStation 2 sound or anything close to it;
   - only use CC0 or self-made sounds, and note each source;

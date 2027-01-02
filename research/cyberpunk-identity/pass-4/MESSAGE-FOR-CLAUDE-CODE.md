@@ -8,9 +8,9 @@ What I want:
 - Then the screen lights the room, and EASYFLIX is projected from the whole screen, edge to edge, onto the floor in front of it: a soft, wide glow with no lines, vintage, with lots of chromatic aberration.
 - The play button bursts out of the TV's glass itself, throwing shards outward. I want natural movement here: the TV kicks back, the antenna whips, and the shards carry their momentum. The title glitches like a broken projector, with prism colours, and only then; never at the start.
 - The play's lines are windows: as they fly toward the camera you see the app behind them, as if the app is inside the lines.
-- The camera dives into those lines like the Netflix N, and the app fills the screen.
+- The camera is not dropped into the play button: the play button zooms toward us and past the camera, and its light lines engulf the whole screen. Then the app is there behind them.
 - It must be as short as the app's real start: a warm start is ready in about 1.0 to 1.2 s, so the app is usable at about 1.26 s. Never make startup slower.
-- Sound is a setting, off by default. The cues: a CRT cold start, a bulb buzz, a glass break with an electric explosion, a swell while the lines pass, and wind during the dive. Don't use the PlayStation 2 sound or anything close to it. Only use CC0 or self-made sounds; the placeholders in `prototype/sound/` are free to use or replace.
+- Sound is a setting, off by default. The cues: a CRT cold start, a bulb buzz, an electric explosion (no glass-break sound), a swell while the lines pass, and wind during the dive. Don't use the PlayStation 2 sound or anything close to it. Only use CC0 or self-made sounds; the placeholders in `prototype/sound/` are free to use or replace.
 - There's also a quick close, a quick Play version, and the same opening in the browser for movie-night room links.
 
 Read next (these three have everything for the current choices):

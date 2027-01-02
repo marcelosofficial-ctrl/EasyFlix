@@ -29,7 +29,7 @@ Updated 2027-01-02. This is the result of the whole study. The study itself is l
 - **The beam has no lines**: a soft, wide glow from the whole glass down to EASYFLIX on the floor.
 - **No light at all** while the TV is off or flickering. Only the glass flickers; the room, beam, title and stand lights come on when it catches.
 - **Length fitted to the real start:** a warm start is ready in about 1.0 to 1.2 s (measured), so the app appears at about 1.2 s and works at 1.3 s. A cold first start (about 3 s) holds in the storm until ready.
-- **Sound is optional** (a setting): CRT cold start, bulb buzz, glass break, electric burst, an original console-style swell (not the PlayStation sound) and a wind rush.
+- **Sound is optional** (a setting): CRT cold start, bulb buzz, electric burst (no glass-break sound: the owner removed it), an original console-style swell (not the PlayStation sound) and a wind rush.
 - **Playable concept:** `prototype/index.html` (with and without sound). **Script:** `round-7/CUE-SHEET.md`.
 - **Next:** the EasyFlix Claude Code chat makes its own version from this reference, and the owner compares both and picks one.
 

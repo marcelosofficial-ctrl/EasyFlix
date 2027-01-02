@@ -16,7 +16,7 @@ for (let t = 0; t <= C.end_ms; t++) {
   const O = frame.frame(t);
   const steady = t >= C.light_on_ms && t < 760;
   if (!steady) for (const k of screenLit) assert.equal(O[k], 0, `${k} must be dark at ${t} ms`);
-  if (t < 760) for (const k of ['b1', 'b2', 'fly', 'win', 'app', 'shards', 'crack']) assert.equal(O[k] || 0, 0, `${k} must not show before the breakout, ${t} ms`);
+  if (t < 760) for (const k of ['b1', 'b2', 'fly', 'win', 'app', 'shards', 'crack', 'streak', 'storm']) assert.equal(O[k] || 0, 0, `${k} must not show before the breakout, ${t} ms`);
   if (t < 900) assert.equal(O.ant, 1, `the antenna light stays on, ${t} ms`);
   if (t < 900) assert.equal(O.glow, 1, `the antenna glow stays on, ${t} ms`);
   checked++;

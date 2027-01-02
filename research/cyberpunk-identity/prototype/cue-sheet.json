@@ -130,21 +130,26 @@
   [
    760,
    "Breakout: the glass cracks and the play jumps out of it, throwing shards outward. The TV kicks back, the antenna whips, the beam dies, the title tears like a broken projector.",
-   "glass-break + electric-burst"
+   "electric-burst"
   ],
   [
    800,
-   "The dive: the play grows toward the camera. Its lines are windows: through them you see the storm, and then the app behind.",
+   "The play zooms toward the viewer and past the camera. As it passes, its light lines stream outward and engulf the whole screen; inside its bars you glimpse what is behind.",
    "light-swell + dive-wind"
   ],
   [
+   900,
+   "The play has passed: the viewer is surrounded by light lines rushing past.",
+   ""
+  ],
+  [
    1000,
-   "Gate: if the app is still loading, hold here, lines filling the screen, the storm drifting inside them.",
+   "Gate: if the app is still loading, hold here, surrounded by the drifting light lines (no flashes).",
    "hold-loop while holding"
   ],
   [
    1000,
-   "When ready: the app shows through the lines (120 ms), then the gaps close (140 ms).",
+   "When ready: the light lines part and thin out, and the app is there behind them (120 ms, then 140 ms to clean).",
    ""
   ],
   [
@@ -161,7 +166,8 @@
  "motion": [
   "TV: still, except a 1.2 degree shudder on each flicker; at 760 it kicks back 4 degrees and drops 1.4 units, settling on a damped spring (3 Hz), while it fades by 900.",
   "Antenna: whips up 16 degrees at 760 and swings back past its rest on a damped spring (5 Hz); the red light rides on its tip.",
-  "Play: jumps out of the glass at 760 (scale 1 to 1.5 and up 2% in 60 ms), then grows to about 14x by 1000, centred on its centroid.",
+  "Play: jumps out of the glass at 760 (scale 1 to 1.5 in 60 ms), then accelerates toward the viewer (exponential scale, about 40x by 900) and passes the camera: it is not a camera dropped into a window, the play flies past us.",
+  "Light lines: from 820 radial spectrum streaks start at the play and rush outward past the frame edges (scale 0.6 to 3), engulfing the whole screen by 900; the storm fills the space behind them.",
   "Shards: 28 triangles from the glass, each launched outward from the glass centre with its own speed and spin, toward the camera, with a little gravity; they fade by 1,000.",
   "Title 760-860: torn slices slip sideways, the frame is knocked and skewed, prism colours split, then it fades."
  ],
@@ -185,12 +191,6 @@
     "file": "flicker-buzz.wav",
     "gain": 0.6,
     "what": "old-bulb buzz, flicker 2"
-   },
-   {
-    "t": 755,
-    "file": "glass-break.wav",
-    "gain": 0.9,
-    "what": "the glass breaks"
    },
    {
     "t": 760,
@@ -261,6 +261,7 @@
   "title-broken-1.jpg",
   "title-broken-2.jpg",
   "storm.jpg",
+  "streaks.jpg",
   "app.jpg"
  ]
 }
