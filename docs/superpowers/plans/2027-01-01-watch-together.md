@@ -236,10 +236,10 @@ All read at the source on 2027-01-02. What is not listed here was right.
 Part F, own logo and opening (own branch from `main`, never merged without the owner):
 
 - [x] Conclusion of the identity research read (f06128f), tools checked: Blender is not installed, Figma is not signed in
-- [ ] 3 to 5 logo options: icon, name, dark and light, one colour, 16 px test. The mark is made of lines
+- [x] 3 to 5 logo options: icon, name, dark and light, one colour, 16 px test. The mark is made of lines. Four, with pictures, in `docs/design/logo/` on branch `build/crt-intro`
 - [ ] The owner picks one
-- [ ] Plan for the animation in 5 lines, before any code
-- [ ] Comparison: pre-rendered video against drawn live, on quality, size, start time and care
+- [x] Plan for the animation in 5 lines, before any code: same place. No code yet
+- [x] Comparison: pre-rendered video against drawn live, on quality, size, start time and care: same place. By reasoning only, nothing was measured
 - [ ] Opening, quick close, quick Play version, browser version for room links
 - [ ] Sound as a setting, off at first, self-made or CC0
 - [ ] Report: options and pick, branch and commit, recording with and without sound, start time with and without, every acceptance item as pass, fail or NOT RUN
