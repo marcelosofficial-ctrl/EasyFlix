@@ -12,6 +12,7 @@
   <ItemGroup>
     <Resource Include="Assets\EasyFlix.png" />
     <Resource Include="Assets\EasyFlix.ico" />
+    <Resource Include="Assets\Name*.png" />
     <!-- Each font comes with its licence. -->
     <Resource Include="Assets\Fonts\*" />
   </ItemGroup>

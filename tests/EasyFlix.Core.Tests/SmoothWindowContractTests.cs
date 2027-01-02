@@ -60,4 +60,16 @@ public sealed class SmoothWindowContractTests
 
         Assert.Contains("await Task.WhenAny(_openingEnded.Task, Task.Delay(3000));\n        EndOpening();", window.ReplaceLineEndings("\n"));
     }
+
+    [Fact]
+    public void TheNameOnTheFirstPageStartsToMoveOnceTheOpeningIsGone()
+    {
+        var window = RepositoryRoot.Read("src", "EasyFlix.App", "BrowseWindow.xaml.cs");
+        var page = RepositoryRoot.Read("src", "EasyFlix.App", "Views", "AddMediaPage.xaml.cs");
+        var end = window[window.IndexOf("private void EndOpening()", StringComparison.Ordinal)..];
+
+        // While the opening is in front, everything behind it is in its place at once and nothing moves.
+        Assert.InRange(end.IndexOf("_addMedia.Greet();", StringComparison.Ordinal), end.IndexOf("Motion.Covered = false;", StringComparison.Ordinal), 600);
+        Assert.Contains("Welcome.Visibility = _library.HasTitles ? Visibility.Collapsed : Visibility.Visible;", page);
+    }
 }

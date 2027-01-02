@@ -55,7 +55,8 @@ EasyFlix icon reference. The owner replaced the classic mark on 2027-01-02:
 - the app icon is that mark as a play made of glass. The glass is dark and fully opaque, so Windows cannot make it disappear at small sizes. It is modern glass: dark, calm, colour only where light bends, no chrome;
 - up to 24 px it is drawn again on whole pixels, not scaled down;
 - the opening uses the flat lines, because the camera flies through them;
-- its seven colours belong to the mark and to the opening. In the rest of the app violet stays the only accent;
+- its seven colours belong to the mark, to the opening and to the name on the first page. In the rest of the app violet stays the only accent;
+- the name EASYFLIX stands big on the first page, and only while the library is empty: white light, cool at its left edges and warm at its right ones. The opening leaves its colours apart, then they come together in 900 ms, once. With animations off it simply stands there;
 - require clear human readability on the real Desktop after technical alpha/contrast checks pass.
 
 Future products should keep the same **clarity + contrast strategy** while using a mark appropriate to that product.

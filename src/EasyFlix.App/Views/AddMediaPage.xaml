@@ -6,9 +6,11 @@
     <UserControl.Resources>
         <Style TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}"><Setter Property="Margin" Value="0,44,2,4"/></Style>
     </UserControl.Resources>
-    <ScrollViewer x:Name="Viewer" ui:SmoothScroll.Enabled="True" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="Viewer" SizeChanged="Viewer_SizeChanged" ui:SmoothScroll.Enabled="True" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel MaxWidth="672" Margin="0,64,0,48" VerticalAlignment="Center">
             <StackPanel Margin="36,0">
+                <!-- Only an empty library shows the name. -->
+                <Border x:Name="Welcome" Margin="0,0,0,28" HorizontalAlignment="Left"/>
                 <TextBlock x:Name="Heading" FontFamily="{StaticResource DisplayFont}" FontSize="42" FontWeight="Bold" Text="Where are your movies?"
                            Foreground="{DynamicResource Text}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1"/>
                 <TextBlock Style="{StaticResource Body}" FontSize="15.5" LineHeight="24" Margin="1,8,0,0"

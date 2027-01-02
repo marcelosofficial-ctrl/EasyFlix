@@ -183,6 +183,7 @@ public partial class BrowseWindow : Window
         _cover.Visibility = Visibility.Collapsed;
         _cover.Child = null;
         _openingEnded.TrySetResult();
+        _addMedia.Greet();
     }
 
     // ---- Pages ----

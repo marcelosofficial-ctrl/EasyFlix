@@ -38,12 +38,20 @@ public partial class AddMediaPage : UserControl
 
     private async Task PrepareAsync()
     {
+        if (!_library.HasTitles) Welcome.Child ??= new NameInLight();
+        Welcome.Visibility = _library.HasTitles ? Visibility.Collapsed : Visibility.Visible;
         ListRow.Visibility = _library.HasTitles ? Visibility.Visible : Visibility.Collapsed;
         MoveRow.Visibility = _library.HasTitles ? Visibility.Collapsed : Visibility.Visible;
         if (!_busy) Show(null);
         OpensLists.IsChecked = Environment.ProcessPath is { } exe && _listFiles.IsRegistered(exe);
         VideosRow.Visibility = await _library.CanAddFolderAsync(VideosFolder) ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>The opening is gone.</summary>
+    public void Greet() => (Welcome.Child as NameInLight)?.Join();
+
+    // In a low window the button to choose a folder has to stay in view.
+    private void Viewer_SizeChanged(object sender, SizeChangedEventArgs e) => Welcome.MaxHeight = e.NewSize.Height * 0.19;
 
     /// <summary>The question, or what is in the way of the last answer.</summary>
     private void Show(string? problem)

@@ -23,6 +23,12 @@ The flat mark stays in use in the opening and wherever a mark has one colour.
 - The pebble is a rounded form with its weight slightly to the lower right, so it looks found and not stamped. Its lens makes the mark larger and bends the corners that come close to the edge.
 - The glass play is an equilateral triangle with proportions from the golden ratio (phi): corners 1/phi^4 of the height, line to gap phi to 1, short lines 1/phi^3 of the width.
 
+## The name
+
+![EASYFLIX in white light on the first page](name.png)
+
+The name is not part of the opening. It stands on the page that asks a new owner where the movies are, and leaves as soon as the library has a title. The letters are outlines, so they stay sharp at every size. The light around them is drawn beforehand by [`name.ps1`](name.ps1) as three small pictures: blurring it in the app took a PC without a graphics card about 0.7 s for one picture.
+
 ## The four options
 
 ![Four options](options.png)
