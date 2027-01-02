@@ -2,29 +2,24 @@
 
 2027-01-02. The owner picked **A, the E that plays**, out of four options. It is the app icon and the opening on this branch.
 
-## Open: flat, glass or metal
+## Open: one of three
 
-The owner asked for a version with the light of a prism, in liquid glass or molten metal, and will choose between old and new.
+The owner wants to choose between the original, the play sign made of liquid glass, and the play sign inside a pebble of liquid glass. It should look modern, not like the year 2000, so a version in molten metal was dropped.
 
-![Flat lines, liquid glass and molten metal, each from 96 to 16 px](old-or-new.png)
+![The original, a play made of glass and a play in a glass pebble, each from 96 to 16 px](three-to-choose.png)
 
-| | Keeps the eleven lines | Says E | At 16 px |
-|---|---|---|---|
-| **Flat lines** (in the app now) | Yes | Yes | Sharp |
-| **Liquid glass** | Yes, inside the glass | Yes, softer | A play button. The lines blur |
-| **Molten metal** | No | Yes, strongest | An E, small but clear |
+| | The mark stays as it is | Says E | At 16 px | A shape of its own |
+|---|---|---|---|---|
+| **1. The original** (in the app now) | Yes | Yes | Sharpest | No, a square tile |
+| **2. Play made of glass** | The lines fill a play button | Softer | Clear as a play | The play button |
+| **3. Play in a glass pebble** | Yes, seen through a lens | Yes | Clear, with three arms | The pebble |
 
-**Recommended: liquid glass.** It is the same mark with depth, and the opening flies through its lines anyway. Up to 24 px the flat lines stay, because glass is too fine for them.
+**Recommended: 3.** It keeps the original whole and has an outline that no other icon on a desktop has. The flat mark stays in use wherever a mark has one colour or has to be tiny, and in the opening.
 
-Both are ray traced by [`glass-and-metal.html`](glass-and-metal.html), which opens in a browser. Light bends by a different amount for each colour, so the coloured edges are real refraction and not a filter.
-
-Their proportions come from the golden ratio, 1.618 or phi:
-
-- The play is an equilateral triangle. Its corners have a radius of 1/phi^4 of the height.
-- A line to a gap is phi to 1.
-- The two short lines, and the two cuts in the metal, begin at 1/phi^3 of the width.
-- The two cuts are 1/phi^2 of the height apart.
-- The middle of the play's weight is on the middle of the tile, not the middle of its outline. That is why it looks centred.
+- Up to 32 px both glass versions are drawn by hand on whole pixels (`pebble-16.svg` and so on). Glass that is only shrunk turns to mush, see the last row of the picture.
+- [`glass.html`](glass.html) draws both in a browser, as ray traced glass. Light bends by a different amount for each colour, so the coloured edges are refraction and not a filter.
+- The pebble is a rounded form with its weight slightly to the lower right, so it looks found and not stamped. Its lens makes the mark larger and bends the corners that come close to the edge.
+- The glass play is an equilateral triangle with proportions from the golden ratio (phi): corners 1/phi^4 of the height, line to gap phi to 1, short lines 1/phi^3 of the width.
 
 ## The four options
 
