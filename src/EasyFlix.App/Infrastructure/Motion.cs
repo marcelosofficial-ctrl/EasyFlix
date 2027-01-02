@@ -35,6 +35,9 @@ public static class Motion
     /// <summary>Decoration such as the poster light also needs a graphics card.</summary>
     public static bool Rich => On && RenderCapability.Tier >> 16 >= 2 && !SystemParameters.HighContrast;
 
+    /// <summary>The opening is in front of the library. What changes behind it is in its place at once: it would only slow it down.</summary>
+    public static bool Covered { get; set; }
+
     public static void Fade(UIElement element, double to, int ms = ChromeMs, Action? done = null)
         => Run(element, UIElement.OpacityProperty, to, ms, Small, done);
 
@@ -72,7 +75,7 @@ public static class Motion
     public static void Play(IAnimatable target, DependencyProperty property, double to, int ms, int delay = 0, KeySpline? curve = null, Action? done = null)
     {
         var fades = property == UIElement.OpacityProperty;
-        if (!On && !fades)
+        if (Covered || (!On && !fades))
         {
             Set(target, property, to);
             done?.Invoke();
@@ -129,6 +132,13 @@ public static class Motion
 
     private static void Run(IAnimatable target, DependencyProperty property, double to, int ms, IEasingFunction easing, Action? done)
     {
+        if (Covered)
+        {
+            Set(target, property, to);
+            done?.Invoke();
+            return;
+        }
+
         var animation = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = easing };
         if (done is not null) animation.Completed += (_, _) => done();
         target.BeginAnimation(property, animation);

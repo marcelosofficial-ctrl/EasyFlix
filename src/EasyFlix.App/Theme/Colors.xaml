@@ -33,8 +33,6 @@
     <SolidColorBrush x:Key="Accent" Color="#7B6CFF"/>
     <SolidColorBrush x:Key="AccentDeep" Color="#5B55C8"/>
     <SolidColorBrush x:Key="AccentSoft" Color="#A79DFF"/>
-    <!-- The small light in the EasyFlix mark. -->
-    <SolidColorBrush x:Key="Spark" Color="#35D3FF"/>
     <!-- A ticket takes its paper from the poster. This one is for films without a poster, and for photos. -->
     <SolidColorBrush x:Key="Paper" Color="#F4F1EA"/>
     <SolidColorBrush x:Key="Ink" Color="#150D18"/>
@@ -62,22 +60,6 @@
     <LinearGradientBrush x:Key="NameCard" StartPoint="0,0" EndPoint="0.35,1">
         <GradientStop Offset="0" Color="#1B2130"/>
         <GradientStop Offset="1" Color="#0B0F18"/>
-    </LinearGradientBrush>
-    <!-- The sign while the library opens. -->
-    <RadialGradientBrush x:Key="OpeningLight">
-        <GradientStop Offset="0" Color="#575B55C8"/>
-        <GradientStop Offset="0.5" Color="#1F5B55C8"/>
-        <GradientStop Offset="1" Color="#005B55C8"/>
-    </RadialGradientBrush>
-    <LinearGradientBrush x:Key="RibbonLeft" EndPoint="1,0">
-        <GradientStop Offset="0" Color="#005B55C8"/>
-        <GradientStop Offset="0.55" Color="#7B6CFF"/>
-        <GradientStop Offset="1" Color="#F8FAFF"/>
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="RibbonRight" EndPoint="1,0">
-        <GradientStop Offset="0" Color="#F8FAFF"/>
-        <GradientStop Offset="0.4" Color="#35D3FF"/>
-        <GradientStop Offset="1" Color="#0035D3FF"/>
     </LinearGradientBrush>
     <RadialGradientBrush x:Key="PointerLight" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
         <GradientStop Offset="0" Color="#3DFFFFFF"/>

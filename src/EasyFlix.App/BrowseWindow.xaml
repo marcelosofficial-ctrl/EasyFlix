@@ -3,11 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:EasyFlix.App.Infrastructure"
         xmlns:local="clr-namespace:EasyFlix.App.Views"
-        Style="{StaticResource AppWindow}" Title="EasyFlix" MinWidth="720" MinHeight="520" WindowStartupLocation="CenterScreen"
         AllowDrop="True" PreviewDragEnter="Window_DragOver" PreviewDragOver="Window_DragOver" PreviewDragLeave="Window_DragLeave" PreviewDrop="Window_Drop">
-    <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
-    </WindowChrome.WindowChrome>
     <Window.Resources>
         <Style x:Key="CaptionButton" TargetType="Button">
             <Setter Property="Width" Value="46"/>
@@ -114,10 +110,5 @@
 
         <!-- The dark room while a film starts, and a ticket. -->
         <Border x:Name="SceneHost" Grid.ColumnSpan="2" Visibility="Collapsed" Background="Transparent" MouseDown="SceneHost_MouseDown" WindowChrome.IsHitTestVisibleInChrome="True" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle"/>
-
-        <Border x:Name="StartupOverlay" Grid.ColumnSpan="2" Background="{DynamicResource Canvas}">
-            <!-- The library opens at the same time, which keeps the thread of this window busy. -->
-            <ui:OwnThread Content="{x:Type local:Opening}" AutomationProperties.Name="Opening your library"/>
-        </Border>
     </Grid>
 </Window>

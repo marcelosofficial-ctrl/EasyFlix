@@ -11,6 +11,7 @@ public sealed class OwnThread : FrameworkElement
     private readonly HostVisual _host = new();
     private volatile FrameworkElement? _content;
     private volatile bool _stopped;
+    private bool _started;
     private Size _size;
 
     public OwnThread()
@@ -18,19 +19,23 @@ public sealed class OwnThread : FrameworkElement
         AddVisualChild(_host);
         Loaded += (_, _) =>
         {
+            if (_started) return;
+            _started = true;
             var thread = new Thread(Run) { IsBackground = true, Name = "Moving picture" };
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start((Content, VisualTreeHelper.GetDpi(this)));
         };
         Unloaded += (_, _) =>
         {
+            // Moved to another place in the window, and not gone.
+            if (PresentationSource.FromVisual(this) is not null) return;
             _stopped = true;
             _content?.Dispatcher.BeginInvokeShutdown(DispatcherPriority.Send);
         };
     }
 
-    /// <summary>What to show. It cannot be clicked, and it starts to move when it gets its size.</summary>
-    public required Type Content { get; init; }
+    /// <summary>Makes what to show, on the other thread. It cannot be clicked, and it starts to move when it gets its size.</summary>
+    public required Func<FrameworkElement> Content { get; init; }
 
     protected override int VisualChildrenCount => 1;
     protected override Visual GetVisualChild(int index) => _host;
@@ -45,9 +50,9 @@ public sealed class OwnThread : FrameworkElement
 
     private void Run(object? start)
     {
-        var (type, dpi) = ((Type, DpiScale))start!;
+        var (make, dpi) = ((Func<FrameworkElement>, DpiScale))start!;
         using var target = new VisualTarget(_host);
-        var content = (FrameworkElement)Activator.CreateInstance(type)!;
+        var content = make();
         VisualTreeHelper.SetRootDpi(content, dpi);
         target.RootVisual = content;
         _content = content;

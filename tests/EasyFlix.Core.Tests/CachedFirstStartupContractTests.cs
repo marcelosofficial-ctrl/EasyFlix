@@ -14,13 +14,18 @@ public sealed class CachedFirstStartupContractTests
         Assert.Contains("if (includePersonalized)", viewModel);
         Assert.Contains("RebuildHeroCandidates(new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase))", viewModel);
 
-        var fadeIndex = window.IndexOf("StartupOverlay.BeginAnimation(OpacityProperty, fade);", StringComparison.Ordinal);
+        var readyIndex = window.IndexOf("IsReady = true;", StringComparison.Ordinal);
         var hydrateIndex = window.IndexOf("await _viewModel.HydratePersonalizedStartupAsync();", StringComparison.Ordinal);
+        var wayInIndex = window.IndexOf("ShowWayIn();", StringComparison.Ordinal);
+        var endedIndex = window.IndexOf("await _openingEnded.Task;", StringComparison.Ordinal);
         var reconcileIndex = window.IndexOf("await _viewModel.ReconcileAfterStartupAsync();", StringComparison.Ordinal);
 
-        Assert.True(fadeIndex >= 0);
-        Assert.True(hydrateIndex > fadeIndex);
-        Assert.True(reconcileIndex > hydrateIndex);
+        Assert.True(readyIndex >= 0);
+        Assert.True(hydrateIndex > readyIndex);
+        Assert.True(wayInIndex > hydrateIndex);
+        // Looking through the folders waits for the end of the opening, and nothing else does.
+        Assert.True(endedIndex > wayInIndex);
+        Assert.True(reconcileIndex > endedIndex);
     }
 
     private static string FindRepositoryRoot()

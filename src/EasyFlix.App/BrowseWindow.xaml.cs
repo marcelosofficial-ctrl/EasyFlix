@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using EasyFlix.App.Infrastructure;
 using EasyFlix.App.ViewModels;
@@ -20,28 +21,64 @@ public enum AppPage { Home, Pick, Library, Movies, Tv, Anime, Favorites, AddMedi
 public partial class BrowseWindow : Window
 {
     private readonly BrowseViewModel _viewModel = new();
-    private readonly TicketBook _tickets;
-    private readonly HomePage _home;
-    private readonly PickPage _pick;
-    private readonly LibraryPage _library;
-    private readonly AddMediaPage _addMedia;
-    private readonly HistoryPage _history;
-    private readonly SettingsPage _settings;
+    private TicketBook _tickets = null!;
+    private HomePage _home = null!;
+    private PickPage _pick = null!;
+    private LibraryPage _library = null!;
+    private AddMediaPage _addMedia = null!;
+    private HistoryPage _history = null!;
+    private SettingsPage _settings = null!;
     private readonly DispatcherTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(6) };
     private Action? _messageAction;
     private FrameworkElement? _openedFrom;
     private AppPage _page = AppPage.Home;
     private bool _startupInitialized;
+    private readonly OpeningCue _opening;
+    private readonly Border _cover = new();
+    private readonly TaskCompletionSource _openingEnded = new();
 
+    /// <summary>At first there is only the opening in the window. The rest is built behind it, in <see cref="Build"/>.</summary>
     public BrowseWindow()
     {
-        InitializeComponent();
-        DataContext = _viewModel;
-        _tickets = new TicketBook(_viewModel.Store);
+        Style = (Style)FindResource("AppWindow");
+        Title = "EasyFlix";
+        (MinWidth, MinHeight) = (720, 520);
         var screen = SystemParameters.WorkArea;
         Width = Math.Max(MinWidth, Math.Min(1360, screen.Width * 0.94));
         Height = Math.Max(MinHeight, Math.Min(860, screen.Height * 0.94));
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        WindowChrome.SetWindowChrome(this, new WindowChrome
+        {
+            CaptionHeight = 40, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(0, 0, 0, 1),
+            CornerRadius = default, UseAeroCaptionButtons = false
+        });
 
+        Motion.Covered = Motion.Rich;
+        _opening = new OpeningCue
+        {
+            StandsStill = !Motion.Covered,
+            LibraryIsSeen = () => Dispatcher.BeginInvoke(() => _cover.IsHitTestVisible = false),
+            Ended = () => Dispatcher.BeginInvoke(EndOpening)
+        };
+        _cover.SetResourceReference(Border.BackgroundProperty, "Canvas");
+        _cover.Child = new OwnThread { Content = () => new Opening(_opening) };
+        AutomationProperties.SetName(_cover.Child, "Opening your library");
+        Content = _cover;
+
+        ContentRendered += BrowseWindow_ContentRendered;
+        PreviewKeyDown += BrowseWindow_PreviewKeyDown;
+        PreviewMouseDown += (_, _) => _opening.Skipped = true;
+        Closed += (_, _) => _viewModel.Dispose();
+    }
+
+    private void Build()
+    {
+        InitializeComponent();
+        // The opening goes on above everything. It does not notice that it moved.
+        Grid.SetColumnSpan(_cover, 2);
+        Shell.Children.Add(_cover);
+        DataContext = _viewModel;
+        _tickets = new TicketBook(_viewModel.Store);
         _home = new HomePage(this, _viewModel);
         _pick = new PickPage(this, _viewModel);
         _library = new LibraryPage(this, _viewModel);
@@ -64,17 +101,13 @@ public partial class BrowseWindow : Window
         };
         ShowActivity();
         _messageTimer.Tick += (_, _) => { if (!Message.IsMouseOver && !Message.IsKeyboardFocusWithin) HideMessage(); };
-        ContentRendered += BrowseWindow_ContentRendered;
-        PreviewKeyDown += BrowseWindow_PreviewKeyDown;
         PreviewMouseDown += (_, e) => { if (e.ChangedButton == MouseButton.XButton1 && GoBack()) e.Handled = true; };
         SizeChanged += (_, _) => FitWidth();
         StateChanged += (_, _) => ShowMaximizeState();
-        Loaded += (_, _) =>
-        {
-            TitleBar.Attach(this, Shell, MaximizeButton);
-            MoveMarker(animate: false);
-        };
-        Closed += (_, _) => _viewModel.Dispose();
+        TitleBar.Attach(this, Shell, MaximizeButton);
+        FitWidth();
+        ShowMaximizeState();
+        Dispatcher.BeginInvoke(() => MoveMarker(animate: false), DispatcherPriority.Loaded);
 
         _viewModel.Store.TicketPrinted += ticket => Dispatcher.BeginInvoke(() =>
         {
@@ -93,8 +126,8 @@ public partial class BrowseWindow : Window
 
     public BrowseViewModel Library => _viewModel;
 
-    /// <summary>True once the library is open and the start screen goes away.</summary>
-    public bool IsReady => !StartupOverlay.IsHitTestVisible;
+    /// <summary>True once the library is open.</summary>
+    public bool IsReady { get; private set; }
 
     private async void BrowseWindow_ContentRendered(object? sender, EventArgs e)
     {
@@ -103,24 +136,9 @@ public partial class BrowseWindow : Window
 
         _startupInitialized = true;
 
-        // Let WPF paint the dark branded startup surface before catalog
-        // initialization performs any synchronous work on the UI thread.
-        await Dispatcher.Yield(DispatcherPriority.Background);
+        Build();
         await _viewModel.InitializeAsync();
-        var onHome = PageHost.Child == _home;
-        if (onHome) _home.Hold();
-
-        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(Motion.StartMs))
-        {
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-        };
-        fade.Completed += (_, _) =>
-        {
-            StartupOverlay.Visibility = Visibility.Collapsed;
-            StartupOverlay.Child = null;
-        };
-        StartupOverlay.IsHitTestVisible = false;
-        StartupOverlay.BeginAnimation(OpacityProperty, fade);
+        IsReady = true;
 
         _ = Dispatcher.BeginInvoke(
             new Action(async () =>
@@ -131,11 +149,40 @@ public partial class BrowseWindow : Window
                 }
                 finally
                 {
-                    if (onHome) _home.Deal();
+                    ShowWayIn();
                 }
+                // Looking through the folders would make the opening stutter.
+                await _openingEnded.Task;
                 await _viewModel.ReconcileAfterStartupAsync();
             }),
             DispatcherPriority.ContextIdle);
+    }
+
+    /// <summary>The library is behind the opening now, which opens the way to it as soon as its scene allows.</summary>
+    private async void ShowWayIn()
+    {
+        if (!Motion.Covered)
+        {
+            _cover.IsHitTestVisible = false;
+            Motion.Fade(_cover, 0, Motion.StartMs, EndOpening);
+            return;
+        }
+        // Still there for the mouse: nobody should click on something they cannot see yet.
+        _cover.Background = Brushes.Transparent;
+        await Motion.Drawn();
+        _opening.LibraryIsDrawn = true;
+        // Whatever happens to the opening, the library must not stay behind it.
+        await Task.WhenAny(_openingEnded.Task, Task.Delay(3000));
+        EndOpening();
+    }
+
+    private void EndOpening()
+    {
+        if (_cover.Child is null) return;
+        Motion.Covered = false;
+        _cover.Visibility = Visibility.Collapsed;
+        _cover.Child = null;
+        _openingEnded.TrySetResult();
     }
 
     // ---- Pages ----
@@ -255,10 +302,17 @@ public partial class BrowseWindow : Window
 
     private void BrowseWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (SceneHost.Child is LightsDown)
+        // Alt+Tab and the volume keys are not for EasyFlix.
+        var isForWindows = e.Key is Key.System or Key.LeftAlt or Key.RightAlt or Key.VolumeUp or Key.VolumeDown or Key.VolumeMute;
+        if (_cover.Child is not null)
         {
-            // Alt+Tab and the volume keys are not for EasyFlix.
-            if (e.Key is Key.System or Key.LeftAlt or Key.RightAlt or Key.VolumeUp or Key.VolumeDown or Key.VolumeMute) return;
+            if (isForWindows) return;
+            _opening.Skipped = true;
+            e.Handled = _cover.IsHitTestVisible;
+        }
+        else if (SceneHost.Child is LightsDown)
+        {
+            if (isForWindows) return;
             LightsUp();
             e.Handled = true;
         }

@@ -27,7 +27,6 @@
     <SolidColorBrush x:Key="Accent" Color="{x:Static SystemColors.HighlightColor}"/>
     <SolidColorBrush x:Key="AccentDeep" Color="{x:Static SystemColors.HighlightColor}"/>
     <SolidColorBrush x:Key="AccentSoft" Color="{x:Static SystemColors.HighlightColor}"/>
-    <SolidColorBrush x:Key="Spark" Color="{x:Static SystemColors.HighlightColor}"/>
     <SolidColorBrush x:Key="Paper" Color="{x:Static SystemColors.WindowColor}"/>
     <SolidColorBrush x:Key="Ink" Color="{x:Static SystemColors.WindowTextColor}"/>
     <SolidColorBrush x:Key="Good" Color="{x:Static SystemColors.WindowTextColor}"/>
@@ -38,8 +37,5 @@
     <SolidColorBrush x:Key="ArtworkSide" Color="{x:Static SystemColors.WindowColor}" Opacity="0.8"/>
     <SolidColorBrush x:Key="PageTop" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
     <SolidColorBrush x:Key="NameCard" Color="{x:Static SystemColors.WindowColor}"/>
-    <SolidColorBrush x:Key="OpeningLight" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
-    <SolidColorBrush x:Key="RibbonLeft" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
-    <SolidColorBrush x:Key="RibbonRight" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
     <SolidColorBrush x:Key="PointerLight" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
 </ResourceDictionary>

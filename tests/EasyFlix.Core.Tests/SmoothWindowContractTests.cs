@@ -43,5 +43,21 @@ public sealed class SmoothWindowContractTests
 
     [Fact]
     public void TheOpeningMovesWhileTheLibraryIsBeingOpened()
-        => Assert.Contains("<ui:OwnThread Content=\"{x:Type local:Opening}\"", RepositoryRoot.Read("src", "EasyFlix.App", "BrowseWindow.xaml"));
+    {
+        var window = RepositoryRoot.Read("src", "EasyFlix.App", "BrowseWindow.xaml.cs");
+
+        Assert.Contains("new OwnThread { Content = () => new Opening(_opening) }", window);
+        // The opening is on the screen before the rest of the window is built.
+        var constructor = window[window.IndexOf("public BrowseWindow()", StringComparison.Ordinal)..window.IndexOf("private void Build()", StringComparison.Ordinal)];
+        Assert.Contains("Content = _cover;", constructor);
+        Assert.DoesNotContain("InitializeComponent();", constructor);
+    }
+
+    [Fact]
+    public void TheLibraryNeverStaysBehindTheOpening()
+    {
+        var window = RepositoryRoot.Read("src", "EasyFlix.App", "BrowseWindow.xaml.cs");
+
+        Assert.Contains("await Task.WhenAny(_openingEnded.Task, Task.Delay(3000));\n        EndOpening();", window.ReplaceLineEndings("\n"));
+    }
 }

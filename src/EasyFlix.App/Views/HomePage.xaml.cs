@@ -163,44 +163,6 @@ public partial class HomePage : UserControl
         FeatureTitle.MaxHeight = Feature.Height - 250;
     }
 
-    // ---- The first look ----
-
-    /// <summary>Keeps the shelves back until <see cref="Deal"/>, so no row pushes another one away in sight.</summary>
-    public void Hold()
-    {
-        Motion.Set(Shelves, OpacityProperty, 0);
-        Motion.Set(Words, OpacityProperty, 0);
-    }
-
-    /// <summary>The title rises, and the posters are dealt onto the shelves one after the other.</summary>
-    public async void Deal()
-    {
-        UpdateLayout();
-        var cards = Shelves.Children.OfType<Shelf>().Where(shelf => shelf.IsVisible).Take(2)
-            .SelectMany(shelf => Enumerable.Range(0, shelf.Items.Count).Select(shelf.ItemContainerGenerator.ContainerFromIndex))
-            .OfType<UIElement>().ToArray();
-        var hands = cards.Select(card => new Pose(card)).ToArray();
-        for (var i = 0; i < cards.Length && Motion.On; i++)
-        {
-            hands[i].Set(y: 120, turn: 7);
-            Motion.Set(cards[i], OpacityProperty, 0);
-        }
-
-        var words = new Pose(Words);
-        if (Motion.On) words.Set(y: 18);
-        await Motion.Drawn();
-        words.To(ms: 500);
-        Motion.Play(Words, OpacityProperty, 1, 500);
-        Motion.Play(Shelves, OpacityProperty, 1, 300);
-        for (var i = 0; i < cards.Length; i++)
-        {
-            var card = cards[i];
-            hands[i].To(ms: 700, delay: i * 60);
-            // Once it lies there the card is an ordinary one again.
-            Motion.Play(card, OpacityProperty, 1, 400, i * 60);
-        }
-    }
-
     private void Viewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
         if (e.OriginalSource != Viewer) return;
