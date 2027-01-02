@@ -61,7 +61,7 @@ public partial class HomePage : UserControl
 
         FeatureTitle.Title = title.DisplayTitle;
         PickButton.Visibility = _library.Films.Any() ? Visibility.Visible : Visibility.Collapsed;
-        FeatureFacts.Text = string.Join("  \u00b7  ", new[] { title.Year, title.KindLabel, title.Kind == MediaKind.Movie ? null : Seasons(title) }
+        FeatureFacts.Text = string.Join("  \u00b7  ", new[] { title.Year, title.KindLabel, title.Kind == MediaKind.Movie ? null : Seasons(title), title.RatingText }
             .Where(fact => !string.IsNullOrWhiteSpace(fact)));
         FeatureQuality.Text = title.Quality;
         QualityMark.Visibility = string.IsNullOrWhiteSpace(title.Quality) || title.Quality == "Video" ? Visibility.Collapsed : Visibility.Visible;

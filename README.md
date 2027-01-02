@@ -13,6 +13,8 @@ EasyFlix is a local-first Windows media library for movies, TV and anime. It tur
 - Keeps removable and offline media represented instead of dropping titles when a drive disconnects.
 - Uses a rebuildable SQLite catalog while the filesystem remains the source of truth.
 - Finds posters, backdrops and descriptions by itself (TMDB for movies with your free key, TVmaze for shows, AniList for anime). Only a sure match is taken; the rest become a question with pictures to choose from.
+- Shows what people think of a title, and where that number comes from: TMDB, TVmaze or AniList. It asks again after 30 days.
+- Keeps all of that on your PC, in `%LOCALAPPDATA%\EasyFlix`: titles, posters, descriptions, ratings, favorites and your place in every video. It is all there without internet.
 - Gives phone and camera videos a picture from the video itself, shown as a photo print. They are never looked up online.
 - Tracks playback progress, resume state, Continue Watching, Up Next and Watch History. A renamed or moved file keeps its place.
 - Leaves a cinema ticket for every movie you finish, with a line for who was there.

@@ -13,6 +13,9 @@ public sealed record OnlineTitle(
     string Provider, string ProviderId, string Title, string? Year, string Description, Uri Page, Uri? Poster, Uri? Backdrop, double Popularity, IReadOnlyList<string> Names)
 {
     public bool IsAnime { get; init; }
+
+    /// <summary>Out of ten.</summary>
+    public double? Rating { get; init; }
 }
 
 /// <param name="Sure">The one that is right, or null.</param>
@@ -154,7 +157,7 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
         return (answer?.Results ?? []).Where(result => (result.Title ?? result.Name) is { Length: > 0 }).Select(result => new OnlineTitle(
             "TMDB", result.Id.ToString(), (result.Title ?? result.Name)!, YearOf(result.ReleaseDate ?? result.FirstAirDate), result.Overview ?? string.Empty,
             new Uri($"https://www.themoviedb.org/{type}/{result.Id}"), Picture("w780", result.PosterPath), Picture("w1280", result.BackdropPath), result.VoteCount,
-            Names(result.Title, result.Name, result.OriginalTitle, result.OriginalName))).ToArray();
+            Names(result.Title, result.Name, result.OriginalTitle, result.OriginalName)) { Rating = RatingOf(result.VoteAverage, result.VoteCount) }).ToArray();
 
         static Uri? Picture(string size, string? path) => string.IsNullOrWhiteSpace(path) ? null : new($"https://image.tmdb.org/t/p/{size}{path}");
     }
@@ -165,12 +168,12 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
         return (rows ?? []).Select(row => row.Show).OfType<TvMazeShow>().Where(show => show.Name is { Length: > 0 } && show.Url is not null).Select(show => new OnlineTitle(
             "TVmaze", show.Id.ToString(), show.Name!, YearOf(show.Premiered), PlainText(show.Summary), new Uri(show.Url!), Link(show.Image?.Original ?? show.Image?.Medium), null,
             // Its weight goes from 0 to 100. Ten times as well known is 25 points more.
-            Math.Pow(10, show.Weight / 25.0), Names(show.Name)) { IsAnime = show.Genres?.Contains("Anime") == true }).ToArray();
+            Math.Pow(10, show.Weight / 25.0), Names(show.Name)) { IsAnime = show.Genres?.Contains("Anime") == true, Rating = show.Rating?.Average }).ToArray();
     }
 
     private async Task<IReadOnlyList<OnlineTitle>> SearchAniListAsync(string name, bool films, CancellationToken cancellationToken)
     {
-        const string query = "query($name:String){Page(perPage:10){media(search:$name,type:ANIME,isAdult:false){id siteUrl format popularity startDate{year} title{romaji english native} synonyms description(asHtml:false) coverImage{extraLarge} bannerImage}}}";
+        const string query = "query($name:String){Page(perPage:10){media(search:$name,type:ANIME,isAdult:false){id siteUrl format popularity averageScore startDate{year} title{romaji english native} synonyms description(asHtml:false) coverImage{extraLarge} bannerImage}}}";
         var answer = await AskAsync<AniListAnswer>(() => new(HttpMethod.Post, "https://graphql.anilist.co")
         {
             Content = JsonContent.Create(new { query, variables = new { name } })
@@ -181,8 +184,39 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
             .Where(item => item.Names.Length > 0 && item.Media.SiteUrl is not null)
             .Select(item => new OnlineTitle(
                 AniList, item.Media.Id.ToString(), item.Names[0], item.Media.StartDate?.Year?.ToString(), PlainText(item.Media.Description), new Uri(item.Media.SiteUrl!),
-                Link(item.Media.CoverImage?.ExtraLarge), Link(item.Media.BannerImage), item.Media.Popularity, item.Names) { IsAnime = true }).ToArray();
+                Link(item.Media.CoverImage?.ExtraLarge), Link(item.Media.BannerImage), item.Media.Popularity, item.Names) { IsAnime = true, Rating = item.Media.AverageScore / 10 }).ToArray();
     }
+
+    /// <summary>Whether the source of this page can be asked what its people think of a title.</summary>
+    public bool CanRate(Uri page) => page.Host switch
+    {
+        "www.themoviedb.org" => KnowsMovies && RatedPage().IsMatch(page.AbsolutePath),
+        "www.tvmaze.com" or "anilist.co" => RatedPage().IsMatch(page.AbsolutePath),
+        _ => false
+    };
+
+    /// <returns>Out of ten, or null if too few people have said anything.</returns>
+    public async Task<double?> RatingAsync(Uri page, CancellationToken cancellationToken = default)
+    {
+        var (type, id) = (RatedPage().Match(page.AbsolutePath).Groups[1].Value, RatedPage().Match(page.AbsolutePath).Groups[2].Value);
+        switch (page.Host)
+        {
+            case "www.themoviedb.org":
+                var title = await AskTmdbAsync<TmdbTitle>($"{type}/{id}", string.Empty, cancellationToken);
+                return RatingOf(title?.VoteAverage, title?.VoteCount ?? 0);
+            case "www.tvmaze.com":
+                return (await AskAsync<TvMazeShow>(() => new(HttpMethod.Get, $"https://api.tvmaze.com/shows/{id}"), cancellationToken))?.Rating?.Average;
+            default:
+                var answer = await AskAsync<AniListAnswer>(() => new(HttpMethod.Post, "https://graphql.anilist.co")
+                {
+                    Content = JsonContent.Create(new { query = "query($id:Int){Media(id:$id){averageScore}}", variables = new { id = int.Parse(id) } })
+                }, cancellationToken);
+                return answer?.Data?.Media?.AverageScore / 10;
+        }
+    }
+
+    /// <summary>A 10 from three people says nothing.</summary>
+    private static double? RatingOf(double? average, int votes) => votes >= 10 && average > 0 ? average : null;
 
     private async Task<T?> AskAsync<T>(Func<HttpRequestMessage> request, CancellationToken cancellationToken)
     {
@@ -233,6 +267,9 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
     [GeneratedRegex(@"<(br|/?p)\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex Breaks();
 
+    [GeneratedRegex(@"^/(movie|tv|shows|anime)/(\d{1,9})(?:[/-]|$)")]
+    private static partial Regex RatedPage();
+
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
@@ -248,7 +285,8 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
         [property: JsonPropertyName("overview")] string? Overview,
         [property: JsonPropertyName("poster_path")] string? PosterPath,
         [property: JsonPropertyName("backdrop_path")] string? BackdropPath,
-        [property: JsonPropertyName("vote_count")] int VoteCount);
+        [property: JsonPropertyName("vote_count")] int VoteCount,
+        [property: JsonPropertyName("vote_average")] double? VoteAverage);
 
     private sealed record TvMazeRow([property: JsonPropertyName("show")] TvMazeShow? Show);
     private sealed record TvMazeShow(
@@ -259,17 +297,20 @@ public sealed partial class OnlineTitles(HttpClient http, Func<string?> tmdbKey)
         [property: JsonPropertyName("weight")] int Weight,
         [property: JsonPropertyName("summary")] string? Summary,
         [property: JsonPropertyName("genres")] string[]? Genres,
-        [property: JsonPropertyName("image")] TvMazeImage? Image);
+        [property: JsonPropertyName("image")] TvMazeImage? Image,
+        [property: JsonPropertyName("rating")] TvMazeRating? Rating);
+    private sealed record TvMazeRating([property: JsonPropertyName("average")] double? Average);
     private sealed record TvMazeImage([property: JsonPropertyName("medium")] string? Medium, [property: JsonPropertyName("original")] string? Original);
 
     private sealed record AniListAnswer([property: JsonPropertyName("data")] AniListData? Data);
-    private sealed record AniListData([property: JsonPropertyName("Page")] AniListPage? Page);
+    private sealed record AniListData([property: JsonPropertyName("Page")] AniListPage? Page, [property: JsonPropertyName("Media")] AniListMedia? Media);
     private sealed record AniListPage([property: JsonPropertyName("media")] AniListMedia[]? Media);
     private sealed record AniListMedia(
         [property: JsonPropertyName("id")] int Id,
         [property: JsonPropertyName("siteUrl")] string? SiteUrl,
         [property: JsonPropertyName("format")] string? Format,
         [property: JsonPropertyName("popularity")] int Popularity,
+        [property: JsonPropertyName("averageScore")] double? AverageScore,
         [property: JsonPropertyName("startDate")] AniListDate? StartDate,
         [property: JsonPropertyName("title")] AniListNames? Title,
         [property: JsonPropertyName("synonyms")] string[]? Synonyms,

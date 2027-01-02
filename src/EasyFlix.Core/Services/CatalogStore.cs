@@ -258,6 +258,12 @@ public sealed class CatalogStore
                 FOREIGN KEY (TitleId) REFERENCES MediaTitle(Id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS Rating (
+                Page TEXT NOT NULL PRIMARY KEY,
+                Score REAL NULL,
+                AskedUtc TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS FileLength (
                 MediaFileId TEXT NOT NULL PRIMARY KEY,
                 SizeBytes INTEGER NULL,
@@ -643,6 +649,12 @@ public sealed class CatalogStore
         return !reader.GetBoolean(3) || (reader.GetBoolean(2) && MediaNameParser.SameText(reader.GetString(0), reader.GetString(1)));
     }
 
+    /// <summary>One rating for each title, from the source that is surest about it. SQLite takes the other columns from the row with the highest value.</summary>
+    private static readonly string Ratings = FormattableString.Invariant($"""
+        (SELECT p.TitleId, r.Score, p.Provider, MAX(p.IsManual + p.Confidence) FROM ProviderMatch p JOIN Rating r ON r.Page = p.ProviderUrl
+         WHERE r.Score IS NOT NULL AND (p.IsManual = 1 OR p.Confidence >= {MetadataMatchPolicy.SureConfidence}) GROUP BY p.TitleId)
+        """);
+
     public async Task<IReadOnlyList<CatalogTitleSummary>> LoadTitleSummariesAsync(CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
@@ -660,9 +672,10 @@ public sealed class CatalogStore
                 END AS Availability,
                 COUNT(DISTINCT f.SeasonId) AS SeasonCount,
                 COUNT(DISTINCT f.EpisodeId) AS EpisodeCount,
-                t.UpdatedUtc, MAX(f.AddedUtc), MAX(f.LastWriteUtc)
+                t.UpdatedUtc, MAX(f.AddedUtc), MAX(f.LastWriteUtc), r.Score, r.Provider
             FROM MediaTitle t
             LEFT JOIN MediaFile f ON f.TitleId = t.Id AND {Shown(command, "f")}
+            LEFT JOIN {Ratings} r ON r.TitleId = t.Id
             GROUP BY t.Id
             HAVING COUNT(f.Id) > 0
             ORDER BY t.SortTitle COLLATE NOCASE;
@@ -697,11 +710,12 @@ public sealed class CatalogStore
                     END AS Availability,
                     COUNT(DISTINCT CASE WHEN f.Id IS NOT NULL THEN s.Id END) AS SeasonCount,
                     COUNT(DISTINCT CASE WHEN f.Id IS NOT NULL THEN e.Id END) AS EpisodeCount,
-                    t.UpdatedUtc, MAX(f.AddedUtc), MAX(f.LastWriteUtc)
+                    t.UpdatedUtc, MAX(f.AddedUtc), MAX(f.LastWriteUtc), r.Score, r.Provider
                 FROM MediaTitle t
                 LEFT JOIN MediaFile f ON f.TitleId = t.Id AND {Shown(command, "f")}
                 LEFT JOIN Season s ON s.Id = f.SeasonId
                 LEFT JOIN Episode e ON e.Id = f.EpisodeId
+                LEFT JOIN {Ratings} r ON r.TitleId = t.Id
                 WHERE t.Id = $id
                 GROUP BY t.Id;
                 """;
@@ -1553,7 +1567,9 @@ public sealed class CatalogStore
             reader.IsDBNull(8) ? null : reader.GetString(8))
         {
             AddedUtc = reader.IsDBNull(13) ? default : DateTimeOffset.Parse(reader.GetString(13)),
-            NewestFileUtc = reader.IsDBNull(14) ? default : DateTimeOffset.Parse(reader.GetString(14))
+            NewestFileUtc = reader.IsDBNull(14) ? default : DateTimeOffset.Parse(reader.GetString(14)),
+            Rating = reader.IsDBNull(15) ? null : reader.GetDouble(15),
+            RatingSource = reader.IsDBNull(16) ? null : reader.GetString(16)
         };
 
     private static CatalogMediaFileSummary ReadMediaFile(SqliteDataReader reader, int idOrdinal, int pathOrdinal)

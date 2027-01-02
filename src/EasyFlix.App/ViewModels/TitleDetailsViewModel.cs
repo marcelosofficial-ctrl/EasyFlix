@@ -75,8 +75,8 @@ public sealed class TitleDetailsViewModel(CatalogStore store, CatalogTitleSummar
     public string? Problem => Seasons.Count == 0 ? null : SelectedEntry is null ? "No file belongs to this title any more." : SelectedEntry.Problem;
 
     public string Facts => string.Join("  \u00b7  ", (Title.Kind == MediaKind.Movie
-        ? new[] { Title.Year, Title.KindLabel, RunningTime }
-        : [Title.Year, Count(Title.SeasonCount, "season"), Count(Title.EpisodeCount, "episode")]).Where(fact => !string.IsNullOrWhiteSpace(fact)));
+        ? new[] { Title.Year, Title.KindLabel, RunningTime, Title.RatingText }
+        : [Title.Year, Count(Title.SeasonCount, "season"), Count(Title.EpisodeCount, "episode"), Title.RatingText]).Where(fact => !string.IsNullOrWhiteSpace(fact)));
 
     private string? RunningTime { get; set; }
 

@@ -494,7 +494,7 @@ public sealed class BrowseViewModel : INotifyPropertyChanged, IDisposable
                 }
                 var result = await work;
                 total = new(total.Tried + result.Tried, total.Updated + result.Updated, total.Unsure + result.Unsure, total.Failed + result.Failed) { NeedsCheck = total.NeedsCheck || result.NeedsCheck };
-                if (result.Tried > 0 || result.Updated > 0) await ReloadCatalogViewAsync(_lifetime.Token);
+                if (result.Tried > 0 || result.Updated > 0 || result.Rated > 0) await ReloadCatalogViewAsync(_lifetime.Token);
             }
             while (_lookAgain);
 

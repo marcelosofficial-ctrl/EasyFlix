@@ -23,6 +23,8 @@ public sealed record CatalogMetadataUpdate(
 
     /// <summary>The user said that this is the one.</summary>
     public bool IsChosen { get; init; }
+
+    public double? Rating { get; init; }
 }
 
 /// <param name="Tried">When it was last looked up. In the far future once the user has answered.</param>
@@ -122,6 +124,9 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
             ("$chosen", update.IsChosen ? 1 : 0),
             ("$now", now));
 
+        // "None" from a fresh answer counts as asked. A title the user chose can come from a list that was saved before there were ratings.
+        if (update.Rating is not null || !update.IsChosen) await SaveRatingAsync(connection, transaction, update.ProviderUrl, update.Rating, now, cancellationToken);
+
         if (!string.IsNullOrWhiteSpace(update.ArtworkPath))
         {
             await ExecuteAsync(connection, transaction, """
@@ -212,6 +217,39 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
         command.Parameters.AddWithValue("$id", titleId);
         return await command.ExecuteScalarAsync(cancellationToken) is string { Length: > 0 } choices ? JsonSerializer.Deserialize<OnlineTitle[]>(choices) ?? [] : [];
     }
+
+    /// <summary>Pages of titles in the library whose rating was not read since then.</summary>
+    public async Task<IReadOnlyList<Uri>> LoadPagesToRateAsync(DateTimeOffset since, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT DISTINCT p.ProviderUrl FROM ProviderMatch p LEFT JOIN Rating r ON r.Page = p.ProviderUrl
+            WHERE (p.IsManual = 1 OR p.Confidence >= $sure) AND p.TitleId IN (SELECT TitleId FROM MediaFile) AND (r.Page IS NULL OR r.AskedUtc < $since);
+            """;
+        command.Parameters.AddWithValue("$sure", MetadataMatchPolicy.SureConfidence);
+        command.Parameters.AddWithValue("$since", since.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        var pages = new List<Uri>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            if (!reader.IsDBNull(0) && Uri.TryCreate(reader.GetString(0), UriKind.Absolute, out var page)) pages.Add(page);
+        return pages;
+    }
+
+    /// <param name="score">Null if there is none. That is remembered too, so it is not asked every time.</param>
+    public async Task SaveRatingAsync(Uri page, double? score, DateTimeOffset asked, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
+        await SaveRatingAsync(connection, transaction, page.OriginalString, score, asked.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture), cancellationToken);
+        transaction.Commit();
+    }
+
+    private static Task SaveRatingAsync(SqliteConnection connection, SqliteTransaction transaction, string page, double? score, string asked, CancellationToken cancellationToken)
+        => ExecuteAsync(connection, transaction, """
+            INSERT INTO Rating(Page, Score, AskedUtc) VALUES($page, $score, $asked)
+            ON CONFLICT(Page) DO UPDATE SET Score = excluded.Score, AskedUtc = excluded.AskedUtc;
+            """, cancellationToken, ("$page", page), ("$score", score), ("$asked", asked));
 
     /// <summary>Pictures from the internet whose file is gone, although the drive is there.</summary>
     public async Task<IReadOnlyList<LostPicture>> LoadLostPicturesAsync(CancellationToken cancellationToken = default)

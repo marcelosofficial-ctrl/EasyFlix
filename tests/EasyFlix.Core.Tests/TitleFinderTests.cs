@@ -259,6 +259,110 @@ public sealed class TitleFinderTests : IDisposable
         Assert.Equal(asked, _internet.Asked.Count); // its address is known, so nothing is looked up
     }
 
+    [Theory]
+    [InlineData("Dune (1984).mkv", "TMDB")]
+    [InlineData(@"Breaking Bad\Breaking Bad S01E01.mkv", "TVmaze")]
+    [InlineData(@"Cowboy Bebop\Cowboy Bebop S01E01.mkv", "AniList")]
+    public async Task ARatingIsKeptOnThisPc(string file, string source)
+    {
+        HasRatings("8.4", "84");
+        await AddAsync(file);
+        await FindAsync();
+        Assert.DoesNotContain(_internet.Asked, asked => asked.Contains("/shows/") || asked.Contains("/3/movie/") || asked.Contains("Media(id")); // it came with the first answer
+
+        _internet.Broken = true;
+        var title = Assert.Single(await new CatalogStore(_catalog.DatabasePath).LoadTitleSummariesAsync());
+        Assert.Equal((8.4, source, $"\u2605 8.4 on {source}"), (title.Rating, title.RatingSource, title.RatingText));
+        Assert.Equal(8.4, (await _catalog.LoadTitleDetailsAsync(title.Id))!.Title.Rating);
+    }
+
+    [Theory]
+    [InlineData("Dune (1984).mkv", """{"vote_average":8.4,"vote_count":3000}""", "https://api.themoviedb.org/3/movie/841?")]
+    [InlineData(@"Breaking Bad\Breaking Bad S01E01.mkv", """{"rating":{"average":8.4}}""", "https://api.tvmaze.com/shows/169")]
+    [InlineData(@"Cowboy Bebop\Cowboy Bebop S01E01.mkv", """{"data":{"Media":{"averageScore":84}}}""", "https://graphql.anilist.co/")]
+    public async Task ALibraryFromAnOlderVersionGetsItsRatingsOnce(string file, string answer, string address)
+    {
+        HasRatings("null", "null");
+        await AddAsync(file);
+        await FindAsync();
+        var id = Assert.Single(await _catalog.LoadTitleSummariesAsync()).Id;
+        await ExecuteAsync("DELETE FROM Rating;");
+        (_internet.One, var asked) = (answer, _internet.Asked.Count);
+
+        Assert.Equal(1, (await FindAsync()).Rated);
+
+        Assert.StartsWith(address, Assert.Single(_internet.Asked.Skip(asked)));
+        Assert.Equal(8.4, Assert.Single(await _catalog.LoadTitleSummariesAsync()).Rating);
+        Assert.Equal(0, (await FindAsync()).Rated);
+        Assert.Equal(asked + 1, _internet.Asked.Count);
+        Assert.Equal(id, Assert.Single(await _catalog.LoadTitleSummariesAsync()).Id);
+    }
+
+    [Fact]
+    public async Task ARatingIsReadAgainAfterAMonthAndStaysWithoutInternet()
+    {
+        HasRatings("8.4", "84");
+        await AddAsync("Dune (1984).mkv");
+        await FindAsync();
+
+        _internet.Broken = true;
+        Assert.Equal(0, (await FindAsync(now: DateTimeOffset.UtcNow.AddDays(31))).Rated);
+        Assert.Equal(8.4, Assert.Single(await _catalog.LoadTitleSummariesAsync()).Rating);
+
+        (_internet.Broken, _internet.One) = (false, """{"vote_average":7.9,"vote_count":3100}""");
+        Assert.Equal(1, (await FindAsync(now: DateTimeOffset.UtcNow.AddDays(31))).Rated);
+        Assert.Equal(7.9, Assert.Single(await _catalog.LoadTitleSummariesAsync()).Rating);
+    }
+
+    [Fact]
+    public async Task AHandfulOfVotesIsNoRating()
+    {
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3, "10")];
+        _internet.One = """{"vote_average":10,"vote_count":3}""";
+        await AddAsync("Dune (1984).mkv");
+        await FindAsync();
+        Assert.Null(Assert.Single(await _catalog.LoadTitleSummariesAsync()).RatingText);
+
+        var asked = _internet.Asked.Count;
+        await FindAsync();
+        Assert.Equal(asked, _internet.Asked.Count); // "none" is an answer too
+    }
+
+    [Fact]
+    public async Task AnotherTitleBringsItsOwnRating()
+    {
+        HasRatings("8.4", "84");
+        await AddAsync("Dune (1984).mkv");
+        await FindAsync();
+        var id = Assert.Single(await _catalog.LoadTitleSummariesAsync()).Id;
+        _internet.Movies = [FakeInternet.Movie(11, "Jodorowsky's Dune", 2014, 300, "7.7")];
+
+        await Finder().ChooseAsync(id, Assert.Single(await Finder().SearchAsync(MediaKind.Movie, "Jodorowsky")));
+        Assert.Equal(7.7, Assert.Single(await _catalog.LoadTitleSummariesAsync()).Rating);
+    }
+
+    [Fact]
+    public async Task WithoutAKeyNoFilmRatingIsAskedFor()
+    {
+        HasRatings("null", "null");
+        await AddAsync("Dune (1984).mkv");
+        await FindAsync();
+        await ExecuteAsync("DELETE FROM Rating;");
+        (_key, var asked) = (null, _internet.Asked.Count);
+        await FindAsync();
+        Assert.Equal(asked, _internet.Asked.Count);
+
+        (_key, _internet.One) = ("test", """{"vote_average":8.4,"vote_count":3000}""");
+        Assert.Equal(1, (await FindAsync()).Rated);
+    }
+
+    private void HasRatings(string outOfTen, string outOfHundred)
+    {
+        _internet.Movies = [FakeInternet.Movie(841, "Dune", 1984, 3000, outOfTen)];
+        _internet.Shows = $"[{FakeInternet.Show(169, "Breaking Bad", 2008, 99, rating: outOfTen)}]";
+        _internet.Anime = FakeInternet.AnimeList(FakeInternet.Series(1, "Cowboy Bebop", 1998, 90000, score: outOfHundred));
+    }
+
     private TitleFinder Finder() => new(_catalog, new OnlineTitles(new HttpClient(_internet), () => _key) { Pause = TimeSpan.Zero }, SaveAsync);
 
     private async Task<LookupResult> FindAsync(bool again = false, DateTimeOffset? now = null)

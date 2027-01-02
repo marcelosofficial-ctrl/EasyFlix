@@ -12,6 +12,9 @@ public sealed record LookupResult(int Tried, int Updated, int Unsure, int Failed
 {
     /// <summary>Two shows turned out to be one, so the folders should be checked again.</summary>
     public bool NeedsCheck { get; init; }
+
+    /// <summary>Ratings that were read again, or for the first time.</summary>
+    public int Rated { get; init; }
 }
 
 /// <summary>Finds pictures and descriptions for the titles of the library and remembers what it asked.</summary>
@@ -74,7 +77,25 @@ public sealed class TitleFinder(CatalogStore catalog, OnlineTitles online, SaveP
             var done = Interlocked.Increment(ref tried);
             progress?.Invoke(done, due.Length);
         });
-        return new(tried, updated, unsure, failed) { NeedsCheck = updated > 0 && await _store.HasDoubleShowsAsync(cancellationToken) };
+
+        var rated = 0;
+        var pages = (await _store.LoadPagesToRateAsync(time - Rest, cancellationToken)).Where(online.CanRate);
+        await Parallel.ForEachAsync(pages, new ParallelOptions { MaxDegreeOfParallelism = AtOnce, CancellationToken = cancellationToken }, async (page, token) =>
+        {
+            if (Volatile.Read(ref failedInARow) >= FailuresUntilItStops) return;
+            try
+            {
+                await _store.SaveRatingAsync(page, await online.RatingAsync(page, token), time, token);
+                Interlocked.Exchange(ref failedInARow, 0);
+                Interlocked.Increment(ref rated);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
+            {
+                // The one from last time stays.
+                Interlocked.Increment(ref failedInARow);
+            }
+        });
+        return new(tried, updated, unsure, failed) { NeedsCheck = updated > 0 && await _store.HasDoubleShowsAsync(cancellationToken), Rated = rated };
     }
 
     private async Task<OnlineAnswer> FindOneAsync(CatalogTitleSummary title, bool isGuess, DateTimeOffset now, CancellationToken cancellationToken)
@@ -120,7 +141,7 @@ public sealed class TitleFinder(CatalogStore catalog, OnlineTitles online, SaveP
         var backdrop = wantsBackdrop ? await save(titleId, "backdrop", found.Backdrop, cancellationToken) : null;
         await _store.ApplyAsync(new CatalogMetadataUpdate(
             titleId, found.Year, found.Description, poster, found.Provider, found.ProviderId, found.Page.ToString(), found.Poster?.ToString(), confidence,
-            backdrop, found.Backdrop?.ToString()) { Replaces = replaces, IsChosen = isChosen }, cancellationToken);
+            backdrop, found.Backdrop?.ToString()) { Replaces = replaces, IsChosen = isChosen, Rating = found.Rating }, cancellationToken);
     }
 
     private static bool HasPoster(CatalogTitleSummary title)

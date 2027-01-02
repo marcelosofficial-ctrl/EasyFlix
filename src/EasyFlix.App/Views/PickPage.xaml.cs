@@ -135,7 +135,7 @@ public partial class PickPage : UserControl
         cards[chosen].Pose.To(y: -8, size: 1.18);
 
         FilmTitle.Title = title.DisplayTitle;
-        Facts.Text = string.Join("  \u00b7  ", new[] { title.Year, title.KindLabel, seconds is { } length ? PlaybackText.Duration(length) : null }
+        Facts.Text = string.Join("  \u00b7  ", new[] { title.Year, title.KindLabel, seconds is { } length ? PlaybackText.Duration(length) : null, title.RatingText }
             .Where(fact => !string.IsNullOrWhiteSpace(fact)));
         PlayThis.Visibility = Visibility.Visible;
         Again.Content = "Shuffle again";

@@ -1,3 +1,4 @@
+using System.Globalization;
 using EasyFlix.Core.Services;
 
 namespace EasyFlix.Core.Models;
@@ -28,6 +29,13 @@ public sealed record CatalogTitleSummary(
     public DateTimeOffset AddedUtc { get; init; }
 
     public DateTimeOffset NewestFileUtc { get; init; }
+
+    /// <summary>Out of ten, as its source had it when it was last asked.</summary>
+    public double? Rating { get; init; }
+
+    public string? RatingSource { get; init; }
+
+    public string? RatingText => Rating is { } rating ? string.Create(CultureInfo.InvariantCulture, $"\u2605 {rating:0.0} on {RatingSource}") : null;
 
     /// <summary>A video from a phone or camera with a picture taken out of it.</summary>
     public bool IsPhoto => ArtworkPath?.EndsWith(HomeVideo.FrameEnding, StringComparison.OrdinalIgnoreCase) == true;
