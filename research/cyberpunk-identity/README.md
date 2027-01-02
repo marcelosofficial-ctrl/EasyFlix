@@ -15,6 +15,7 @@ This is a four-pass research project for a new EasyFlix logo and startup intro. 
 | Round 4 | Short, pointed crab legs; the opening in the browser for movie-night room links | Done; legs scrapped in round 5 (`round-4/`, `storyboard-v4/`, `logo/final-crt-crab/`, `web/`) |
 | Round 5 | A cyberpunk CRT stand; EASYFLIX in Tanker projected out of the screen onto the floor; old-bulb flicker | **Done** (`round-5/`, `storyboard-v5/`, `logo/final-crt-stand/`, `web/`) |
 | Round 6 | Last concept round: version A with short splayed legs and version B with the stand, a side antenna, the beam from the whole glass, the broken-projector breakout; final design and motion handed to Claude Code | **Done** (`round-6/`, `storyboard-v6/`, `logo/r6/`) |
+| Round 7 | Version A picked; red antenna light; soft beam with no lines; no light while off or flickering; length fitted to the measured start (1.3 s); optional sound; a playable concept and its script | **Done** (`round-7/`, `prototype/`) |
 | Round 2 | The owner's changes: a CRT monitor, a prism play, Netflix-style zoom; OPEN, CLOSE and PLAYER versions | **Done** (`round-2/`, `storyboard-v2/`, `logo/final-crt/`) |
 
 After Pass 1, the owner said "continue onwards, be faster", so Passes 1b–4 ran back to back. The animation is built by the owner's EasyFlix Claude Code chat from `pass-4/CLAUDE-CODE-HANDOFF.md`, not here. `pass-4/MESSAGE-FOR-CLAUDE-CODE.md` is the paste-ready message for that chat.

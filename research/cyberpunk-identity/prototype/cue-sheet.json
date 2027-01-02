@@ -1,0 +1,383 @@
+{
+ "title": "EasyFlix OPEN, round 7 concept (version A)",
+ "frame": [
+  1600,
+  900
+ ],
+ "px": {
+  "play_x": [
+   740,
+   856
+  ],
+  "title_y": [
+   529,
+   724
+  ],
+  "tv_pivot": [
+   793,
+   520
+  ]
+ },
+ "usable_ms": 1300,
+ "gate_ms": 1000,
+ "end_ms": 1400,
+ "why_this_long": "A warm start of the real app is ready in about 1.0 to 1.2 s (measured, see ROUND-7-REPORT.md), so the reveal lands at about 1.2 s and input works at 1.3 s. A cold first start (about 3 s) holds calmly in the storm until ready.",
+ "brightness": [
+  [
+   0,
+   0
+  ],
+  [
+   60,
+   0
+  ],
+  [
+   60,
+   0.7
+  ],
+  [
+   110,
+   0.7
+  ],
+  [
+   110,
+   0
+  ],
+  [
+   150,
+   0
+  ],
+  [
+   150,
+   0.8
+  ],
+  [
+   190,
+   0.8
+  ],
+  [
+   190,
+   0
+  ],
+  [
+   230,
+   0
+  ],
+  [
+   230,
+   0.5
+  ],
+  [
+   330,
+   0.85
+  ],
+  [
+   560,
+   0.95
+  ],
+  [
+   650,
+   1.15
+  ],
+  [
+   660,
+   1.2
+  ],
+  [
+   740,
+   0.6
+  ],
+  [
+   800,
+   0
+  ]
+ ],
+ "brightness_rule": "glass flicker steps 60-230 light only the glass; room, beam, title and stand lights follow brightness only from 230 on (they are 0 before)",
+ "layers": [
+  {
+   "id": "antenna-glow",
+   "file": "antenna-glow.jpg",
+   "blend": "screen",
+   "on": [
+    [
+     0,
+     1
+    ],
+    [
+     1400,
+     1
+    ]
+   ],
+   "note": "always on"
+  },
+  {
+   "id": "tv-off",
+   "file": "tv-off.png",
+   "on": [
+    [
+     0,
+     1
+    ],
+    [
+     660,
+     1
+    ],
+    [
+     661,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "tv-flicker",
+   "file": "tv-flicker.png",
+   "on": "glass flicker steps 60-110 and 150-190"
+  },
+  {
+   "id": "room",
+   "file": "room.jpg",
+   "blend": "screen",
+   "opacity": "brightness from 230"
+  },
+  {
+   "id": "tv-on",
+   "file": "tv-on.png",
+   "opacity": "brightness from 230 (0.5 to 1 maps to 0 to 1)"
+  },
+  {
+   "id": "beam",
+   "file": "beam.jpg",
+   "blend": "screen",
+   "opacity": "brightness from 330"
+  },
+  {
+   "id": "title",
+   "file": "title.jpg",
+   "blend": "screen",
+   "opacity": "brightness from 330",
+   "reveal": [
+    330,
+    450
+   ],
+   "note": "scans in far to near"
+  },
+  {
+   "id": "play",
+   "file": "play.png",
+   "draw_in": [
+    450,
+    560
+   ]
+  },
+  {
+   "id": "title-broken-1",
+   "file": "title-broken-1.jpg",
+   "blend": "screen",
+   "on": [
+    [
+     660,
+     1
+    ],
+    [
+     700,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "title-broken-2",
+   "file": "title-broken-2.jpg",
+   "blend": "screen",
+   "on": [
+    [
+     700,
+     1
+    ],
+    [
+     760,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "burst",
+   "file": "burst.jpg",
+   "blend": "screen",
+   "on": [
+    [
+     660,
+     1
+    ],
+    [
+     800,
+     0
+    ]
+   ],
+   "motion": "scale 1 to 1.35 toward the camera"
+  },
+  {
+   "id": "dive",
+   "file": "dive.jpg",
+   "on": [
+    [
+     740,
+     0
+    ],
+    [
+     800,
+     1
+    ],
+    [
+     900,
+     1
+    ],
+    [
+     920,
+     0
+    ]
+   ],
+   "motion": "scale 1 to 2.2 (the camera dives in)"
+  },
+  {
+   "id": "storm",
+   "file": "storm.jpg",
+   "on": [
+    [
+     880,
+     0
+    ],
+    [
+     920,
+     1
+    ]
+   ],
+   "motion": "drifts left; holds here until ready"
+  },
+  {
+   "id": "overwhelm",
+   "file": "overwhelm.jpg",
+   "on": [
+    [
+     1070,
+     0
+    ],
+    [
+     1110,
+     1
+    ],
+    [
+     1170,
+     1
+    ],
+    [
+     1190,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "reveal",
+   "file": "reveal.jpg",
+   "on": [
+    [
+     1170,
+     0
+    ],
+    [
+     1190,
+     1
+    ],
+    [
+     1260,
+     1
+    ],
+    [
+     1300,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "app",
+   "file": "app.jpg",
+   "on": [
+    [
+     1170,
+     0
+    ],
+    [
+     1300,
+     1
+    ]
+   ],
+   "motion": "scale 1.02 to 1.00"
+  }
+ ],
+ "motion": [
+  "tv: shudder +-1.5 deg on each flicker step (60, 150); still from 330 until the breakout",
+  "breakout 660: tv kicks back -4 deg and bobs 1.4 units, settles on a spring (bounce 0.2) while it fades by 800",
+  "antenna: whips +14 deg at 660, swings back past the rest (-10) at 740, settles by 900 (a damped spring, ~6 Hz)",
+  "shards carry momentum: each keeps its launch velocity, with spin, and fades by 900",
+  "title 660-760: torn slices slip sideways, the frame is knocked and skewed, prism colours separate, then the beam dies"
+ ],
+ "flashes": "exactly 3 in the first second: glass flicker at 60 and 150 (small area; the room stays dark), breakout at 660. Overwhelm at 1,070 to 1,170 is a smooth swell, more than 1 s after the first flash",
+ "sound": {
+  "default": "off; a setting \"Opening sound\" turns it on (Settings > Look and feel). Never plays with reduced motion or when the system is muted",
+  "cues": [
+   {
+    "t": 0,
+    "file": "crt-cold-start.wav",
+    "gain": 0.8,
+    "what": "relay thunk, degauss hum, flyback whine"
+   },
+   {
+    "t": 60,
+    "file": "flicker-buzz.wav",
+    "gain": 0.6,
+    "what": "old-bulb buzz"
+   },
+   {
+    "t": 150,
+    "file": "flicker-buzz.wav",
+    "gain": 0.5,
+    "what": "old-bulb buzz"
+   },
+   {
+    "t": 240,
+    "file": "flicker-buzz.wav",
+    "gain": 0.25,
+    "what": "the struggle, quieter"
+   },
+   {
+    "t": 655,
+    "file": "glass-break.wav",
+    "gain": 0.9,
+    "what": "the play breaks the glass"
+   },
+   {
+    "t": 660,
+    "file": "electric-burst.wav",
+    "gain": 0.8,
+    "what": "electric explosion"
+   },
+   {
+    "t": 720,
+    "file": "light-swell.wav",
+    "gain": 0.7,
+    "what": "original console-style swell while the lines pass"
+   },
+   {
+    "t": 740,
+    "file": "dive-wind.wav",
+    "gain": 0.6,
+    "what": "wind rush during the dive"
+   },
+   {
+    "t": "on HOLD",
+    "file": "hold-loop.wav",
+    "gain": 0.4,
+    "what": "quiet loop only while still loading; fades out over 200 ms at ready"
+   }
+  ]
+ }
+}

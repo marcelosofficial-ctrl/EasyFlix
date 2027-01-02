@@ -1,7 +1,27 @@
 # Claude Code handoff: EasyFlix OPEN, CLOSE and PLAYER animations, plus the CRT logo
 
 **Version 5** (round 5, 2027-01-02): the legs are scrapped for a cyberpunk CRT stand (section 2b), the EasyFlix title is projected out of the screen onto the floor in the Tanker typeface (section 2d), and the light flickers like an old bulb. The web version for movie-night room links is in section 2c. Earlier versions are in git history. Read `../00-CONCLUSION.md` first.
-## Start here (version 6): what is yours
+## Start here (version 7): what is yours
+
+**Where this section and the rest of the file disagree, this section wins.**
+- **Make your own version** of the opening. Use our playable concept (`research/cyberpunk-identity/prototype/index.html`, open it in a browser) and its script (`round-7/CUE-SHEET.md`, `prototype/cue-sheet.json`) as a reference, not a template. The owner will compare yours with ours and pick one, so make yours as good as you can: your own design detail, timing and easing.
+- **Version A only:** the CRT on four short, splayed, tapered cyberpunk legs, with the side antenna.
+- **The antenna's red light** (`#FF3B5C`) glows and is **always on**, even while the TV is off.
+- **Light rules:**
+  - nothing lights up while the TV is off or flickering: only the glass flickers;
+  - the room, beam, title and stand lights come on when it catches, driven by one brightness value;
+  - the beam is a soft, wide glow from the whole glass, with **no drawn lines**.
+- **Length:** a warm start is ready in about 1.0 to 1.2 s (measured, `round-7/ROUND-7-REPORT.md`). Fit the opening to that: the app appears at about 1.2 s and is usable at 1.3 s. Hold in the storm only while the app is still loading, as on a cold first start. **Never make startup slower**: measure the start with and without your opening and report both.
+- **Sound, as a setting, off by default:**
+  - the cues are CRT cold start, bulb buzz, glass break with an electric burst, a swell while the light lines pass, and a wind rush during the dive;
+  - our seven synthesised placeholders are in `prototype/sound/`, free to use or replace;
+  - don't use the PlayStation 2 sound or anything close to it;
+  - only use CC0 or self-made sounds, and note each source;
+  - never play sound with reduced motion on.
+- The breakout still needs natural secondary motion (the TV kicks back, the antenna whips, shards carry momentum) and the broken-projector glitch with prism colours.
+- Fonts, branches, flashes, the web version and the tests: as in version 6 below and the rest of this file.
+
+## Version 6 notes (still hold where version 7 doesn't change them)
 
 **Where this section and the rest of the file disagree, this section wins.**
 - **You own the final design and all the motion.** Everything in `research/cyberpunk-identity/` is concept mockups and direction from the owner. Make it better than our stills: your own curves, detail, timing and easing. Don't trace the mockups.

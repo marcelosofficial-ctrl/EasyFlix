@@ -4,7 +4,17 @@ Updated 2027-01-02. This is the result of the whole study. The study itself is l
 - Nothing is built yet. The EasyFlix Claude Code chat builds everything from `pass-4/CLAUDE-CODE-HANDOFF.md`.
 - Tags: VERIFIED / INFERRED / UNKNOWN / NOT RUN.
 
-## 0. Round 6: where it stands now (read this part first)
+## 0. Round 7: where it stands now (read this part first)
+
+- **The pick is version A**, the monitor on four short splayed legs (`logo/r6/A-legs/`), now with a **red light on the antenna tip** that glows and stays on the whole time, even with the TV off.
+- **The beam has no lines**: a soft, wide glow from the whole glass down to EASYFLIX on the floor.
+- **No light at all** while the TV is off or flickering. Only the glass flickers; the room, beam, title and stand lights come on when it catches.
+- **Length fitted to the real start:** a warm start is ready in about 1.0 to 1.2 s (measured), so the app appears at about 1.2 s and works at 1.3 s. A cold first start (about 3 s) holds in the storm until ready.
+- **Sound is optional** (a setting): CRT cold start, bulb buzz, glass break, electric burst, an original console-style swell (not the PlayStation sound) and a wind rush.
+- **Playable concept:** `prototype/index.html` (with and without sound). **Script:** `round-7/CUE-SHEET.md`.
+- **Next:** the EasyFlix Claude Code chat makes its own version from this reference, and the owner compares both and picks one.
+
+## 0b. Round 6 (still holds where round 7 doesn't change it)
 
 This is the last concept round. **The EasyFlix Claude Code chat now does the final logo files and all the motion**, and should improve on these mockups, not trace them.
 
