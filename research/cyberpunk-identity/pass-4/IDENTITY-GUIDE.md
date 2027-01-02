@@ -1,4 +1,4 @@
-# EasyFlix identity guide (Pass 4, updated for round 2)
+# EasyFlix identity guide (Pass 4, updated for round 5)
 
 This is the identity for the new logo and intro. The logo still needs the owner's final yes. Until then, nothing in the app changes.
 
@@ -7,7 +7,7 @@ This is the identity for the new logo and intro. The logo still needs the owner'
 **A CRT monitor whose play button is made of light turning into a cyberpunk spectrum.**
 - Steel and glass carry the premium feel.
 - The spectrum lines and the cyan/magenta split carry the cyberpunk.
-- The cyan power LED and the cyan i dot carry the cute.
+- The cyan power LED and the title projected out of the screen carry the fun.
 
 ## 2. Logo
 
@@ -16,7 +16,8 @@ This is the identity for the new logo and intro. The logo still needs the owner'
 | App icon, 32 px and up | `icon-tile.svg`, `icon-32.png` … `icon-1024.png` | Opaque near-black tile with a 7.5% radius. The violet top light line appears at 48 px and up only. |
 | App icon, 16–24 px | `icon-tile-small.svg`, `icon-16/20/24.png` | No stand, five thick lines. |
 | Windows ICO | `EasyFlix-CRT.ico` | 16, 20, 24, 32, 40, 48, 64, 128, 256, each rendered from vector. |
-| Startup overlay, splash | `lockup-stacked.svg` | Monitor above the wordmark, with the tagline below in #8E9AAD. |
+| Hero, splash, website | `../final-crt-stand/hero-dark.png` | The monitor on its stand projecting EASYFLIX onto the floor. This is the main lockup from round 5. |
+| Flat title (where nothing is projected) | `../final-crt-stand/title/wordmark-tanker.svg` | The Tanker outlines. |
 | Headers, website nav | `lockup-horizontal.svg` | The monitor is about 2.3× the cap height. |
 | Poster, website hero | `mark-breakout.svg` | The intro's hit frame (the play bursting through the glass). |
 | Intro first frame | `mark-off.svg` | The monitor switched off. |
@@ -33,19 +34,19 @@ This is the identity for the new logo and intro. The logo still needs the owner'
 - No rounded "bubble" monitor.
 - No knobs or extra details.
 - Don't rotate the play.
-- No glitch on the wordmark in stills.
+- No glitch on the flat title in stills. The projected title keeps its colour split, because that is the look.
 
-## 2b. Legs and light (round 4)
+## 2b. Stand, title and light (round 5)
 
-- **Legs:** two short, pointed crab legs replace the stand, one at each bottom corner.
-  - An armoured graphite arm with a steel spine rises outward to a high knee, with a small steel barb past it.
-  - A steel blade drops from the knee to a sharp point. A magenta light edge runs down its lower part.
-  - The joints are hexagons with cyan cores. Every part is one hard polygon: no pads, pistons or round discs.
-  - The knees fold outward and stay level with or above the hips, which is what reads as a crab.
-  - Files: `logo/final-crt-crab/`, with the rig in `rig.json` and the six poses in `pose-sheet.png`. The round-3 legs are set aside.
-  - At 16–24 px, use the leg-free drawing.
-- **Acting:** Pixar-lamp body language: anticipation before a hop, one overshoot on the stand-up and the landing, and a nod. No face, no eyes.
-- **Light:** the screen is the only light source. While the glass is lit it lights the room: bloom, volumetric shafts, a floor pool and a rim on the steel. When the glass is off, everything is dark, including the joint lights.
+- **Stand:** the legs are scrapped. The monitor sits on a cyberpunk stand, all hard polygons:
+  - a hex pivot and a chamfered yoke under the housing;
+  - a faceted spine with a cyan light slot;
+  - two steel tension struts;
+  - a wide chamfered plinth with a magenta underglow.
+  - Files: `logo/final-crt-stand/` (`mark.svg`, icons, `stand.json`). At 16–24 px, use the stand-free drawing.
+- **Title:** EASYFLIX in **Tanker**, projected out of the glass as a cone of light onto the floor in front of the monitor. It is upright for the viewer, in the spectrum with a white core, with CRT scanlines, heavy colour split, grain and soft focus, like an old projector. Geometry: `logo/final-crt-stand/title/projection.json`.
+- **Movement:** only the housing moves, a few degrees on its pivot: a shudder in the flicker and a recoil at the breakout. It holds still while the title is projected. No face, no eyes.
+- **Light:** the screen is the only light source. While the glass is lit it lights the room: bloom, volumetric shafts, a floor pool and a rim on the steel. When the glass is off, everything is dark, including the stand lights, the beam and the title. The light flickers on like an old bulb struggling to catch.
 
 ## 3. Colour (HEX)
 
@@ -55,7 +56,7 @@ This is the identity for the new logo and intro. The logo still needs the owner'
 | `Glass` | `#07080E` | Monitor screen |
 | `Steel.Hi` / `Steel.Mid` / `Steel.Lo` | `#F2F5FB` / `#B9C1D0` / `#6F788B` | Monitor housing gradient (molten steel) |
 | `Mark` | `#F8FAFF` | Rays' white core, wordmark |
-| `Cyan` | `#35D3FF` | Left fringe, power LED, i dot |
+| `Cyan` | `#35D3FF` | Left fringe, power LED, stand slot and pivot |
 | `Magenta` | `#FF4FD8` | Right fringe (now part of the still logo, by the owner's choice) |
 | `Spectrum` | `#35D3FF` `#3D7BFF` `#7B6CFF` `#B14DFF` `#FF4FD8` `#FF2E88` `#FFB23E` | The 7 prism lines, top to bottom; each fades in from white over its first 20%. No green. |
 | `Violet` | `#7B6CFF` | Room light: screen glow, icon top line, intro bloom. Never a fill. |
@@ -66,7 +67,8 @@ This is the identity for the new logo and intro. The logo still needs the owner'
 
 ## 4. Typography
 
-- **Wordmark:** outlined from **Geist** at weight 620, tracking −1.8%. Source: google/fonts, SIL OFL 1.1; licence in `fonts/OFL.txt`. Ship it as outlines (path data), not as live text.
+- **Title (round 5):** **Tanker** by Indian Type Foundry (Fontshare), free under the ITF Free Font License v2.0 for logos and wordmarks (VERIFIED from the licence text). Ship it only as outlines or images. The licence forbids modifying, subsetting, converting or redistributing the font files, so they are never committed or shipped. Backup: **Anton** (SIL OFL).
+- **Old wordmark:** Geist at weight 620 with the cyan i dot (rounds 1–4). Retired by the owner's choice of Tanker.
 - **The i:** a dotless i with a round cyan dot, matching the power LED.
 - **UI text:** unchanged; the app keeps its current font stack.
 

@@ -1,0 +1,128 @@
+{
+ "units": "mark units (the 100x100 mark box), world y up, z toward the back; glass plane z = 0; floor y = 0 is mark y 83",
+ "frame": [
+  1600,
+  900
+ ],
+ "camera": {
+  "pos": [
+   0.0,
+   92.0,
+   -235.0
+  ],
+  "pitch": 13.0,
+  "f": 760.0,
+  "cx": 800.0,
+  "cy": 410.0,
+  "vertical_fov_deg": 61.26,
+  "note": "pinhole, pitched down by pitch degrees, looking toward +z"
+ },
+ "glass_world": {
+  "x0": -29.5,
+  "x1": 29.5,
+  "y0": 32.0,
+  "y1": 70.5
+ },
+ "apex_world": [
+  0.0,
+  66.5,
+  16.0
+ ],
+ "title_floor_rect": {
+  "x0": -58.0,
+  "x1": 58.0,
+  "z_far": -22.0,
+  "z_near": -96.0
+ },
+ "title_floor_corners_world": [
+  [
+   -58.0,
+   0.0,
+   -22.0
+  ],
+  [
+   58.0,
+   0.0,
+   -22.0
+  ],
+  [
+   58.0,
+   0.0,
+   -96.0
+  ],
+  [
+   -58.0,
+   0.0,
+   -96.0
+  ]
+ ],
+ "exit_window_on_glass_world": [
+  [
+   -24.421052631578945,
+   38.5,
+   0.0
+  ],
+  [
+   24.421052631578945,
+   38.5,
+   0.0
+  ],
+  [
+   8.285714285714285,
+   57.0,
+   0.0
+  ],
+  [
+   -8.285714285714285,
+   57.0,
+   0.0
+  ]
+ ],
+ "title_quad_screen_px": [
+  [
+   606.87,
+   548.95
+  ],
+  [
+   993.13,
+   548.95
+  ],
+  [
+   1082.32,
+   694.14
+  ],
+  [
+   517.68,
+   694.14
+  ]
+ ],
+ "tv_mark_box_screen": {
+  "x": 635.499,
+  "y": 264.929,
+  "scale_x": 3.144,
+  "scale_y": 3.05
+ },
+ "texture_px": [
+  2048,
+  556
+ ],
+ "css_matrix3d_texture_to_frame": [
+  0.188606594,
+  0.0,
+  0,
+  0.0,
+  -0.454554635,
+  -0.133264154,
+  0,
+  -0.000568193,
+  0,
+  0,
+  1,
+  0,
+  606.866848161,
+  548.947552877,
+  0,
+  1.0
+ ],
+ "how": "WPF: Viewport3D with this camera and a floor quad, or pre-warp the title texture with the homography. Web: an element of texture_px size with transform-origin 0 0 and transform: matrix3d(...), scaled with the stage."
+}

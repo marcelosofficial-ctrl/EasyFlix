@@ -4,26 +4,25 @@ Updated 2027-01-02. This is the result of the whole study. The study itself is l
 - Nothing is built yet. The EasyFlix Claude Code chat builds everything from `pass-4/CLAUDE-CODE-HANDOFF.md`.
 - Tags: VERIFIED / INFERRED / UNKNOWN / NOT RUN.
 
-## 1. The logo: "Broadcast", a CRT monitor on two crab legs
+## 1. The logo: "Broadcast", a CRT monitor that projects its own name
 
-- A steel CRT monitor whose play button is **7 light lines turning from white into a cyberpunk spectrum**, with cyan and magenta fringes. It stands on two **short, pointed crab legs**, one at each bottom corner. Each has an armoured arm that rises to a high knee with a barb, and a steel blade that drops to a sharp tip. The joints are hexagons with cyan cores, and a magenta light edge runs down each blade.
-- The cute part comes from its body language (it squats, springs and tilts) and the cyan power LED. It has no face.
-- Files: `logo/final-crt-crab/` (the round-3 legs in `logo/final-crt-legs/` are set aside):
+- A steel CRT monitor whose play button is **7 light lines turning from white into a cyberpunk spectrum**, with cyan and magenta fringes.
+- It sits on a **cyberpunk stand**: a hex pivot, a yoke, a faceted spine with a cyan light slot, two steel struts and a chamfered plinth with a magenta underglow. The legs of rounds 3 and 4 are scrapped.
+- **The title is projected out of the screen.** The glass throws a cone of light onto an invisible floor in front of it, and EASYFLIX lands there in **Tanker**, in the spectrum, with scanlines, grain and heavy chromatic aberration, like an old projector.
+- Files: `logo/final-crt-stand/`:
 
 | File | What it is |
 |---|---|
-| `mark.svg` | The logo |
-| `mark-off.svg` | The logo switched off |
-| `pose-*.svg`, `pose-sheet.png` | The six poses |
-| `icon-*.png`, `EasyFlix-CRT-Crab.ico` | App icons |
-| `hero-dark.png` | Hero image |
-| `lockup-stacked.svg`, `wordmark.svg` | Stacked lockup, and the wordmark as outlines |
-| `rig.json` | The leg rig, for the build |
+| `hero-dark.png` | The main lockup: the monitor projecting its title |
+| `mark.svg`, `mark-off.svg` | The monitor on its stand, on and off |
+| `icon-*.png`, `EasyFlix-CRT-Stand.ico` | App icons (16–24 px use the stand-free drawing) |
+| `stand.json` | The stand and its movement limits |
+| `title/projection.json` | The cone and floor geometry, with the ready homography and CSS `matrix3d` |
+| `title/title-texture.png`, `title/wordmark-tanker.svg` | The projected title texture and the flat title outlines |
 | `light/` | Glow textures |
-| `../../web/` | The same rig, marks and masks for the browser version |
+| `../../web/` | The same parts for the browser version |
 
-- At 16–24 px the icon uses the leg-free drawing (`logo/final-crt/icon-tile-small.svg`).
-- Wordmark: Geist (OFL) at weight 620, with a round cyan dot on the i.
+- **Font licence:** Tanker is free for logos under the ITF Free Font License (VERIFIED). Ship only outlines and images, **never the font files**. Backup: Anton (SIL OFL).
 
 ## 2. Palette (HEX)
 
@@ -32,36 +31,37 @@ Updated 2027-01-02. This is the result of the whole study. The study itself is l
 | Set (background) | `#05060A` |
 | Glass | `#07080E` |
 | Steel | `#F2F5FB` → `#B9C1D0` → `#6F788B` |
-| Legs | graphite `#2A2F3B` / `#20242E` and steel; joints `#35D3FF`; blade edge `#FF4FD8` |
+| Stand | graphite `#2A2F3B` / `#20242E` and steel; slot and pivot `#35D3FF`; underglow `#FF4FD8` |
 | Spectrum, top to bottom | `#35D3FF` `#3D7BFF` `#7B6CFF` `#B14DFF` `#FF4FD8` `#FF2E88` `#FFB23E` (no green) |
 | Room light (screen glow) | `#9670FF` when on; `#AAC8FF` in the flicker; `#C85AF0` at the breakout |
 | Text / muted | `#F8FAFF` / `#8E9AAD` |
 
 ## 3. The three animations
 
-Stills: `storyboard-v4/open`, `storyboard-v4/close` and `storyboard-v2/player`, each with a `FRAMES.md`.
+Stills: `storyboard-v5/open`, `storyboard-v5/close`, `storyboard-v5/browser` and `storyboard-v2/player`, each with a `FRAMES.md`.
 
 | Version | Length | What happens |
 |---|---|---|
-| **OPEN** (app start) | 1.65 s; holds in the colour storm until the library is loaded | Off (the monitor sits in the dark) → it flickers on, lighting the room only while the glass is lit → it rises on its blades and tilts → the prism light draws in → it squats → it springs as the play button breaks out of the glass → the camera dives into the play's colour lines (the Netflix N principle) → a ray storm with heavy chromatic aberration → the app appears inside the storm |
-| **CLOSE** (app exit) | 0.65 s | The lines sweep over the app and gather into the play → it flies home → the monitor lands, nods goodbye, and switches off to a line, a dot, then dark |
+| **OPEN** (app start) | 1.7 s; holds in the colour storm until the library is loaded | Off → the light flickers on like an old bulb struggling to catch, lighting the room only while the glass is lit → the glass projects EASYFLIX onto the floor (the monitor holds still) → the prism light draws in → everything swells → the play button explodes out of the glass, the beam cuts and the title tears apart → the camera dives into the play's colour lines (the Netflix N principle) → a ray storm with heavy chromatic aberration → the app appears inside the storm |
+| **CLOSE** (app exit) | 0.65 s | The lines sweep over the app and gather into the play → it flies home → the title is projected for a beat → the CRT switches off to a line, a dot, then dark, taking the beam and the title with it |
 | **PLAYER** (Play pressed) | 0.38 s | A burst of spectrum lines while the player starts; it never delays playback |
-| **WEB OPEN** (a friend opens a movie-night room link in a browser) | Same as OPEN | The same opening in the web player while it joins the room and gets the picture ready. After 2.5 s in a waiting room it shows the calm waiting screen instead. No CLOSE or PLAYER on the web |
+| **WEB OPEN** (a friend opens a movie-night room link in a browser) | Same as OPEN (1.7 s) | The same opening in the web player while it joins the room and gets the picture ready. After 2.5 s in a waiting room it shows the calm waiting screen instead. No CLOSE or PLAYER on the web |
 
 ## 4. Key rules
 
-1. **The display is the only light.** The room glows only while the glass is lit, and goes dark when it flickers off. One brightness value drives both.
-2. **Colour comes from inside the logo** (the Netflix principle). The zoom reveals the lines the play is made of.
-3. **A distraction, not a wait.** The first second plays at once, the storm holds until the library is loaded, and the app never appears half-loaded. Any key or click skips. Later launches the same day are compressed to about 0.9 s.
-4. **Safety:** at most 3 flashes in any second (WCAG 2.3.1, VERIFIED). With Windows animations off, OPEN is a 0.2 s fade, and CLOSE and PLAYER don't play.
-5. **Build:** vector layers, transforms, one OpacityMask, pre-made glow textures and one small ps_2_0 channel-split shader. No new packages. On the web: HTML layers with WAAPI, masks and `mix-blend-mode` for the colour split, and the ready-made `web/rig.js`. First-run and `--import-handoff` are untouched.
-6. **Don'ts:** no white beam entering a triangle with a rainbow leaving it (the *Dark Side of the Moon* cover), no green, no mascot face, no rounded bubble shapes.
+1. **The display is the only light.** The room, the stand lights, the beam and the projected title glow only while the glass is lit, and go dark when it flickers off. One brightness value drives them all.
+2. **Careful with the text.** The monitor holds still while the title is projected, and the projection is keystone-corrected so the letters stay readable.
+3. **Colour comes from inside the logo** (the Netflix principle). The zoom reveals the lines the play is made of.
+4. **A distraction, not a wait.** The first second plays at once, the storm holds until the library is loaded, and the app never appears half-loaded. Any key or click skips. Later launches the same day are compressed to about 1.0 s.
+5. **Safety:** at most 3 flashes in any second (WCAG 2.3.1, VERIFIED). With Windows animations off, OPEN is a 0.2 s fade, and CLOSE and PLAYER don't play.
+6. **Build:** vector layers, transforms, one OpacityMask, pre-made glow textures and one small ps_2_0 channel-split shader. No new packages. On the web: HTML layers with WAAPI, masks, `mix-blend-mode` for the colour split, and a ready CSS `matrix3d` for the floor. First-run and `--import-handoff` are untouched.
+7. **Don'ts:** no white beam entering a triangle with a rainbow leaving it (the *Dark Side of the Moon* cover), no green, no mascot face, no rounded bubble shapes, no legs, and never the Tanker font file in the repo.
 
 ## 5. Read next
 
-1. `pass-4/CLAUDE-CODE-HANDOFF.md` (version 4): **the build spec**: architecture, timelines, leg rig, light, the web version (section 2c), lifecycle and acceptance tests.
+1. `pass-4/CLAUDE-CODE-HANDOFF.md` (version 5): **the build spec**: architecture, timelines, the stand, light, the web version (2c), the projected title (2d), lifecycle and acceptance tests.
 2. `pass-4/IDENTITY-GUIDE.md`: brand rules.
-3. `round-4/ROUND-4-REPORT.md`, `round-3/ROUND-3-REPORT.md`, `round-2/ROUND-2-REPORT.md`, `pass-1b/`: the owner's words and the changes in each round.
+3. `round-5/ROUND-5-REPORT.md`, `round-4/ROUND-4-REPORT.md`, `round-3/ROUND-3-REPORT.md`, `round-2/ROUND-2-REPORT.md`, `pass-1b/`: the owner's words and the changes in each round.
 
 ## 6. The full study, oldest first
 
@@ -74,7 +74,8 @@ Stills: `storyboard-v4/open`, `storyboard-v4/close` and `storyboard-v2/player`, 
 | `pass-4/` | Identity guide and handoff |
 | `round-2/` | CRT, prism, Netflix zoom, and the open/close/player versions |
 | `round-3/` | The first legs (set aside) and the screen as the only light |
-| `round-4/` | Crab legs and the browser version |
+| `round-4/` | Crab legs (set aside) and the browser version |
+| `round-5/` | The stand, the projected title in Tanker, the old-bulb flicker |
 | `web/` | Ready-made parts for the browser version |
 | `SOURCES.md` | Every link |
 | `comparison/` | The visual comparison page |

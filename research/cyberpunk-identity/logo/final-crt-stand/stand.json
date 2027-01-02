@@ -1,0 +1,28 @@
+{
+ "space": "100x100 mark box, y down",
+ "body": {
+  "x": 14,
+  "y": 6,
+  "w": 72,
+  "h": 56
+ },
+ "pivot": [
+  50.0,
+  63.2
+ ],
+ "floor_y": 83.0,
+ "screen": {
+  "x": 20.5,
+  "y": 12.5,
+  "w": 59.0,
+  "h": 38.5,
+  "r": 7.0
+ },
+ "movement": "only the housing moves: tilt about the pivot (at most 4 degrees) and a bob of at most 1.5 units; the stand never moves, and nothing moves while the title is projected",
+ "lights": {
+  "slot_and_pivot": "#35D3FF",
+  "underglow": "#FF4FD8",
+  "rule": "on only while the screen is lit"
+ },
+ "small_icon": "16-24 px use logo/final-crt/icon-tile-small.svg"
+}
