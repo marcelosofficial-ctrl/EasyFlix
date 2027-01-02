@@ -127,8 +127,9 @@ public partial class HistoryPage : UserControl
         if (focused.Id is not null) Dispatcher.BeginInvoke(() => FocusRow(focused.Id, focused.Index, focused.Name), DispatcherPriority.Loaded);
 
         Count.Text = rows.Length switch { 0 => string.Empty, 1 => "1 video", var count => $"{count:N0} videos" };
-        ClearAll.IsEnabled = _all.Count + _tickets.Count > 0;
+        ClearAll.Visibility = _all.Count + _tickets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Visibility = next.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Shelf.Show(next.Length == 0);
         (EmptyTitle.Text, EmptyText.Text) = _all.Count == 0
             ? ("Nothing played yet.", "What you watch with mpv or VLC shows up here, with the place you stopped.")
             : Filter.SelectedIndex == 1 ? ("Nothing in progress.", "Movies and episodes you stopped halfway show up here.") : ("Nothing watched to the end yet.", "Finished movies and episodes show up here.");

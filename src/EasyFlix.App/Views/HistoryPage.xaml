@@ -32,9 +32,9 @@
                     </Button.Template>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <Border Width="44" Height="66" CornerRadius="5" Background="{DynamicResource NameCard}">
-                            <ui:Artwork Radius="5" Path="{Binding Title.ArtworkPath}"/>
-                        </Border>
+                        <ui:GlassCard Width="44" Height="66" CornerRadius="5" Title="{Binding Title.DisplayTitle}" IsEmpty="{Binding Failed, ElementName=Art}">
+                            <ui:Artwork x:Name="Art" Radius="5" Path="{Binding Title.ArtworkPath}"/>
+                        </ui:GlassCard>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0">
                             <TextBlock Style="{StaticResource Label}" FontSize="14.5" Text="{Binding Title.DisplayTitle}"/>
                             <TextBlock Style="{StaticResource Caption}" Text="{Binding Context}" Margin="0,3,0,0"/>
@@ -50,6 +50,8 @@
             </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
+    <Grid>
+    <ui:GlassShelf x:Name="Shelf" Visibility="Collapsed"/>
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="36,56,36,6">
             <TextBlock Style="{StaticResource Heading}" Text="History"/>
@@ -65,10 +67,11 @@
         </StackPanel>
         <Grid>
             <ui:CardList x:Name="Rows" Style="{StaticResource LongList}" Padding="36,0,36,28" AutomationProperties.Name="History"/>
-            <StackPanel x:Name="Empty" MaxWidth="380" VerticalAlignment="Center" Margin="36,0,36,80" Visibility="Collapsed">
-                <TextBlock x:Name="EmptyTitle" Style="{StaticResource SectionHeading}" TextAlignment="Center" TextWrapping="Wrap"/>
-                <TextBlock x:Name="EmptyText" Style="{StaticResource Body}" TextAlignment="Center" Margin="0,8,0,0"/>
+            <StackPanel x:Name="Empty" Width="340" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="36,0,36,80" Visibility="Collapsed">
+                <TextBlock x:Name="EmptyTitle" Style="{StaticResource SectionHeading}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="EmptyText" Style="{StaticResource Body}" Margin="0,8,0,0"/>
             </StackPanel>
         </Grid>
     </DockPanel>
+    </Grid>
 </UserControl>

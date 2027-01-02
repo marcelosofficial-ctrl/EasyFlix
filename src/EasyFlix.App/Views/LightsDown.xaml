@@ -9,10 +9,10 @@
         <Path x:Name="Beam" Data="M195 0 L265 0 L460 470 L0 470z" Width="460" Height="470" HorizontalAlignment="Center" VerticalAlignment="Top" Opacity="0"/>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
             <Grid x:Name="Poster" Width="260" Height="390" Opacity="0">
-                <Border CornerRadius="10" Background="{DynamicResource NameCard}">
-                    <TextBlock x:Name="PosterName" Style="{StaticResource NameCardText}" FontSize="24" Margin="22" MaxHeight="300"
+                <ui:GlassCard CornerRadius="10" Title="{Binding Text, ElementName=PosterName}" IsEmpty="{Binding Failed, ElementName=Art}">
+                    <TextBlock x:Name="PosterName" Style="{StaticResource NameCardText}" FontSize="24" Margin="22" MaxHeight="190"
                                Visibility="{Binding Failed, ElementName=Art, Converter={StaticResource IfTrue}}"/>
-                </Border>
+                </ui:GlassCard>
                 <ui:Artwork x:Name="Art" Radius="10"/>
                 <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ArtworkEdge}"/>
             </Grid>

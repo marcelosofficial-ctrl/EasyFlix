@@ -80,8 +80,13 @@ public partial class LibraryPage : UserControl
         PosterRowItem.Update(_rows, _library.BrowseTitles, PosterRow.GetColumns(Wall));
         if (focused is not null) Dispatcher.BeginInvoke(() => FocusTitle(focused.Id), DispatcherPriority.Loaded);
 
-        Empty.Visibility = _library.BrowseTitles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_library.BrowseTitles.Count > 0) return;
+        var empty = _library.BrowseTitles.Count == 0;
+        Empty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        // Where titles will go one day. A search or a filter without results is no empty shelf.
+        var waits = empty && _library is { ShowSearchEmptyState: false, Show: LibraryShow.Everything };
+        Shelf.Show(waits);
+        if (!empty) return;
+        Empty.HorizontalAlignment = waits ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         (EmptyTitle.Text, EmptyText.Text, EmptyAction.Content) = _library switch
         {
             { ShowSearchEmptyState: true } => ("No titles match your search.", "Try fewer letters, a year, or a kind such as “anime”.", "Clear search"),

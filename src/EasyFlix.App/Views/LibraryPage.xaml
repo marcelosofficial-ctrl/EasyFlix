@@ -3,6 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:EasyFlix.App.Infrastructure"
              Focusable="False">
+    <Grid>
+    <ui:GlassShelf x:Name="Shelf" Visibility="Collapsed"/>
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="36,56,36,14">
             <!-- The search field stands to the right of the heading. -->
@@ -32,11 +34,12 @@
                     <DataTemplate><ui:PosterRow Titles="{Binding Titles}" Margin="0,0,0,26"/></DataTemplate>
                 </ui:CardList.ItemTemplate>
             </ui:CardList>
-            <StackPanel x:Name="Empty" MaxWidth="380" VerticalAlignment="Center" Margin="36,0,36,80" Visibility="Collapsed">
-                <TextBlock x:Name="EmptyTitle" Style="{StaticResource SectionHeading}" TextAlignment="Center" TextWrapping="Wrap"/>
-                <TextBlock x:Name="EmptyText" Style="{StaticResource Body}" TextAlignment="Center" Margin="0,8,0,18"/>
-                <Button x:Name="EmptyAction" HorizontalAlignment="Center" Click="EmptyAction_Click"/>
+            <StackPanel x:Name="Empty" Width="340" VerticalAlignment="Center" Margin="36,0,36,80" Visibility="Collapsed">
+                <TextBlock x:Name="EmptyTitle" Style="{StaticResource SectionHeading}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="EmptyText" Style="{StaticResource Body}" Margin="0,8,0,18"/>
+                <Button x:Name="EmptyAction" HorizontalAlignment="Left" Click="EmptyAction_Click"/>
             </StackPanel>
         </Grid>
     </DockPanel>
+    </Grid>
 </UserControl>

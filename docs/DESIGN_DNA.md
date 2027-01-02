@@ -55,9 +55,10 @@ EasyFlix icon reference. The owner replaced the classic mark on 2027-01-02:
 - the app icon is that mark as a play made of glass. The glass is dark and fully opaque, so Windows cannot make it disappear at small sizes. It is modern glass: dark, calm, colour only where light bends, no chrome;
 - up to 24 px it is drawn again on whole pixels, not scaled down;
 - the same glass play stands in the opening. The camera flies through its flat lines. Its light is one calm glow, without rays;
-- its seven colours belong to the mark, to the opening, to the name and to the empty shelf. In the rest of the app violet stays the only accent;
+- its seven colours belong to the mark, to the opening, to the name and to the glass. In the rest of the app violet stays the only accent;
 - the name EASYFLIX stands at the top left over Home: straight cuts in perspective, white with a cyan and a pink edge. The opening leaves its colours apart, then they come together in 900 ms, once. With animations off it simply stands there. The narrow sidebar shows the mark instead;
 - an empty library shows a shelf of liquid glass with the light of the mark behind it: `docs/design/shelf/README.md`. It is a finished picture. The words say what goes there and offer what EasyFlix found, so a new owner needs one click;
+- glass means "something goes here". It stands for a missing poster, on an empty page and under a folder that is about to be dropped, and it goes when the real thing arrives. It is never decoration, and it is always a finished picture: nothing of it is computed while EasyFlix runs;
 - require clear human readability on the real Desktop after technical alpha/contrast checks pass.
 
 Future products should keep the same **clarity + contrast strategy** while using a mark appropriate to that product.

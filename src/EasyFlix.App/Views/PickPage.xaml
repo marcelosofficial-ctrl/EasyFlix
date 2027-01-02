@@ -10,10 +10,10 @@
                 <Border CornerRadius="10" Background="{DynamicResource Canvas}">
                     <Border.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="10" Direction="270" Opacity="0.6"/></Border.Effect>
                 </Border>
-                <Border CornerRadius="10" Background="{DynamicResource NameCard}">
-                    <TextBlock Style="{StaticResource NameCardText}" FontSize="22" Margin="19" MaxHeight="250" Text="{Binding DisplayTitle}"
+                <ui:GlassCard CornerRadius="10" Title="{Binding DisplayTitle}" IsEmpty="{Binding Failed, ElementName=Art}">
+                    <TextBlock Style="{StaticResource NameCardText}" FontSize="22" Margin="19" MaxHeight="155" Text="{Binding DisplayTitle}"
                                Visibility="{Binding Failed, ElementName=Art, Converter={StaticResource IfTrue}}"/>
-                </Border>
+                </ui:GlassCard>
                 <ui:Artwork x:Name="Art" Radius="10" Path="{Binding ArtworkPath}"/>
                 <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ArtworkEdge}"/>
             </Grid>

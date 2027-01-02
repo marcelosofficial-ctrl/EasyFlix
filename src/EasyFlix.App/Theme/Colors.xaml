@@ -61,6 +61,12 @@
         <GradientStop Offset="0" Color="#1B2130"/>
         <GradientStop Offset="1" Color="#0B0F18"/>
     </LinearGradientBrush>
+    <!-- Liquid glass: something goes here. Each picture is read when the first card needs it. -->
+    <ImageBrush x:Key="GlassCard0" ImageSource="pack://application:,,,/Assets/Glass0.jpg" Stretch="UniformToFill"/>
+    <ImageBrush x:Key="GlassCard1" ImageSource="pack://application:,,,/Assets/Glass1.jpg" Stretch="UniformToFill"/>
+    <ImageBrush x:Key="GlassCard2" ImageSource="pack://application:,,,/Assets/Glass2.jpg" Stretch="UniformToFill"/>
+    <ImageBrush x:Key="GlassCard3" ImageSource="pack://application:,,,/Assets/Glass3.jpg" Stretch="UniformToFill"/>
+    <ImageBrush x:Key="GlassCardWide" ImageSource="pack://application:,,,/Assets/GlassWide.jpg" Stretch="UniformToFill"/>
     <!-- The edges of the name over Home, and the light it lies in. -->
     <SolidColorBrush x:Key="NameCool" Color="#CC35D3FF"/>
     <SolidColorBrush x:Key="NameWarm" Color="#CCFF4FD8"/>

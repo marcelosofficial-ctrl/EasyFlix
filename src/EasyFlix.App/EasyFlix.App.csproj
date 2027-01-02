@@ -14,6 +14,7 @@
     <Resource Include="Assets\EasyFlix.ico" />
     <Resource Include="Assets\Play*.png" />
     <Resource Include="Assets\Shelf.jpg" />
+    <Resource Include="Assets\Glass*.jpg" />
     <!-- Each font comes with its licence. -->
     <Resource Include="Assets\Fonts\*" />
   </ItemGroup>

@@ -550,6 +550,7 @@ public partial class BrowseWindow : Window
             { Folders.Count: > 1 } => $"Drop to add {dropped.Folders.Count} folders",
             _ => "EasyFlix can add folders, videos and prepared lists"
         };
+        DropCard.Visibility = dropped is { List: null, Folders.Count: 0 } ? Visibility.Collapsed : Visibility.Visible;
         Motion.Fade(DropHint, 1, 150);
     }
 

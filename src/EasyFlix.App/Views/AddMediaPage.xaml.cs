@@ -3,7 +3,6 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media.Imaging;
 using EasyFlix.App.Infrastructure;
 using EasyFlix.App.Services;
 using EasyFlix.App.ViewModels;
@@ -49,7 +48,7 @@ public partial class AddMediaPage : UserControl
     }
 
     /// <summary>The opening is gone.</summary>
-    public void LightUp() => Motion.Play(Shelf, OpacityProperty, 1, 900);
+    public void LightUp() => Shelf.LightUp();
 
     private bool IsFirst => !_library.HasTitles;
 
@@ -84,39 +83,31 @@ public partial class AddMediaPage : UserControl
         static Visibility If(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
         var (first, looking) = (IsFirst, _search is { IsCompleted: false });
         var offers = !_busy && !_problem && (looking || _places.Count > 0);
-        ShelfPlace.Visibility = If(first && !SystemParameters.HighContrast);
+        Shelf.Show(first);
         DropHere.Visibility = If(!first || !offers);
         Looking.Visibility = If(first && offers && looking);
         Places.Visibility = If(_places.Count > 0 && !_busy && (!first || offers && !looking));
-        Elsewhere.Visibility = If(first && offers);
+        DropRow.Visibility = If(first && offers);
         Moving.Visibility = If(first && !_busy);
         Places.Margin = new Thickness(0, first ? 24 : 14, 0, 0);
+        DropRow.Margin = new Thickness(0, looking ? 10 : 0, 0, 0);
 
         Heading.Text = first ? "Your movies\ngo here." : "Where are your movies?";
         Heading.FontSize = first ? 46 : 42;
         Heading.LineHeight = first ? 50 : 56;
         About.Margin = new Thickness(1, first ? 14 : 8, 0, 0);
-        About.Text = !first ? "Choose the folder or drive you keep them in. EasyFlix finds the movies, shows and anime inside, and leaves your files exactly as they are."
+        About.Text = !first ? "Choose the folder or drive you keep them in. EasyFlix finds the movies, shows and anime inside, and leaves your files exactly as they are. You can also drop folders and movies on this window at any time."
             : _busy ? "The shelf fills up in a moment. Your files stay exactly as they are."
             : looking || _places.Count == 0 ? "Choose the folder or drive you keep them in. Your files stay exactly as they are."
             : _places.Count == 1 ? "EasyFlix found a place on this PC. Add it and the shelf fills up. Your files stay exactly as they are."
             : $"EasyFlix found {(_places.Count == 2 ? "two" : "three")} places on this PC. Add one and the shelf fills up. Your files stay exactly as they are.";
 
-        // In a large window the words move in from the edge, and the shelf grows with the height.
-        var aside = Math.Max(0, (ActualWidth - 1152) * 0.18);
+        // In a large window the words move in from the edge.
+        var aside = Shelf.Aside = Math.Max(0, (ActualWidth - 1152) * 0.18);
         Words.Width = first ? 512 : double.NaN;
         Words.HorizontalAlignment = first ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
         Words.VerticalAlignment = first ? VerticalAlignment.Top : VerticalAlignment.Center;
         Words.Margin = first ? new Thickness(18 + aside, Math.Max(56, ActualHeight * 0.24), 0, 48) : new Thickness(0, 64, 0, 48);
-        var size = Math.Max(1, Math.Max(ActualHeight / 812, (ActualWidth - aside - 527) / 760));
-        Shelf.Width = 1220 * size;
-        Canvas.SetLeft(Shelf, aside + 527 - 420 * size);
-        Canvas.SetTop(Shelf, -10 * size);
-        if (first && Shelf.Source is null)
-        {
-            Shelf.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/Shelf.jpg"));
-            if (Motion.Covered) Shelf.Opacity = 0.35;
-        }
     }
 
     /// <summary>The question, or what is in the way of the last answer.</summary>
@@ -126,7 +117,7 @@ public partial class AddMediaPage : UserControl
         Ask.Visibility = Visibility.Visible;
         AskIcon.Text = problem is null ? "\uE8B7" : "\uE7BA";
         AskIcon.SetResourceReference(ForegroundProperty, problem is null ? "AccentSoft" : "Warn");
-        AskText.Text = problem ?? "Drop a folder here";
+        AskText.Text = problem ?? "Drag and drop a folder here";
         Choose.Content = problem is null ? "Choose folder" : "Choose another folder";
         _problem = problem is not null;
         Arrange();

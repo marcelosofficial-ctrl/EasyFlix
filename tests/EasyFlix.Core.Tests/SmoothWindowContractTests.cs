@@ -91,15 +91,54 @@ public sealed class SmoothWindowContractTests
     [Fact]
     public void TheShelfIsOnePicture_ReadOnlyWhileTheLibraryIsEmpty()
     {
-        // Its light is worked out beforehand. Nothing of it is computed in the app, and a full library never reads it.
+        // Its light is worked out beforehand. Nothing of it is computed in the app, a full page never reads it, and a page that was left gives it back.
+        var shelf = RepositoryRoot.Read("src", "EasyFlix.App", "Infrastructure", "GlassShelf.cs");
+
+        Assert.True(File.Exists(Path.Combine(RepositoryRoot.Find(), "src", "EasyFlix.App", "Assets", "Shelf.jpg")));
+        Assert.Equal(["GlassShelf.cs"], AppFiles("*.cs").Concat(AppFiles("*.xaml")).Where(file => File.ReadAllText(file).Contains("Shelf.jpg")).Select(Path.GetFileName));
+        Assert.Contains("_picture.Source = null;", shelf);
+        Assert.InRange(shelf.IndexOf("Shelf.jpg", StringComparison.Ordinal), shelf.IndexOf("Task.Run(", StringComparison.Ordinal), shelf.Length);
+        Assert.Contains("shown && !SystemParameters.HighContrast", shelf);
+    }
+
+    [Theory]
+    [InlineData("AddMediaPage")]
+    [InlineData("LibraryPage")]
+    [InlineData("HistoryPage")]
+    public void AnEmptyPageHasTheGlassShelfBesideItsWords(string page)
+    {
+        Assert.Contains("<ui:GlassShelf x:Name=\"Shelf\"", RepositoryRoot.Read("src", "EasyFlix.App", "Views", page + ".xaml"));
+        Assert.Contains("Shelf.Show(", RepositoryRoot.Read("src", "EasyFlix.App", "Views", page + ".xaml.cs"));
+    }
+
+    [Fact]
+    public void ACardWithoutAPosterIsMadeOfGlass()
+    {
+        // The name of a title stands on a card only where there is no poster, and that card is the glass one.
+        var names = AppFiles("*.xaml").SelectMany(file => Regex.Matches(File.ReadAllText(file), @"<([\w:]+) [^<]*>\s*<TextBlock[^>]*\{StaticResource NameCardText\}")).Select(match => match.Groups[1].Value).ToArray();
+
+        Assert.Equal(Enumerable.Repeat("ui:GlassCard", 5), names);
+        var colors = RepositoryRoot.Read("src", "EasyFlix.App", "Theme", "Colors.xaml");
+        foreach (Match picture in Regex.Matches(colors, @"/Assets/(Glass\w+\.jpg)"))
+            Assert.True(File.Exists(Path.Combine(RepositoryRoot.Find(), "src", "EasyFlix.App", "Assets", picture.Groups[1].Value)));
+        Assert.Equal(5, Regex.Count(colors, @"/Assets/Glass\w+\.jpg"));
+    }
+
+    [Fact]
+    public void EveryWayToAddMoviesSaysDragAndDrop()
+    {
         var page = RepositoryRoot.Read("src", "EasyFlix.App", "Views", "AddMediaPage.xaml");
         var code = RepositoryRoot.Read("src", "EasyFlix.App", "Views", "AddMediaPage.xaml.cs");
 
-        Assert.True(File.Exists(Path.Combine(RepositoryRoot.Find(), "src", "EasyFlix.App", "Assets", "Shelf.jpg")));
-        Assert.Contains("<Image x:Name=\"Shelf\"", page);
-        Assert.DoesNotContain("Shelf.jpg", page);
-        Assert.Contains("if (first && Shelf.Source is null)", code);
+        Assert.Equal(2, Regex.Count(page, "Text=\"Drag and drop a folder here\""));
+        // Either the large field or the row under the places that were found.
+        Assert.Contains("DropHere.Visibility = If(!first || !offers);", code);
+        Assert.Contains("DropRow.Visibility = If(first && offers);", code);
     }
+
+    private static IEnumerable<string> AppFiles(string pattern) => Directory
+        .EnumerateFiles(Path.Combine(RepositoryRoot.Find(), "src", "EasyFlix.App"), pattern, SearchOption.AllDirectories)
+        .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
 
     [Fact]
     public void TheWindowIsBlackBeforeItsFirstPicture()

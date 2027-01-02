@@ -9,7 +9,7 @@
     </UserControl.Resources>
     <Grid>
     <!-- Behind the page while the library is empty, to the right of the words. -->
-    <Canvas x:Name="ShelfPlace" ClipToBounds="True"><Image x:Name="Shelf" IsHitTestVisible="False"/></Canvas>
+    <ui:GlassShelf x:Name="Shelf" Visibility="Collapsed"/>
     <ScrollViewer x:Name="Viewer" ui:SmoothScroll.Enabled="True" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel x:Name="Words" MaxWidth="672" Margin="0,64,0,48" VerticalAlignment="Center">
             <StackPanel Margin="36,0">
@@ -22,7 +22,7 @@
                     <Rectangle RadiusX="14" RadiusY="14" Fill="{DynamicResource Surface}" Stroke="{DynamicResource LineStrong}" StrokeThickness="1" StrokeDashArray="4 3"/>
                     <StackPanel x:Name="Ask" VerticalAlignment="Center" Margin="32,0">
                         <TextBlock x:Name="AskIcon" Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="32" Foreground="{DynamicResource AccentSoft}" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="AskText" Style="{StaticResource Body}" FontSize="14.5" Text="Drop a folder here" TextAlignment="Center" Margin="0,14,0,16"
+                        <TextBlock x:Name="AskText" Style="{StaticResource Body}" FontSize="14.5" Text="Drag and drop a folder here" TextAlignment="Center" Margin="0,14,0,16"
                                    AutomationProperties.LiveSetting="Assertive"/>
                         <Button x:Name="Choose" Style="{StaticResource BigMainButton}" Content="Choose folder" HorizontalAlignment="Center" Click="Choose_Click"/>
                     </StackPanel>
@@ -66,9 +66,18 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <TextBlock x:Name="Elsewhere" Style="{StaticResource Body}" FontSize="13.5" Margin="1,10,0,0">
-                    Somewhere else? <Hyperlink Foreground="{DynamicResource Text}" Click="Choose_Click">Choose a folder</Hyperlink> or drop one here.
-                </TextBlock>
+                <Grid x:Name="DropRow" Height="72">
+                    <Rectangle RadiusX="12" RadiusY="12" Fill="{DynamicResource Surface}" Opacity="0.6"/>
+                    <Rectangle RadiusX="12" RadiusY="12" Stroke="{DynamicResource LineStrong}" StrokeThickness="1" StrokeDashArray="4 3"/>
+                    <DockPanel Margin="20,0,16,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Choose folder" Margin="16,0,0,0" VerticalAlignment="Center" Click="Choose_Click"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="19" Foreground="{DynamicResource AccentSoft}" Margin="0,0,16,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Label}" FontSize="15" Text="Drag and drop a folder here"/>
+                            <TextBlock Style="{StaticResource Caption}" Text="From any drive. One movie works too." Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
                 <TextBlock x:Name="Moving" Style="{StaticResource Body}" FontSize="13.5" Margin="1,10,0,0">
                     EasyFlix is already on another PC? Save your library there, under Settings, Move and update. Then <Hyperlink Foreground="{DynamicResource Text}" Click="BringIn_Click">bring it in here</Hyperlink>.
                 </TextBlock>

@@ -86,8 +86,10 @@
             <Grid x:Name="DropHint" Background="{DynamicResource Scrim}" Opacity="0" IsHitTestVisible="False">
                 <Rectangle Margin="14" RadiusX="16" RadiusY="16" Fill="{DynamicResource Glass}" Stroke="{DynamicResource AccentSoft}" StrokeThickness="1.5" StrokeDashArray="4 3"/>
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="36" Foreground="{DynamicResource AccentSoft}" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="DropText" Style="{StaticResource SectionHeading}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0"/>
+                    <Border x:Name="DropCard" Width="132" Height="198" CornerRadius="8" Background="{DynamicResource GlassCard0}" HorizontalAlignment="Center">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="34" Foreground="{DynamicResource Text}"/>
+                    </Border>
+                    <TextBlock x:Name="DropText" Style="{StaticResource SectionHeading}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,22,0,0"/>
                 </StackPanel>
             </Grid>
 

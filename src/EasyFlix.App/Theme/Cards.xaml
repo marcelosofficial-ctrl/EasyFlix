@@ -30,7 +30,7 @@
         <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
         <Setter Property="FontSize" Value="19"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextSoft}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         <Setter Property="VerticalAlignment" Value="Bottom"/>
@@ -55,10 +55,10 @@
             <StackPanel>
                 <!-- Product invariant: card artwork is center-cropped in one fixed viewport at every window size. -->
                 <ui:PosterLight x:Name="Picture" Width="168" Height="252">
-                    <Border CornerRadius="9" Background="{DynamicResource NameCard}">
-                        <TextBlock Style="{StaticResource NameCardText}" Text="{Binding DisplayTitle}" MaxHeight="210"
+                    <ui:GlassCard CornerRadius="9" Title="{Binding DisplayTitle}" IsEmpty="{Binding Failed, ElementName=Art}">
+                        <TextBlock Style="{StaticResource NameCardText}" Text="{Binding DisplayTitle}" MaxHeight="125"
                                    Visibility="{Binding Failed, ElementName=Art, Converter={StaticResource IfTrue}}"/>
-                    </Border>
+                    </ui:GlassCard>
                     <ui:Artwork x:Name="Art" Radius="9" Path="{Binding ArtworkPath}"/>
                     <!-- Not a ContentPresenter: that one would take over the content of this card and draw the card inside itself, without end. -->
                     <ContentControl x:Name="Photo" Focusable="False"/>
@@ -93,10 +93,10 @@
         <StackPanel Width="252">
             <Button Style="{StaticResource PictureButton}" Tag="Play" AutomationProperties.Name="{Binding Spoken}">
                 <ui:PosterLight x:Name="Picture" Width="252" Height="142">
-                    <Border CornerRadius="9" Background="{DynamicResource NameCard}">
-                        <TextBlock Style="{StaticResource NameCardText}" Text="{Binding Title.DisplayTitle}" MaxHeight="100"
+                    <ui:GlassCard CornerRadius="9" Wide="True" IsEmpty="{Binding Failed, ElementName=Art}">
+                        <TextBlock Style="{StaticResource NameCardText}" Text="{Binding Title.DisplayTitle}" MaxHeight="68"
                                    Visibility="{Binding Failed, ElementName=Art, Converter={StaticResource IfTrue}}"/>
-                    </Border>
+                    </ui:GlassCard>
                     <ui:Artwork x:Name="Art" Radius="9" Path="{Binding Title.BackdropPath}" Fallback="{Binding Title.ArtworkPath}"/>
                     <Border x:Name="Edge" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource ArtworkEdge}"/>
                     <Border x:Name="PlayMark" Width="44" Height="44" CornerRadius="22" Background="{DynamicResource Glass}" Opacity="0">

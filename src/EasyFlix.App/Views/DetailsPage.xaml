@@ -52,10 +52,10 @@
                                 <Border.Effect><DropShadowEffect BlurRadius="34" ShadowDepth="10" Direction="270" Opacity="0.55"/></Border.Effect>
                             </Border>
                             <Grid x:Name="Poster">
-                                <Border CornerRadius="10" Background="{DynamicResource NameCard}">
-                                    <TextBlock Style="{StaticResource NameCardText}" x:Name="PosterName" FontSize="22" Margin="19" MaxHeight="250"
+                                <ui:GlassCard CornerRadius="10" Title="{Binding Text, ElementName=PosterName}" IsEmpty="{Binding Failed, ElementName=Art}">
+                                    <TextBlock Style="{StaticResource NameCardText}" x:Name="PosterName" FontSize="22" Margin="19" MaxHeight="145"
                                                Visibility="{Binding Failed, ElementName=Art, Converter={StaticResource IfTrue}}"/>
-                                </Border>
+                                </ui:GlassCard>
                                 <ui:Artwork x:Name="Art" Radius="10"/>
                                 <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ArtworkEdge}"/>
                             </Grid>
