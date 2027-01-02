@@ -4,7 +4,7 @@ Written 2027-01-01, decisions added 2027-01-02. Tags: **VERIFIED** = seen in a t
 
 "Movie night" here means watching together with friends. The dark room, tickets and opening from `2027-01-01-easyflix-movie-night.md` are a different, finished piece of work.
 
-**State: decisions only. No code for watching together is written before the owner has confirmed the decision brief (section 7).**
+**State: the owner confirmed the decision brief (section 7) on 2027-01-02, with R1 to R12. Card 1 is finished. Building starts with card 2, in the order of the brief.**
 
 ---
 
@@ -192,10 +192,10 @@ Next for subtitles, in this order: [ ] try a real download with the owner's key,
 - [x] Part B, wishes: 26 listed in section 1, each has a place in the brief
 - [x] Part B, tools section 1 and 6: table below
 - [x] Part C, interview: 13 questions, one at a time, all answered (section 3)
-- [ ] Part C, decision brief: written in section 7, waits for the owner's yes
+- [x] Part C, decision brief: section 7, confirmed by the owner on 2027-01-02
 - [x] Part D, section 0: playback is mpv or VLC from outside, controlled by EasyFlix (VERIFIED in `PlaybackLauncher.cs`)
 - [x] Part E: smallest set used: interview, planning, tests first, checks before claims
-- [ ] End of pass 1: this file, the handoff, then the line that asks for card 2
+- [x] End of pass 1: this file, the handoff, then the line that asks for card 2
 
 ### Card 2, only after the brief is confirmed
 
@@ -228,7 +228,7 @@ No blockers. Nothing was installed.
 
 ## 7. Decision brief
 
-**Waits for the owner's yes. Nothing below is built before that.**
+**Confirmed by the owner on 2027-01-02, without changes.**
 
 ### What we build
 
@@ -238,7 +238,7 @@ You click "Movie night" on a film and a link is copied. A friend clicks it and i
 
 The 13 answers in section 3.
 
-### Recommended, accepted with the yes unless the owner strikes one out
+### Recommended, accepted by the owner with the yes
 
 | | Recommendation | Why |
 | --- | --- | --- |
