@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using EasyFlix.Core.Brand;
 using static EasyFlix.App.Views.OpeningPaint;
 
@@ -8,16 +9,17 @@ namespace EasyFlix.App.Views;
 /// <summary>Draws one moment of the opening. What happens when is decided in <see cref="OpeningScript"/>.</summary>
 public sealed class OpeningPicture
 {
-    private const int Beams = 3;
-    private const double HazeLight = 0.3, HazeMs = 160;
-
     private static readonly Color[] LineColors = [.. Mark.Lines.Select(line => At(Spectrum, line.Index / (Mark.Lines.Count - 1.0)))];
     private static readonly Brush DarkBrush = Solid(Dark);
-    private static readonly Color HazeColor = Color.FromRgb(0x6A, 0x5C, 0xF0);
+    private static readonly Color Violet = Color.FromRgb(0xA7, 0x9D, 0xFF);
+    private const double PlayHeight = 1.275;
 
     private readonly Dictionary<(int Line, int Color, int Split, int Light), Brush> _bars = [];
-    private readonly Dictionary<(int Line, int Color, int Split, int Light), Brush> _beams = [];
+    // The play button of glass from docs/design/logo/glass.html, resting and with its lines shining into the glass.
+    private readonly BitmapSource _play = Read("Play"), _lit = Read("PlayLit");
+    private readonly Dictionary<(int Line, int Color, int Split, int Light), Brush> _halos = [];
     private readonly Dictionary<(int Line, int Color, int Split, int Light), Brush> _fans = [];
+    private readonly Dictionary<(int Line, int Color, int Split, int Light), Brush> _plays = [];
 
     /// <param name="ms">Since the first picture.</param>
     /// <param name="left">When the camera set off, if it has.</param>
@@ -35,43 +37,130 @@ public sealed class OpeningPicture
         var dive = ms - left.Value;
         var camera = OpeningScript.Camera(dive);
         if (OpeningScript.Near(0, camera) is { } near) DrawDark(to, all, aim, mark, near, dive);
-        if (dive < HazeMs) to.DrawEllipse(Glow(HazeColor, HazeLight * (1 - dive / HazeMs)), null, aim, mark * 2.6, mark * 2.1);
+        DrawLight(to, aim, mark, left.Value, OpeningScript.LightLeft(dive));
+        DrawLightOfDive(to, aim, mark, camera, dive);
         DrawThreads(to, all, aim, mark, camera);
+        DrawPlayOfDive(to, aim, mark, camera, dive, left.Value);
     }
 
-    /// <summary>Only the mark, on whatever is behind it.</summary>
+    /// <summary>Only the play button, on whatever is behind it.</summary>
     public void DrawStill(DrawingContext to, Size size)
     {
         var (aim, mark) = Place(size);
-        foreach (var line in Mark.Lines) to.DrawGeometry(Solid(LineColors[line.Index]), null, Shape(aim, mark, line));
+        to.DrawImage(_play, Around(aim, mark));
     }
 
     private static (Point Aim, double Mark) Place(Size size)
         => (new Point(Math.Round(size.Width / 2), Math.Round(size.Height / 2)), 196 * Math.Min(size.Width / 1360, size.Height / 860));
 
-    /// <summary>The lines run in from the left. Each comes as loose colours that join into its own.</summary>
+    /// <summary>The place of the two pictures. In both of them the lines lie where the lines of the mark do.</summary>
+    private static Rect Around(Point aim, double mark) => new(aim.X - 0.437 * mark, aim.Y - PlayHeight / 2 * mark, 1.143 * mark, PlayHeight * mark);
+
+    private static BitmapSource Read(string name)
+    {
+        using var file = Application.GetResourceStream(new Uri($"/EasyFlix;component/Assets/{name}.png", UriKind.Relative)).Stream;
+        return Frozen(BitmapFrame.Create(file, BitmapCreateOptions.None, BitmapCacheOption.OnLoad));
+    }
+
+    /// <summary>The lines run in from the left as loose colours, and where one has arrived the glass is there.</summary>
     private void DrawMark(DrawingContext to, Point aim, double mark, double ms)
     {
-        to.DrawEllipse(Glow(HazeColor, HazeLight * OpeningScript.Drawn(0, ms / 2)), null, aim, mark * 2.6, mark * 2.1);
+        DrawLight(to, aim, mark, ms);
         foreach (var line in Mark.Lines)
         {
             var drawn = OpeningScript.Drawn(line.Index, ms);
-            if (drawn <= 0) continue;
             var loose = 1 - drawn;
-            if (loose > 0.01)
-                for (var color = 0; color < Prism.Length; color++)
-                {
-                    // The colours arrive at different times, so the front of the line is a small rainbow.
-                    var end = line.Left + (line.Right - line.Left) * Math.Min(1, drawn + loose * 0.5 * color / Prism.Length);
-                    var start = line.Left - 1.1 * loose * (1 + 0.5 * color / Prism.Length);
-                    to.DrawRectangle(Kept(_bars, 0, color, 1, 0.55 * drawn, Bar), null, new Rect(aim.X + start * mark, aim.Y + (line.Top + line.Height * color / Prism.Length) * mark, (end - start) * mark, line.Height / Prism.Length * mark));
-                }
-            var shape = Shape(aim, mark, line);
-            to.PushClip(new RectangleGeometry(new Rect(aim.X + line.Left * mark, aim.Y - mark, (Mark.Tip - line.Left) * mark * drawn, 2 * mark)));
-            to.DrawGeometry(Kept(_bars, line.Index, 0, 0, drawn, Bar), null, shape);
-            if (OpeningScript.Shine(line.Index, ms) is > 0 and var shine) to.DrawGeometry(Solid(Colors.White, 0.45 * shine), null, shape);
-            to.Pop();
+            if (drawn <= 0 || loose <= 0.01) continue;
+            for (var color = 0; color < Prism.Length; color++)
+            {
+                // The colours arrive at different times, so the front of the line is a small rainbow.
+                var end = line.Left + (line.Right - line.Left) * Math.Min(1, drawn + loose * 0.5 * color / Prism.Length);
+                var start = line.Left - 1.1 * loose * (1 + 0.5 * color / Prism.Length);
+                to.DrawRectangle(Kept(_bars, 0, color, 1, 0.55 * drawn, Bar), null, new Rect(aim.X + start * mark, aim.Y + (line.Top + line.Height * color / Prism.Length) * mark, (end - start) * mark, line.Height / Prism.Length * mark));
+            }
         }
+        DrawLineByLine(to, _play, aim, mark, line => Math.Pow(OpeningScript.Drawn(line, ms), 2));
+        DrawLineByLine(to, _lit, aim, mark, line => OpeningScript.Light(line, ms));
+    }
+
+    /// <summary>A picture of the play button, as much of it at each line as that line says.</summary>
+    private static void DrawLineByLine(DrawingContext to, BitmapSource picture, Point aim, double mark, Func<int, double> shown)
+    {
+        var parts = Mark.Lines.Select(line => shown(line.Index)).ToArray();
+        if (parts.Max() < 0.01) return;
+        var whole = parts.Min() > 0.99;
+        if (!whole) to.PushOpacityMask(Frozen(new LinearGradientBrush(new GradientStopCollection(Mark.Lines.Select(line => new GradientStop(With(Colors.White, parts[line.Index]), 0.5 + (line.Top + line.Height / 2) / PlayHeight))), 90)));
+        to.DrawImage(picture, Around(aim, mark));
+        if (!whole) to.Pop();
+    }
+
+    /// <summary>
+    /// The lines that shine light the dark room from where they are: one soft glow that wanders with them, cool on one
+    /// side and warm on the other.
+    /// </summary>
+    private static void DrawLight(DrawingContext to, Point aim, double mark, double ms, double left = 1)
+    {
+        // A little light always stays in the middle, and the camera sets off into it.
+        var sum = 0.22 * OpeningScript.Drawn(Mark.Lines.Count - 1, ms);
+        var place = sum * (Mark.Lines.Count - 1) / 2;
+        foreach (var line in Mark.Lines)
+        {
+            var light = OpeningScript.Light(line.Index, ms);
+            (sum, place) = (sum + light, place + light * line.Index);
+        }
+        if (sum * left < 0.01) return;
+        place /= sum;
+        var (strength, colour) = (Math.Min(1, sum) * left, At(Spectrum, place / (Mark.Lines.Count - 1)));
+        var from = new Point(aim.X, aim.Y + (place / (Mark.Lines.Count - 1) - 0.5) * mark);
+        to.DrawEllipse(Glow(colour, 0.5 * strength), null, from, mark * 4.6, mark * 3.1);
+        to.DrawEllipse(Glow(Mix(colour, Prism[4], 0.6), 0.36 * strength), null, new(from.X, from.Y - 0.16 * mark), mark * 1.9, mark * 0.62);
+        to.DrawEllipse(Glow(Mix(colour, Prism[0], 0.6), 0.36 * strength), null, new(from.X, from.Y + 0.16 * mark), mark * 1.9, mark * 0.62);
+    }
+
+    /// <summary>The camera flies into a soft light, and through the rim of the glass, which breaks into its colours as it passes.</summary>
+    private static void DrawLightOfDive(DrawingContext to, Point aim, double mark, double camera, double dive)
+    {
+        var light = OpeningScript.DiveLight(dive);
+        if (OpeningScript.Near(0, camera) is not { } near) return;
+        // Close to the camera there is nothing left to see but a blur.
+        var seen = Math.Clamp(1 - Math.Log(near) / Math.Log(12), 0, 1);
+        to.DrawEllipse(Glow(Violet, 0.42 * light * seen), null, aim, mark * (2.2 + near), mark * (1.5 + near));
+        var split = OpeningScript.Split(near);
+        // The six colours overlap, so the rim is one band and not six outlines. Together they are as light as the rim was.
+        var step = 0.022 * split;
+        for (var color = 0; color < Prism.Length && near < 12; color++)
+            to.DrawGeometry(null, new Pen(Solid(Mix(Violet, Prism[color], Math.Min(1, 2 * split)), (0.08 + 0.3 * split) * seen), 1.4 + 1.6 * step * near * mark), Glass(aim, mark * near * (1 + step * (2.5 - color)), Mark.Glass));
+    }
+
+    /// <summary>The play button lights up as the camera comes close, and clears: then its lines and the library are behind it.</summary>
+    private void DrawPlayOfDive(DrawingContext to, Point aim, double mark, double camera, double dive, double since)
+    {
+        if (OpeningScript.Near(0, camera) is not { } near) return;
+        var seen = 1 - Math.Log(near) / Math.Log(2.4);
+        if (seen <= 0) return;
+        to.DrawRectangle(Kept(_plays, 0, 0, 0, seen, (_, _, _, light) => Frozen(new ImageBrush(_play) { Opacity = light })), null, Around(aim, mark * near));
+        DrawLineByLine(to, _lit, aim, mark * near, line => OpeningScript.Light(line, since) * OpeningScript.LightLeft(dive) * seen);
+        to.DrawRectangle(Kept(_plays, 1, 0, 0, 0.65 * seen * OpeningScript.DiveLight(dive), (_, _, _, light) => Frozen(new ImageBrush(_lit) { Opacity = light })), null, Around(aim, mark * near));
+    }
+
+    private static StreamGeometry Glass(Point aim, double mark, double grown)
+    {
+        var shape = new StreamGeometry();
+        using (var path = shape.Open())
+            for (var i = 0; i < Mark.Corners.Count; i++)
+            {
+                var (before, here, after) = (Mark.Corners[(i + Mark.Corners.Count - 1) % Mark.Corners.Count], Mark.Corners[i], Mark.Corners[(i + 1) % Mark.Corners.Count]);
+                Point Beside((double X, double Y) from, (double X, double Y) to)
+                {
+                    var along = new Vector(to.X - from.X, to.Y - from.Y);
+                    along.Normalize();
+                    return new(aim.X + (here.X + along.Y * grown) * mark, aim.Y + (here.Y - along.X * grown) * mark);
+                }
+                if (i == 0) path.BeginFigure(Beside(before, here), true, true);
+                else path.LineTo(Beside(before, here), true, false);
+                path.ArcTo(Beside(here, after), new Size(grown * mark, grown * mark), 0, false, SweepDirection.Clockwise, true, false);
+            }
+        return Frozen(shape);
     }
 
     /// <summary>The dark room around the way in. Each piece reaches a little under the next one, so no seams show.</summary>
@@ -94,68 +183,31 @@ public sealed class OpeningPicture
     }
 
     /// <summary>
-    /// Every thread is the front edge of beams that reach back into the picture. The camera flies between them, and
-    /// what comes close is taken apart into its colours: narrow where the light goes in, wide where it comes out.
+    /// The camera flies between the threads, and what comes close is taken apart into its colours.
     /// What has come very close is thin like a veil, so it never covers the library.
     /// </summary>
     private void DrawThreads(DrawingContext to, Rect all, Point aim, double mark, double camera)
     {
         var apart = Math.Min(1, camera / 0.5);
-        var index = 0;
         foreach (var thread in Mark.Threads.OrderByDescending(thread => thread.Depth))
         {
-            index++;
             if (OpeningScript.Near(thread.Depth, camera) is not { } near) continue;
             var veil = Math.Clamp(1 - Math.Log(near / 2.5) / Math.Log(14), 0, 1);
             if (veil <= 0) continue;
             var split = OpeningScript.Split(near);
-            // Far away nobody can tell six colours from three.
-            var colors = split < 0.05 ? 1 : split < 0.6 ? Prism.Length / 2 : Prism.Length;
-            var back = (1 + thread.Depth) / (1 + thread.Depth + 0.9 * apart - camera);
             var (left, right) = (thread.Left - 0.25 * apart * Mark.Scatter(thread.Line + 40), thread.Right + 0.5 * apart * Mark.Scatter(thread.Line * 7 + 60));
             var height = thread.Height * near * mark * (1 - 0.45 * apart) * (1 + 2.6 * split);
             var middle = (thread.Top + thread.Height / 2) * near * mark;
             if (aim.Y + middle - height / 2 > all.Bottom + 400 || aim.Y + middle + height / 2 < all.Top - 400) continue;
             var side = Math.Sign(middle);
 
-            for (var color = 0; color < colors && apart > 0.05 && index % 2 == 0; color++)
-            {
-                // Red is bent least and stays outside.
-                var bent = 0.5 - (color + 0.5) / colors;
-                var (front, far) = (aim.Y + middle + side * height * bent, aim.Y + (thread.Top + thread.Height / 2) * back * mark);
-                var beams = new StreamGeometry();
-                using (var path = beams.Open())
-                    for (var beam = 0; beam < Beams; beam++)
-                    {
-                        var place = left + (right - left) * (beam + 0.6 * Mark.Scatter(thread.Line * 5 + beam + index)) / Beams;
-                        var wide = (right - left) * (0.1 + 0.3 * Mark.Scatter(thread.Line * 3 + beam * 7)) / Beams;
-                        var step = wide * (1 + 2.2 * split) / colors;
-                        var from = place + (place < 0 ? -1 : 1) * step * (colors - 1 - 2 * color) / 2;
-                        path.BeginFigure(new Point(aim.X + (from - step / 2) * near * mark, front), true, true);
-                        path.PolyLineTo([new Point(aim.X + (from + step / 2) * near * mark, front), new Point(aim.X + (place + wide / 3) * back * mark, far), new Point(aim.X + (place - wide / 3) * back * mark, far)], false, false);
-                    }
-                to.DrawGeometry(Kept(_beams, side < 0 ? thread.Line : thread.Line + LineColors.Length, color * (Prism.Length / colors), split, veil * apart, Beam), null, Frozen(beams));
-            }
+            // What is close shines into the air around it.
+            if (split > 0.05)
+                to.DrawRectangle(Kept(_halos, thread.Line, 0, split, 0.34 * split * veil, Halo), null,
+                    new Rect(aim.X + left * near * mark, aim.Y + middle - 2.6 * height, (right - left) * near * mark, 5.2 * height));
             to.DrawRectangle(Kept(_fans, side < 0 ? thread.Line : thread.Line + LineColors.Length, 0, split, veil, Fan), null,
                 new Rect(aim.X + left * near * mark, aim.Y + middle - height / 2, (right - left) * near * mark, height));
         }
-    }
-
-    /// <summary>A line of the mark with its slanted end, and the tip on the middle one.</summary>
-    private static StreamGeometry Shape(Point aim, double mark, MarkLine line)
-    {
-        var (top, bottom) = (line.Top, line.Top + line.Height);
-        Point Place(double x, double y) => new(aim.X + x * mark, aim.Y + y * mark);
-        Point End(double y) => Place(line.IsArm ? Mark.Edge(y) : Mark.Spine, y);
-        var shape = new StreamGeometry();
-        using (var path = shape.Open())
-        {
-            path.BeginFigure(Place(line.Left, top), true, true);
-            path.LineTo(End(top), false, false);
-            if (top < 0 && bottom > 0) path.LineTo(End(0), false, false);
-            path.PolyLineTo([End(bottom), Place(line.Left, bottom)], false, false);
-        }
-        return Frozen(shape);
     }
 
     private static Color Colour(int line, int color, double split) => Mix(LineColors[line % LineColors.Length], Prism[color], 0.9 * split);
@@ -173,10 +225,10 @@ public sealed class OpeningPicture
         return Frozen(Outwards(stops, line));
     }
 
-    private static Brush Beam(int line, int color, double split, double light)
+    private static Brush Halo(int line, int color, double split, double light)
     {
-        var shade = Colour(line, color, split);
-        return Frozen(Outwards([new(With(shade, 0.55 * light), 0), new(With(shade, 0), 1)], line));
+        var shade = Colour(line, color, 0);
+        return Frozen(new LinearGradientBrush([new(With(shade, 0), 0), new(With(shade, 0.35 * light), 0.28), new(With(shade, light), 0.5), new(With(shade, 0.35 * light), 0.72), new(With(shade, 0), 1)], 90));
     }
 
     /// <summary>Begins at the side away from the middle of the picture: on top for what is above it, and below for the rest.</summary>

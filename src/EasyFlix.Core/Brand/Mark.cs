@@ -25,6 +25,11 @@ public static class Mark
     private const double Deepest = 2.3;
     private const int Rows = 44;
 
+    /// <summary>The play button of glass around the lines is this triangle, grown by <see cref="Glass"/> so its corners are round.</summary>
+    public static IReadOnlyList<(double X, double Y)> Corners { get; } = [(-0.22, -0.436), (0.50, 0), (-0.22, 0.436)];
+
+    public const double Glass = 0.18;
+
     public static IReadOnlyList<MarkLine> Lines { get; } = [.. Enumerable.Range(0, Count).Select(i =>
     {
         var (top, height, arm) = (i * Step - 0.5, Step * Line, i % 4 != 3);

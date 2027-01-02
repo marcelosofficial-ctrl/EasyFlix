@@ -218,6 +218,7 @@
                             <Setter Property="FontWeight" Value="SemiBold"/>
                             <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource AccentSoft}"/>
                         </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.38"/></Trigger>
                         <Trigger Property="ui:Look.Rail" Value="True">
                             <Setter TargetName="Words" Property="Visibility" Value="Collapsed"/>
                             <Setter TargetName="Number" Property="Visibility" Value="Collapsed"/>

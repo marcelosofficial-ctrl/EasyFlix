@@ -21,15 +21,77 @@ public sealed class OpeningScriptTests
     }
 
     [Fact]
+    public void EveryLineFlaresAsItArrives_AlsoOnAQuickStart()
+    {
+        foreach (var line in Mark.Lines)
+        {
+            Assert.Equal(0, OpeningScript.Light(line.Index, 0));
+            Assert.InRange(Until(OpeningScript.DiveAt).Max(ms => OpeningScript.Light(line.Index, ms)), 0.15, 1);
+        }
+    }
+
+    [Fact]
+    public void TheRoomStaysDark_HoweverManyLinesShine()
+    {
+        var most = Until(Slow).Max(ms => Mark.Lines.Sum(line => OpeningScript.Light(line.Index, ms)));
+        Assert.InRange(most, 1, 2);
+    }
+
+    [Fact]
+    public void WhileTheLibraryTakesLong_TheLightRunsDownTheMark()
+    {
+        // The brightest line is further down every time, until the next wave begins at the top.
+        var brightest = Until(Slow).Skip(900).Where(ms => Mark.Lines.Max(line => OpeningScript.Light(line.Index, ms)) > 0.5)
+            .Select(ms => Mark.Lines.MaxBy(line => OpeningScript.Light(line.Index, ms))!.Index).ToList();
+        var back = brightest.Zip(brightest.Skip(1)).Where(pair => pair.Second < pair.First).ToList();
+        Assert.Equal(Mark.Lines.Select(line => line.Index), brightest.Distinct().Order());
+        Assert.InRange(back.Count, 1, 3);
+        Assert.All(back, pair => Assert.Equal((Mark.Lines.Count - 1, 0), pair));
+    }
+
+    [Fact]
     public void NothingFlashes_AlsoWhenTheLibraryTakesLong()
     {
-        // What has come on stays on. While it waits a soft shine runs over the mark, never over much of it at once.
         Assert.All(Until(Slow), ms => Assert.All(Mark.Lines, line => Assert.True(OpeningScript.Drawn(line.Index, ms + 1) >= OpeningScript.Drawn(line.Index, ms))));
-        var shine = Until(Slow).Select(ms => Mark.Lines.Average(line => OpeningScript.Shine(line.Index, ms))).ToList();
-        Assert.True(shine.Max() < 0.25);
-        Assert.True(shine.Zip(shine.Skip(1)).Max(pair => Math.Abs(pair.First - pair.Second)) < 0.002);
-        Assert.True(shine.Max() > 0.05);
-        Assert.Equal(0, shine.Take((int)OpeningScript.DiveAt).Max());
+        // The light fills the whole window, so it may swell at most three times in any second, and never jumps.
+        var room = Until(Slow).Select(ms => Mark.Lines.Average(line => OpeningScript.Light(line.Index, ms))).ToList();
+        Assert.True(room.Zip(room.Skip(1)).Max(pair => Math.Abs(pair.First - pair.Second)) < 0.02);
+        // A flash is a rise and a fall by a tenth of full light or more (WCAG 2.3.1).
+        List<int> swells = [];
+        var (low, high, rising) = (room[0], room[0], false);
+        for (var ms = 0; ms < room.Count; ms++)
+        {
+            (low, high) = (Math.Min(low, room[ms]), Math.Max(high, room[ms]));
+            if (!rising && room[ms] - low >= 0.1) (rising, high) = (true, room[ms]);
+            else if (rising && high - room[ms] >= 0.1)
+            {
+                (rising, low) = (false, room[ms]);
+                swells.Add(ms);
+            }
+        }
+        Assert.NotEmpty(swells);
+        Assert.All(swells, ms => Assert.InRange(swells.Count(other => other >= ms && other < ms + 1000), 1, 3));
+    }
+
+    [Fact]
+    public void WhenTheCameraSetsOff_TheLightStaysAndFades()
+    {
+        // The glow of the waiting is all there at first, and the light of the dive comes in on top of it from nothing.
+        Assert.Equal(1, OpeningScript.LightLeft(0));
+        Assert.Equal(0, OpeningScript.DiveLight(0));
+        Assert.Equal(0, OpeningScript.LightLeft(200));
+        for (var dive = 0.0; dive < 300; dive += 16) Assert.InRange(OpeningScript.LightLeft(dive) - OpeningScript.LightLeft(dive + 16), 0, 0.16);
+    }
+
+    [Fact]
+    public void TheLightOfTheDive_SwellsOnceAndLeavesNothingBehind()
+    {
+        var light = Until(OpeningScript.DiveMs + 1).Select(OpeningScript.DiveLight).ToList();
+        var top = light.IndexOf(light.Max());
+        Assert.Equal(1, light[top], 2);
+        Assert.Equal(0, light[^1]);
+        Assert.Equal(light[..top].Order(), light[..top]);
+        Assert.Equal(light[top..].OrderDescending(), light[top..]);
     }
 
     [Fact]

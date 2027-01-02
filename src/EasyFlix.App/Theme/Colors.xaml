@@ -61,6 +61,14 @@
         <GradientStop Offset="0" Color="#1B2130"/>
         <GradientStop Offset="1" Color="#0B0F18"/>
     </LinearGradientBrush>
+    <!-- The edges of the name over Home, and the light it lies in. -->
+    <SolidColorBrush x:Key="NameCool" Color="#CC35D3FF"/>
+    <SolidColorBrush x:Key="NameWarm" Color="#CCFF4FD8"/>
+    <RadialGradientBrush x:Key="NameLight">
+        <GradientStop Offset="0" Color="#597B6CFF"/>
+        <GradientStop Offset="0.55" Color="#1F7B6CFF"/>
+        <GradientStop Offset="1" Color="#007B6CFF"/>
+    </RadialGradientBrush>
     <RadialGradientBrush x:Key="PointerLight" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
         <GradientStop Offset="0" Color="#3DFFFFFF"/>
         <GradientStop Offset="0.55" Color="#12FFFFFF"/>

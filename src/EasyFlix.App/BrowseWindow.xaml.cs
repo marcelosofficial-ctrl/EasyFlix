@@ -65,6 +65,7 @@ public partial class BrowseWindow : Window
         AutomationProperties.SetName(_cover.Child, "Opening your library");
         Content = _cover;
 
+        SourceInitialized += (_, _) => WindowChromeService.PaintBlackFirst(this);
         ContentRendered += BrowseWindow_ContentRendered;
         PreviewKeyDown += BrowseWindow_PreviewKeyDown;
         PreviewMouseDown += (_, _) => _opening.Skipped = true;
@@ -183,7 +184,8 @@ public partial class BrowseWindow : Window
         _cover.Visibility = Visibility.Collapsed;
         _cover.Child = null;
         _openingEnded.TrySetResult();
-        _addMedia.Greet();
+        Brand.Join();
+        _addMedia.LightUp();
     }
 
     // ---- Pages ----
@@ -264,6 +266,7 @@ public partial class BrowseWindow : Window
         SidebarColumn.Width = new GridLength(rail ? 64 : 208);
         Look.SetRail(Sidebar, rail);
         Brand.Visibility = ActivityText.Visibility = rail ? Visibility.Collapsed : Visibility.Visible;
+        BrandSign.Visibility = rail ? Visibility.Visible : Visibility.Collapsed;
         foreach (var item in NavItems()) item.ToolTip = rail ? item.Content : null;
         Search.Width = ActualWidth < 900 ? 200 : 248;
     }

@@ -37,5 +37,8 @@
     <SolidColorBrush x:Key="ArtworkSide" Color="{x:Static SystemColors.WindowColor}" Opacity="0.8"/>
     <SolidColorBrush x:Key="PageTop" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
     <SolidColorBrush x:Key="NameCard" Color="{x:Static SystemColors.WindowColor}"/>
+    <SolidColorBrush x:Key="NameCool" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
+    <SolidColorBrush x:Key="NameWarm" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
+    <SolidColorBrush x:Key="NameLight" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
     <SolidColorBrush x:Key="PointerLight" Color="{x:Static SystemColors.WindowColor}" Opacity="0"/>
 </ResourceDictionary>

@@ -10,21 +10,38 @@ public static class OpeningScript
     public const double DiveMs = 560;
     private const double LineMs = 250;
     private const double LineStep = 14;
-    private const double ShineFrom = 900;
-    private const double ShineMs = 1700;
+    private const double FlareMs = 60;
+    private const double FadeMs = 105;
+    private const double WaveFrom = 470;
+    private const double WaveMs = 1700;
     /// <summary>How far the camera flies. The mark is 1 away from it at the start, and its deepest line 3.3.</summary>
     private const double Flight = 3.4;
 
     /// <summary>How much of a line is there, from 0 to 1. The lines run in one after the other.</summary>
     public static double Drawn(int line, double ms) => 1 - Math.Pow(1 - Math.Clamp((ms - line * LineStep) / LineMs, 0, 1), 3);
 
-    /// <summary>A soft shine that runs down the mark while a large library takes its time. A quick start never shows it.</summary>
-    public static double Shine(int line, double ms)
+    /// <summary>
+    /// How brightly a line shines into the glass, from 0 to 1. It flares up as it arrives. While a large library takes
+    /// its time, waves of light run down the mark.
+    /// </summary>
+    public static double Light(int line, double ms)
     {
-        if (ms < ShineFrom) return 0;
-        var place = (ms - ShineFrom) % ShineMs / ShineMs * (Mark.Lines.Count + 8) - 4;
-        return Math.Pow(Math.Max(0, 1 - Math.Abs(line - place) / 2.5), 2);
+        var since = ms - line * LineStep;
+        if (since <= 0) return 0;
+        var flare = 0.2 * (since < FlareMs ? since / FlareMs : Math.Exp((FlareMs - since) / FadeMs));
+        if (ms < WaveFrom) return flare;
+        var place = (ms - WaveFrom) % WaveMs / WaveMs * (Mark.Lines.Count + 5) - 3;
+        return Math.Max(flare, Math.Pow(Math.Max(0, 1 - Math.Abs(line - place) / 2.3), 1.5));
     }
+
+    /// <summary>How much of the glow from before is left once the camera has set off.</summary>
+    public static double LightLeft(double dive) => Soft(Math.Clamp(1 - dive / 180, 0, 1));
+
+    /// <summary>The light the camera flies through. It swells once and is gone before the last line is.</summary>
+    public static double DiveLight(double dive)
+        => Soft(dive < 120 ? Math.Max(0, dive / 120) : Math.Clamp(1 - (dive - 120) / (DiveMs - 160), 0, 1));
+
+    private static double Soft(double share) => share * share * (3 - 2 * share);
 
     /// <summary>Where the camera is. It sets off at once and keeps getting faster.</summary>
     public static double Camera(double dive) => Flight * Math.Pow(Math.Clamp(dive / DiveMs, 0, 2), 1.25);

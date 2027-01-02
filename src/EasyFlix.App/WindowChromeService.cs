@@ -48,6 +48,26 @@ internal static class WindowChromeService
         }
     }
 
+    /// <summary>Until its first picture arrives a window shows what Windows painted into it. That is the black of the app, not a grey.</summary>
+    public static void PaintBlackFirst(Window window)
+    {
+        const int eraseBackground = 0x0014;
+        var black = CreateSolidBrush(0x0A0605);
+        HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)!.AddHook((IntPtr handle, int message, IntPtr paper, IntPtr _, ref bool handled) =>
+        {
+            if (message != eraseBackground || !GetClientRect(handle, out var all)) return IntPtr.Zero;
+            FillRect(paper, ref all, black);
+            handled = true;
+            return 1;
+        });
+    }
+
+    private struct Box { public int Left, Top, Right, Bottom; }
+
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateSolidBrush(int color);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr window, out Box box);
+    [DllImport("user32.dll")] private static extern int FillRect(IntPtr paper, ref Box box, IntPtr brush);
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(
         IntPtr hwnd,
