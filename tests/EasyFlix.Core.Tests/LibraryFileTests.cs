@@ -221,6 +221,24 @@ public sealed class LibraryFileTests : IDisposable
         Assert.True(File.Exists(bare));
     }
 
+    [Fact]
+    public async Task SavingTheLibrary_WaitsWhenTheFileIsBusyForAMoment()
+    {
+        await FillAsync(_old, Path.Combine(_temp, "D", "Movies"));
+        var (busy, copy) = (Path.Combine(_temp, "busy.db"), Path.Combine(_temp, "copy.db"));
+        await new CatalogStore(_old.Library).BackupAsync(busy);
+
+        await using var other = new SqliteConnection($"Data Source={busy};Pooling=False");
+        await other.OpenAsync();
+        await new SqliteCommand("BEGIN EXCLUSIVE;", other).ExecuteNonQueryAsync();
+        var saving = Task.Run(() => new CatalogStore(busy).BackupAsync(copy));
+        await Task.Delay(300);
+        await new SqliteCommand("COMMIT;", other).ExecuteNonQueryAsync();
+        await saving;
+
+        Assert.Equal(2, (await new CatalogStore(copy).LoadTitleSummariesAsync()).Count);
+    }
+
     /// <summary>Two films, one seen to the end with a note and a picture, one started.</summary>
     private static async Task FillAsync(Pc pc, string folder)
     {

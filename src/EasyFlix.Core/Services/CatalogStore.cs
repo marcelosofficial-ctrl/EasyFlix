@@ -62,6 +62,10 @@ public sealed class CatalogStore
         }.ToString());
         await source.OpenAsync(cancellationToken);
         await destination.OpenAsync(cancellationToken);
+        // A copy does not wait by itself when the file is busy for a moment: it would fail at once.
+        await using var patience = source.CreateCommand();
+        patience.CommandText = "PRAGMA busy_timeout = 5000;";
+        await patience.ExecuteNonQueryAsync(cancellationToken);
         source.BackupDatabase(destination);
         // One file without side files, so nothing is missing when it is moved or sent.
         await using var single = destination.CreateCommand();
