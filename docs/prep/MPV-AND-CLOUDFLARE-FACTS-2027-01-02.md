@@ -9,7 +9,8 @@ From Marcelo's main Claude chat, 2027-01-02. Research only: nothing downloaded o
 - **zhongfly/mpv-winbuild**, latest `2027-01-01-d24e7fb002` (published 2027-01-01 13:23 UTC, mpv commit d24e7fb002, clang):
   - `mpv-x86_64-20270101-git-d24e7fb002.7z`: "for 64 bit system"
   - `mpv-x86_64-v3-…`: "for 64 bit system with cpu not older than Intel Haswell or AMD Excavator"
-  - Size and SHA-256: UNKNOWN (release page rate-limited). The README says "The last 30 days of builds will be retained."
+  - **Size 34,683,087 bytes (33.1 MiB), SHA-256 `a61c2b9228e5c514903abefd5851bfe0bbf6038fe3f5a30354f832e705fd1a22`** (VERIFIED 2027-01-02 06:50 UTC: downloaded from the release's own link in a cloud sandbox, hashed, checked to be a 7z file, never opened or run, then deleted. The release page was rate-limited, so GitHub's published digest was not compared).
+  - The README says "The last 30 days of builds will be retained."
 - **shinchiro/mpv-winbuild-cmake**, latest `20261210`. The player asset was hidden on the page, so its name is INFERRED and its size and hash are UNKNOWN.
 - `mpv-dev-*` is libmpv (`libmpv-2.dll`), not the player (VERIFIED, zhongfly README). `mpv-debug-*` is a debug build.
 - v3 needs a Haswell (2013) or Excavator (2015) CPU or newer (VERIFIED build flag `x86-64-v3`). On older CPUs it would likely fail (INFERRED). For "any computer", ship the **plain x86_64** build.
@@ -28,7 +29,7 @@ Shipping a GPL mpv.exe next to MIT EasyFlix, as a separate process driven over I
 - `--d3d11-output-csp`: "Values other than 'srgb' and 'pq' have had issues in testing".
 - HDR bugs when embedded: UNKNOWN. It needs a test on the owner's HDR screen.
 
-**Recommendation:** ship the plain `mpv-x86_64-20270101-git-d24e7fb002.7z` from zhongfly. Before the yes: write down its size and SHA-256 from the release page, keep a copy plus its source in EasyFlix's own GitHub release (builds vanish after 30 days), and add the GPLv2 text and the source offer. The first-party `git-release` build is the fallback if "official" matters more (assets not checked).
+**Recommendation:** ship the plain `mpv-x86_64-20270101-git-d24e7fb002.7z` from zhongfly. Before the yes: check the size and SHA-256 above on the laptop (`Get-FileHash`), keep a copy plus its source in EasyFlix's own GitHub release (builds vanish after 30 days), and add the GPLv2 text and the source offer. The first-party `git-release` build is the fallback if "official" matters more (assets not checked).
 
 ## B. Cloudflare (free)
 
@@ -38,6 +39,5 @@ Shipping a GPL mpv.exe next to MIT EasyFlix, as a separate process driven over I
 - **Sign-up** (VERIFIED, https://developers.cloudflare.com/fundamentals/account/create-account/): email and password at https://dash.cloudflare.com/sign-up, then the verification email. The exact button names weren't readable.
 
 ## Still unknown
-- Size and SHA-256 of the current x86_64 player files.
 - Card at sign-up or for Realtime; any Realtime billing cap.
 - HDR behaviour when embedded with `--wid`.
