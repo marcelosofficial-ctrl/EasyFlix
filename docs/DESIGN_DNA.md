@@ -52,8 +52,9 @@ Rules:
 EasyFlix icon reference. The owner replaced the classic mark on 2027-01-02:
 
 - the mark is an E of eleven lines whose arms end on a play. Construction and versions: `docs/design/logo/README.md`;
-- it stands on a fully opaque near-black backing so Windows cannot make it disappear at small sizes;
-- up to 40 px it is drawn again on whole pixels, not scaled down;
+- the app icon is that mark as a play made of glass. The glass is dark and fully opaque, so Windows cannot make it disappear at small sizes. It is modern glass: dark, calm, colour only where light bends, no chrome;
+- up to 24 px it is drawn again on whole pixels, not scaled down;
+- the opening uses the flat lines, because the camera flies through them;
 - its seven colours belong to the mark and to the opening. In the rest of the app violet stays the only accent;
 - require clear human readability on the real Desktop after technical alpha/contrast checks pass.
 

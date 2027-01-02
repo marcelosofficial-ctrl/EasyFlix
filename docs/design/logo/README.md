@@ -1,22 +1,24 @@
 # The mark of EasyFlix
 
-2027-01-02. The owner picked **A, the E that plays**, out of four options. It is the app icon and the opening on this branch.
+2027-01-02. The owner picked **A, the E that plays**, out of four options. Its flat lines are the opening. The app icon is the same mark made of liquid glass.
 
-## Open: one of three
+## The icon: a play made of glass
 
-The owner wants to choose between the original, the play sign made of liquid glass, and the play sign inside a pebble of liquid glass. It should look modern, not like the year 2000, so a version in molten metal was dropped.
+![The icon](glass-play.png)
+
+The owner chose between the original, the play sign made of liquid glass, and the play sign inside a pebble of liquid glass, and picked **2, the play made of glass**. It should look modern, not like the year 2000, so a version in molten metal was dropped.
 
 ![The original, a play made of glass and a play in a glass pebble, each from 96 to 16 px](three-to-choose.png)
 
 | | The mark stays as it is | Says E | At 16 px | A shape of its own |
 |---|---|---|---|---|
-| **1. The original** (in the app now) | Yes | Yes | Sharpest | No, a square tile |
-| **2. Play made of glass** | The lines fill a play button | Softer | Clear as a play | The play button |
+| **1. The original** (in the opening) | Yes | Yes | Sharpest | No, a square tile |
+| **2. Play made of glass** (the icon) | The lines fill a play button | Softer | Clear as a play | The play button |
 | **3. Play in a glass pebble** | Yes, seen through a lens | Yes | Clear, with three arms | The pebble |
 
-**Recommended: 3.** It keeps the original whole and has an outline that no other icon on a desktop has. The flat mark stays in use wherever a mark has one colour or has to be tiny, and in the opening.
+The flat mark stays in use in the opening and wherever a mark has one colour.
 
-- Up to 32 px both glass versions are drawn by hand on whole pixels (`pebble-16.svg` and so on). Glass that is only shrunk turns to mush, see the last row of the picture.
+- At 16, 20 and 24 px the icon is drawn by hand on whole pixels (`glass-play-16.svg` and so on), with both short lines so it stays an E. From 32 px it is the render. At 16 px glass that is only shrunk turns to mush, see the last row of the picture.
 - [`glass.html`](glass.html) draws both in a browser, as ray traced glass. Light bends by a different amount for each colour, so the coloured edges are refraction and not a filter.
 - The pebble is a rounded form with its weight slightly to the lower right, so it looks found and not stamped. Its lens makes the mark larger and bends the corners that come close to the edge.
 - The glass play is an equilateral triangle with proportions from the golden ratio (phi): corners 1/phi^4 of the height, line to gap phi to 1, short lines 1/phi^3 of the width.
