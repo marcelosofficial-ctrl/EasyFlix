@@ -4,7 +4,29 @@ Updated 2027-01-02. This is the result of the whole study. The study itself is l
 - Nothing is built yet. The EasyFlix Claude Code chat builds everything from `pass-4/CLAUDE-CODE-HANDOFF.md`.
 - Tags: VERIFIED / INFERRED / UNKNOWN / NOT RUN.
 
-## 0. Round 8: where it stands now (read this part first)
+## 0. Round 9 and the hand-off (read this part first)
+
+Design and animation now move to the EasyFlix Claude Code chat. Everything here is reference for it: improve it, don't trace it.
+
+- **Opening, round 9** (`round-9/CUE-SHEET.md`, playable at `prototype/index.html`, frames in `round-9/frames/`):
+  - dark except the antenna light; two flickers of the glass only; TV static as it catches (no "pew");
+  - EASYFLIX projected from the whole glass; the play bursts out of the glass with shards;
+  - **the dive:** the play's 7 stripes are bundles of thin scanline strands at 7 depths; the camera flies through them, near strands pass it, far ones lag; the play outline opens and the strands continue past it, so the lines come out of the play;
+  - **the app is inside and behind the lines:** strands are windows onto the app, the app shows dimly between them, and the strands thicken until the app is fully there; no black centre and no fade (tested);
+  - usable at about 1.26 s on a warm start.
+- **The key finding from the deep dive** (`deep-dive/`): in the Netflix Originals ident the colours come from *inside* the N because its strokes are made of the lines; red is what they look like packed together. So **an EasyFlix mark must be made of lines from its own world**: a CRT screen is made of scanlines and phosphor stripes, and the play already has 7 spectrum stripes. Don't copy Netflix's vertical ribbons, red or sound.
+- **The owner's critique:** the TV "is plain and boring without the lights and the effects". The mark must be interesting on its own, unlit and at 16 px.
+- **Logo directions for the Claude Code chat to explore** (short notes, INFERRED; not rendered here):
+  1. **A. Futuristic CRT** (today's): recognisable; plain when unlit. Give the body its own line structure (scan grooves, a phosphor-stripe screen) so it is never just a box.
+  2. **B. TV as a portal:** the screen is the aperture the camera enters; best animation fit; simplify to screen outline plus play for the icon.
+  3. **C. E + play + screen:** the E's three arms are three strand bundles; strong at small sizes and ties to the name.
+  4. **D. Ribbon symbol:** strong in motion, but the closest to Netflix; risky.
+  5. **E. Abstract symbol:** timeless, but loses the TV and the name link.
+  6. **F. Hybrid:** a CRT silhouette whose screen holds an E or play built from scanlines. Suggested first to try.
+  - Judge each on: made of lines (can it split into strands?), unlit interest, 16 px icon, mono version, link to "EasyFlix".
+- **Tested:** `prototype/test-dark.mjs` (light rules, two flickers, glitch timing, the centre never black, full cover before the app).
+
+## 0b. Round 8 (still holds where round 9 doesn't change it)
 
 - **Logo:** version A, rebuilt on one construction (`round-8/CONSTRUCTION.md`, overlay `logo/r8/construction.png`):
   - the glass is a golden rectangle, and every other size comes from it by powers of phi;

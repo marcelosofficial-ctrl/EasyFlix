@@ -1,31 +1,46 @@
 Hi! Read this first: `research/cyberpunk-identity/00-CONCLUSION.md` on branch `research/cyberpunk-identity-2027-01-01` (latest head). It's one page, and its section 0 is the latest.
 
-New job: make the new EasyFlix opening animation, your own version. My other chat made a playable concept and its script. Open `research/cyberpunk-identity/prototype/index.html` in a browser and read `research/cyberpunk-identity/round-8/CUE-SHEET.md`. Use them as a reference, not a template. I'll compare your version with theirs and pick one, so please make yours as good as you can. You're better at design and motion than that chat is.
+New job: you now own the EasyFlix logo design and the opening animation. My other chat did the research and made a playable concept, a script and a logo construction. It has finished, so the design work from here is yours: make your own logo and your own animation. Use what it made as a reference and a starting point. Improve it; don't trace it. I'll compare yours with the concept and pick.
+
+If you're asking me interview questions, check the conclusion and the files below first. Only ask me what they don't answer.
 
 What I want:
-- Logo: a CRT monitor on four short, splayed cyberpunk legs (version A), built on the golden-ratio construction, with a telescopic antenna coming out of the side (no joint circle). The antenna has a red light on top with a red glow, and it's always on, even when the TV is off. The play button on the screen is made of light turning into a cyberpunk spectrum.
-- The TV starts off. Nothing is lit but the antenna light. The glass flickers at least twice like an old bulb struggling to turn on, and nothing else lights up (no title, no glow, no beam) until it catches.
-- Then the screen lights the room, and EASYFLIX is projected from the whole screen, edge to edge, onto the floor in front of it: a soft, wide glow with no lines, vintage, with lots of chromatic aberration.
-- The play button bursts out of the TV's glass itself, throwing shards outward. I want natural movement here: the TV kicks back, the antenna whips, and the shards carry their momentum. The title glitches like a broken projector, with prism colours, and only then; never at the start.
-- The play's lines are windows: as they fly toward the camera you see the app behind them, as if the app is inside the lines.
-- The camera is not dropped into the play button: the play button zooms toward us and past the camera, and its light lines engulf the whole screen. Then the app is there behind them.
-- It must be as short as the app's real start: a warm start is ready in about 1.0 to 1.2 s, so the app is usable at about 1.26 s. Never make startup slower.
-- Sound is a setting, off by default. The cues: a CRT cold start, a bulb buzz, an electric explosion (no glass-break sound), a swell while the lines pass, and wind during the dive. Don't use the PlayStation 2 sound or anything close to it. Only use CC0 or self-made sounds; the placeholders in `prototype/sound/` are free to use or replace.
+- **The logo needs to be more interesting.** The current CRT TV on four short splayed legs is plain and boring without its lights and effects. Explore the directions in the conclusion (futuristic CRT, TV as a portal, E + play + screen, ribbon, abstract, hybrid) and show me real options: icon, wordmark, dark and light, a 16 px test. Judge them on whether they work as a Windows app icon, not on big renders.
+- **The mark must be made of lines** (scanlines, stripes), because the opening flies into those lines. That's how the Netflix ident works: its N's strokes are made of the coloured lines. Use that idea in our own way, and don't copy Netflix's ribbons, red or sound.
+- **Keep (they're my choices):**
+  - the red antenna light, always on;
+  - dark while the TV is off, with nothing else lit;
+  - at least two flickers of the glass only;
+  - TV static as it catches (not a "pew");
+  - EASYFLIX projected onto the floor from the whole screen, a soft glow with no lines, with chromatic aberration;
+  - the play bursting out of the glass with shards and natural movement;
+  - the title glitching only at the explosion.
+- **The dive:** it must feel like literally going into the play button. Its lines come from inside it, separate in depth and rush past the camera. The app must be inside and behind the lines the whole time: never a black middle, and never a fade to the app. The lines open up until the app is fully there.
+- It must be as short as the app's real start: usable at about 1.26 s on a warm start. Never make startup slower.
+- Sound is a setting, off by default. No glass-break sound, and nothing like the PlayStation 2 sound. Only CC0 or self-made sounds; the ones in `prototype/sound/` are free to use or replace.
 - There's also a quick close, a quick Play version, and the same opening in the browser for movie-night room links.
 
-Read next (these three have everything for the current choices):
-1. `research/cyberpunk-identity/round-8/CUE-SHEET.md`: the beats, the light rules, the motion and the sound.
-2. `research/cyberpunk-identity/round-8/CONSTRUCTION.md` and `logo/r8/construction.json`: the logo's geometry (golden-ratio chain, equilateral play on its centroid, optical spacing). Keep the construction, and refine the detail.
-3. `research/cyberpunk-identity/pass-4/CLAUDE-CODE-HANDOFF.md`, its "Start here (version 8)" section. The rest is engineering reference.
-My exact words are in `round-8/ROUND-8-REPORT.md`.
+Reference (everything the concept chose and why):
+1. `research/cyberpunk-identity/prototype/index.html`: play it in a browser. Also `round-9/CUE-SHEET.md` and the frames in `round-9/frames/`.
+2. `research/cyberpunk-identity/round-8/CONSTRUCTION.md` and `logo/r8/construction.json`: the current logo's geometry (golden-ratio chain, equilateral play on its centroid, optical spacing). If you keep the TV, keep a construction like this. If you make a new mark, give it one too.
+3. `research/cyberpunk-identity/deep-dive/`: how the Netflix zoom works, recreations with licences, and the plan for the design passes that are now yours.
+4. `research/cyberpunk-identity/pass-4/CLAUDE-CODE-HANDOFF.md`, its "Start here (version 9, final)" section. The rest is engineering reference.
+5. The scripts in `research/cyberpunk-identity/tools/` (Python) made every image, sound and test. Reuse them if they help.
+My exact words are in `round-9/ROUND-9-REPORT.md` and `round-8/ROUND-8-REPORT.md`.
 
 Rules:
 - Work on a new branch off `main`, e.g. `build/crt-intro`. Never push to `main`, to the research branch, or to other workers' branches. Don't force-push.
-- No new NuGet packages.
+- No new NuGet packages without asking me.
 - Startup never waits on the animation. Skippable, and reduced-motion aware. At most 3 flashes in any second.
 - First-run and `--import-handoff` stay exactly as they are. Pressing Play is never delayed.
 - Fonts: Tanker, and try Array too (fontshare.com/fonts/array, check that its page says ITF Free Font License). Never commit or ship the font files, only outlines and images.
 - Use your design skills (`emil-design-eng`, `apple-design`) for the motion.
-- Report back with the branch, commit, a recording with sound and one without, the start time with and without the opening, and each acceptance item as pass/fail/NOT RUN. Don't merge; merging is my call.
+- Report back with:
+  - the logo options, and your pick with its reasons;
+  - the branch and commit;
+  - a recording with sound and one without;
+  - the start time with and without the opening;
+  - each acceptance item as pass, fail or NOT RUN.
+- Don't merge; merging is my call.
 
-Start by opening the concept and reading the conclusion and the handoff's "Start here" section, then tell me your plan in 5 lines before writing code.
+Start with the logo: show me 3 to 5 options with a 16 px test. Then tell me your plan for the animation in 5 lines before writing code.

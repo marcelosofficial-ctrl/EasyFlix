@@ -40,3 +40,4 @@ After Pass 1, the owner said "continue onwards, be faster", so Passes 1b–4 ran
 - Base: `main` at `a567b94`. Related branches: `research/easyflix-premium-startup-ident-2027-01-01` (`a6b7d5e`, the startup-ident packet) and `design/polish-2026-12-29`. Also DevRelay-Missions `prep/easyflix-boot-animation` (prototypes v1–v3).
 - One writer per branch. Don't force-push. Other work on `build/movie-night-2027-01-01` is someone else's.
 | Deep dive A | `deep-dive/` | Netflix ident facts, how its zoom works, recreations inspected; glass-break sound removed; the play now zooms past the camera. Passes B to D follow. |
+| Round 9 (final) | `round-9/` | TV static instead of the pew; the dive flies through the play's own strands with the app inside and behind them (tested: no black centre, no fade); hand-off: design and animation now belong to the Claude Code chat. |

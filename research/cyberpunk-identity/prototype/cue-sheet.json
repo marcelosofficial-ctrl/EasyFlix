@@ -1,5 +1,5 @@
 {
- "title": "EasyFlix OPEN, round 8 concept (version A, rebuilt on the construction)",
+ "title": "EasyFlix OPEN, round 9 concept (version A, the dive into the play)",
  "frame": [
   1600,
   900
@@ -7,7 +7,7 @@
  "gate_ms": 1000,
  "usable_ms": 1260,
  "end_ms": 1360,
- "why_this_long": "A warm start of the real app is ready in about 1.0 to 1.2 s (measured); the app shows inside the lines from about 1.0 s when ready and is usable at 1.26 s. A cold first start (about 3 s) holds in the lines until ready.",
+ "why_this_long": "A warm start of the real app is ready in about 1.0 to 1.2 s (measured). The app is visible inside and behind the lines from the breakout (760 ms) and is usable at 1.26 s. A cold first start (about 3 s) holds inside the lines until ready.",
  "glass": [
   [
    0,
@@ -79,7 +79,9 @@
   "Only the antenna light (and its red glow) shows before 400 ms, during the two flickers, and after the breakout. The room, beam, title, stand lights and play lines are exactly 0 whenever the glass is not steadily on.",
   "The two flickers light the glass only (80-170 and 260-340 ms): nothing around it.",
   "The title never shows glitched before the breakout; the broken-projector glitch is only 760-860 ms.",
-  "Exactly 3 flashes in the first second: the two flickers and the breakout."
+  "Exactly 3 flashes in the first second: the two flickers and the breakout.",
+  "From the breakout on, the centre of the frame is never black: the app is always visible through the strands or dimly behind them (tested).",
+  "No fade to the app: the strands thicken until they cover the frame, so the last frame of the dive is the app itself."
  ],
  "beats": [
   [
@@ -129,27 +131,32 @@
   ],
   [
    760,
-   "Breakout: the glass cracks and the play jumps out of it, throwing shards outward. The TV kicks back, the antenna whips, the beam dies, the title tears like a broken projector.",
+   "Breakout: the glass cracks and the play jumps out of it, throwing shards outward. The TV kicks back, the antenna whips, the beam dies, the title tears like a broken projector. The play is now its strands: each of its 7 stripes is a bundle of thin scanline strands at different depths, still lined up so it looks exactly like the play.",
    "electric-burst"
   ],
   [
    800,
-   "The play zooms toward the viewer and past the camera. As it passes, its light lines stream outward and engulf the whole screen; inside its bars you glimpse what is behind.",
-   "light-swell + dive-wind"
+   "The dive: we fly into the play. The strands separate in depth (near ones grow faster), their colour thins, and through them you see the app, as if it is inside the lines. Behind them, the app shows dimly.",
+   "dive-wind"
   ],
   [
-   900,
-   "The play has passed: the viewer is surrounded by light lines rushing past.",
+   840,
+   "The play opens: its triangle outline widens faster than the strands, so the strands are seen to continue far past it as long scanlines: the lines come out of the play.",
+   ""
+  ],
+  [
+   960,
+   "Inside: strands rush past the camera on all sides; the app fills every line.",
    ""
   ],
   [
    1000,
-   "Gate: if the app is still loading, hold here, surrounded by the drifting light lines (no flashes).",
+   "Gate: if the app is still loading, hold here inside the lines (no flashes).",
    "hold-loop while holding"
   ],
   [
    1000,
-   "When ready: the light lines part and thin out, and the app is there behind them (120 ms, then 140 ms to clean).",
+   "When ready: the strands thicken until they merge, so the app is fully there (260 ms). No fade from black.",
    ""
   ],
   [
@@ -166,8 +173,11 @@
  "motion": [
   "TV: still, except a 1.2 degree shudder on each flicker; at 760 it kicks back 4 degrees and drops 1.4 units, settling on a damped spring (3 Hz), while it fades by 900.",
   "Antenna: whips up 16 degrees at 760 and swings back past its rest on a damped spring (5 Hz); the red light rides on its tip.",
-  "Play: jumps out of the glass at 760 (scale 1 to 1.5 in 60 ms), then accelerates toward the viewer (exponential scale, about 40x by 900) and passes the camera: it is not a camera dropped into a window, the play flies past us.",
-  "Light lines: from 820 radial spectrum streaks start at the play and rush outward past the frame edges (scale 0.6 to 3), engulfing the whole screen by 900; the storm fills the space behind them.",
+  "The dive is a camera move through the play own strands: 56 strands (8 per stripe) on 7 depth layers, d = 0, 0.06, 0.14, 0.25, 0.38, 0.52, 0.7, all lined up at 760 so it reads as one flat play. A log-zoom L runs from 0 to ln 1.5 by 820 (the jump out), to ln 60 by 1000 (slight ease-in: slow, then a steady rush) and to ln 400 by 1260. Layer k scales by exp(L / (1 + 3 d_k)), so far strands lag (parallax). A layer fades as it passes the camera (scale 35 to 70).",
+  "The play outline (the aperture) scales by exp(1.15 L), a little faster than the nearest strands, covering the frame by about 985, so the strands are revealed as long scanlines that come out of the play.",
+  "Strand colour (the play spectrum, white at the left end) is full at 760 to 840, thins to 35% by 960 and to 0 by 1200, so the app inside the strands takes over.",
+  "The app behind the strands: 22% from the breakout at 760 (hidden by the crack and the shards), 50% by 1000, 100% by 1260. Strands are windows onto the app at 100%.",
+  "From 1000 the strands thicken (a stroke that grows to 900 screen px by 1260, ease-in) until they cover the frame: the app is fully there.",
   "Shards: 28 triangles from the glass, each launched outward from the glass centre with its own speed and spin, toward the camera, with a little gravity; they fade by 1,000.",
   "Title 760-860: torn slices slip sideways, the frame is knocked and skewed, prism colours split, then it fades."
  ],
@@ -193,16 +203,16 @@
     "what": "old-bulb buzz, flicker 2"
    },
    {
+    "t": 400,
+    "file": "tv-static.wav",
+    "gain": 0.55,
+    "what": "TV static as the set catches (the owner asked for static instead of the pew)"
+   },
+   {
     "t": 760,
     "file": "electric-burst.wav",
     "gain": 0.8,
-    "what": "electric explosion"
-   },
-   {
-    "t": 800,
-    "file": "light-swell.wav",
-    "gain": 0.7,
-    "what": "original console-style swell as the lines pass"
+    "what": "electric crackle and a low thump, no falling zap"
    },
    {
     "t": 800,
@@ -256,12 +266,382 @@
   "beam.jpg",
   "title.jpg",
   "play.png",
-  "play-mask.png",
   "crack.png",
   "title-broken-1.jpg",
   "title-broken-2.jpg",
-  "storm.jpg",
-  "streaks.jpg",
   "app.jpg"
- ]
+ ],
+ "dive": {
+  "strands": [
+   [
+    381.53,
+    381.57,
+    0,
+    0
+   ],
+   [
+    381.57,
+    382.51,
+    2,
+    0
+   ],
+   [
+    382.51,
+    384.19,
+    4,
+    0
+   ],
+   [
+    384.19,
+    384.83,
+    4,
+    0
+   ],
+   [
+    384.83,
+    385.11,
+    5,
+    0
+   ],
+   [
+    385.11,
+    387.7,
+    0,
+    0
+   ],
+   [
+    387.7,
+    387.93,
+    5,
+    0
+   ],
+   [
+    387.93,
+    388.65,
+    3,
+    0
+   ],
+   [
+    391.37,
+    391.74,
+    6,
+    1
+   ],
+   [
+    391.74,
+    392.32,
+    4,
+    1
+   ],
+   [
+    392.32,
+    392.57,
+    0,
+    1
+   ],
+   [
+    392.57,
+    392.58,
+    6,
+    1
+   ],
+   [
+    392.58,
+    394.38,
+    5,
+    1
+   ],
+   [
+    394.38,
+    398.11,
+    3,
+    1
+   ],
+   [
+    398.11,
+    398.15,
+    6,
+    1
+   ],
+   [
+    398.15,
+    398.5,
+    5,
+    1
+   ],
+   [
+    401.22,
+    402.68,
+    1,
+    2
+   ],
+   [
+    402.68,
+    402.81,
+    3,
+    2
+   ],
+   [
+    402.81,
+    406.72,
+    2,
+    2
+   ],
+   [
+    406.72,
+    406.87,
+    2,
+    2
+   ],
+   [
+    406.87,
+    407.54,
+    6,
+    2
+   ],
+   [
+    407.54,
+    407.55,
+    0,
+    2
+   ],
+   [
+    407.55,
+    407.76,
+    1,
+    2
+   ],
+   [
+    407.76,
+    408.34,
+    5,
+    2
+   ],
+   [
+    411.06,
+    411.23,
+    6,
+    3
+   ],
+   [
+    411.23,
+    411.45,
+    0,
+    3
+   ],
+   [
+    411.45,
+    413.76,
+    4,
+    3
+   ],
+   [
+    413.76,
+    414.09,
+    0,
+    3
+   ],
+   [
+    414.09,
+    414.56,
+    0,
+    3
+   ],
+   [
+    414.56,
+    417.33,
+    6,
+    3
+   ],
+   [
+    417.33,
+    417.38,
+    4,
+    3
+   ],
+   [
+    417.38,
+    418.18,
+    1,
+    3
+   ],
+   [
+    420.91,
+    420.96,
+    3,
+    4
+   ],
+   [
+    420.96,
+    421.03,
+    4,
+    4
+   ],
+   [
+    421.03,
+    421.5,
+    1,
+    4
+   ],
+   [
+    421.5,
+    421.51,
+    3,
+    4
+   ],
+   [
+    421.51,
+    422.35,
+    0,
+    4
+   ],
+   [
+    422.35,
+    424.75,
+    3,
+    4
+   ],
+   [
+    424.75,
+    427.28,
+    1,
+    4
+   ],
+   [
+    427.28,
+    428.03,
+    5,
+    4
+   ],
+   [
+    430.75,
+    431.04,
+    5,
+    5
+   ],
+   [
+    431.04,
+    431.79,
+    4,
+    5
+   ],
+   [
+    431.79,
+    432.67,
+    6,
+    5
+   ],
+   [
+    432.67,
+    435.74,
+    1,
+    5
+   ],
+   [
+    435.74,
+    435.88,
+    5,
+    5
+   ],
+   [
+    435.88,
+    436.2,
+    2,
+    5
+   ],
+   [
+    436.2,
+    437.44,
+    5,
+    5
+   ],
+   [
+    437.44,
+    437.87,
+    4,
+    5
+   ],
+   [
+    440.59,
+    440.9,
+    2,
+    6
+   ],
+   [
+    440.9,
+    441.46,
+    6,
+    6
+   ],
+   [
+    441.46,
+    442.28,
+    5,
+    6
+   ],
+   [
+    442.28,
+    444.95,
+    4,
+    6
+   ],
+   [
+    444.95,
+    445.62,
+    4,
+    6
+   ],
+   [
+    445.62,
+    447.37,
+    4,
+    6
+   ],
+   [
+    447.37,
+    447.7,
+    6,
+    6
+   ],
+   [
+    447.7,
+    447.72,
+    5,
+    6
+   ]
+  ],
+  "tri": [
+   [
+    769.31,
+    380.17
+   ],
+   [
+    769.31,
+    449.08
+   ],
+   [
+    830.59,
+    414.62
+   ]
+  ],
+  "spectrum": [
+   "#35D3FF",
+   "#3D7BFF",
+   "#7B6CFF",
+   "#B14DFF",
+   "#FF4FD8",
+   "#FF2E88",
+   "#FFB23E"
+  ],
+  "depth": [
+   0,
+   0.06,
+   0.14,
+   0.25,
+   0.38,
+   0.52,
+   0.7
+  ],
+  "reach_px": 1300
+ }
 }

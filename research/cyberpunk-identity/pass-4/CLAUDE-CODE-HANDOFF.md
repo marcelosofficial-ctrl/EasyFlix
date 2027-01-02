@@ -1,7 +1,18 @@
 # Claude Code handoff: EasyFlix OPEN, CLOSE and PLAYER animations, plus the CRT logo
 
 **Version 5** (round 5, 2027-01-02): the legs are scrapped for a cyberpunk CRT stand (section 2b), the EasyFlix title is projected out of the screen onto the floor in the Tanker typeface (section 2d), and the light flickers like an old bulb. The web version for movie-night room links is in section 2c. Earlier versions are in git history. Read `../00-CONCLUSION.md` first.
-## Start here (version 8): what is yours
+## Start here (version 9, final): design and animation are yours now
+
+This research chat has finished. You own the logo design and the animation from here. Use our scripts, cue sheet, construction and prototype as reference, then make your own: improve, don't trace. The design passes this chat did not do (logo directions with real renders and icon tests, a moodboard, the approach comparison, WPF video/alpha/startup research, the final blueprint) are yours.
+
+1. Read `../00-CONCLUSION.md` section 0 (round 9, the deep-dive finding, the logo directions A to F).
+2. Play `../prototype/index.html`; read `../round-9/CUE-SHEET.md` and look at `../round-9/frames/`.
+3. The rule to keep: **the mark is made of lines**, so the dive can split it into its own strands and the app shows inside and behind them. No black centre, no fade to the app.
+4. Keep the light rules, the two flickers, the breakout, the timing budget and the flash limit. Change the rest if yours is better, and say why.
+5. Research behind it: `../deep-dive/` (Netflix ident facts, how its zoom works, recreations with licences).
+6. Sound: TV static when the set catches; no "pew", no glass break, nothing like the PlayStation sound.
+
+## Version 8 notes (still hold where version 9 doesn't change them)
 
 **Where this section and the rest of the file disagree, this section wins.** Everything you need for the current choices is in three files: `research/cyberpunk-identity/round-8/CUE-SHEET.md` (the beats, the light rules, the motion and the sound), `round-8/CONSTRUCTION.md` (the geometry), and `logo/r8/construction.json` (the numbers). The playable concept is `prototype/index.html`. Build your own version from these; the owner compares it with ours.
 - **Logo:** version A on the construction. Keep the phi chain, the equilateral play on the centroid, the stroke unit and corner rule, the 42.5 degree antenna with its always-on red light (no joint circle), and the optical spacing of the title. Refine curves and detail freely on top of it.
