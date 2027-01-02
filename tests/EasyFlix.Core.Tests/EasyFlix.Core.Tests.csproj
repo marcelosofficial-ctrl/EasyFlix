@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <None Update="names.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\room\vectors.json" Link="vectors.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

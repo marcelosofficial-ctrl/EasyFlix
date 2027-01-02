@@ -1,0 +1,17 @@
+{
+  // The room service for movie nights. Runs on Cloudflare's free plan, where it stops with an error instead of costing money.
+  "name": "easyflix-room",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // No logs: who watches what is nobody's business.
+  "observability": { "enabled": false },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "MovieNight" },
+      { "name": "DOOR", "class_name": "Door" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MovieNight", "Door"] }]
+}

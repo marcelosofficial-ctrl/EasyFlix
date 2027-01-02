@@ -1,0 +1,21 @@
+{
+  "about": "Read by the tests of the room (JavaScript) and of EasyFlix (C#), so both always calculate the same.",
+  "places": [
+    { "name": "paused stays where it is", "playing": false, "place": 61.5, "at": 1000000, "now": 1060000, "expected": 61.5 },
+    { "name": "one minute later", "playing": true, "place": 61.5, "at": 1000000, "now": 1060000, "expected": 121.5 },
+    { "name": "to the millisecond", "playing": true, "place": 0, "at": 1000000, "now": 1000250, "expected": 0.25 },
+    { "name": "before the start it waits", "playing": true, "place": 10, "at": 1000300, "now": 1000000, "expected": 10 },
+    { "name": "not past the end", "playing": true, "place": 5390, "at": 1000000, "now": 1060000, "length": 5400, "expected": 5400 }
+  ],
+  "steering": [
+    { "name": "in step", "drift": 0.02, "speed": 1, "expected": "stay" },
+    { "name": "small enough to leave alone", "drift": -0.055, "speed": 1, "expected": "stay" },
+    { "name": "behind: a little faster", "drift": -0.08, "speed": 1, "expected": "speed", "value": 1.05 },
+    { "name": "ahead: a little slower", "drift": 0.3, "speed": 1, "expected": "speed", "value": 0.95 },
+    { "name": "goes on until it is really close", "drift": -0.03, "speed": 1.05, "expected": "speed", "value": 1.05 },
+    { "name": "close: normal speed again", "drift": -0.01, "speed": 1.05, "expected": "speed", "value": 1 },
+    { "name": "went past the goal: normal speed again", "drift": 0.03, "speed": 1.05, "expected": "speed", "value": 1 },
+    { "name": "far behind: jump", "drift": -0.6, "speed": 1, "expected": "jump" },
+    { "name": "far ahead: jump", "drift": 42, "speed": 0.95, "expected": "jump" }
+  ]
+}

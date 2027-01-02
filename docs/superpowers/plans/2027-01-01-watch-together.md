@@ -197,21 +197,57 @@ Next for subtitles, in this order: [ ] try a real download with the owner's key,
 - [x] Part E: smallest set used: interview, planning, tests first, checks before claims
 - [x] End of pass 1: this file, the handoff, then the line that asks for card 2
 
-### Card 2, only after the brief is confirmed
+### Card 2, started 2027-01-02
 
-- [ ] Part B, sections 2 to 5: how each tool is used, careful testing, smallest set, borders between projects
-- [ ] Part D, section 1: what exists already
-- [ ] Part D, section 2: free services and bandwidth
-- [ ] Part D, section 3: what browsers can play
-- [ ] Part D, section 4: staying in step. Measure the clock on the real service
-- [ ] Part D, section 5: safety, privacy, rights
-- [ ] Part D, section 6: the player
-- [ ] Part D, section 7: accounts
-- [ ] Build plan
-- [ ] First milestone: a room that keeps own copies in step, with tests
-- [ ] Questions left open: payment card for the relay, lips and voices over two connections, H.264 profile, upload speed at home
-- [ ] Later milestones in the order of the brief
+Build plan of the first milestone: `2027-01-02-movie-night-room.md`. Ticked here when proven there.
+
+Order of the brief:
+
+- [x] 1. Redesign merged into `main`: 370a1f0, 1,123 of 1,123 tests on the merged result
+- [x] 2. Small things: message with Undo for lists (test seen failing first, looked at in the app), `ReadyToRun` measured and not kept
+- [ ] 3. Two trials: mpv inside the window with 4K HDR, the clock on the real service
+- [ ] 4. Milestone 1, in step with own copies
+- [ ] 5. Milestone 2, live in the browser
+- [ ] 6. Posters for everyone through the server, then subtitles when a title is opened
+
+Part B, sections 2 to 5 (how to work):
+
+- [ ] Real use instead of guessing: EasyFlix is started and looked at, browser pages are opened in Chrome DevTools
+- [ ] Separate test passes for a larger feature: core, clicks and keyboard, saved data, errors and edges, speed and accessibility
+- [ ] Smallest set of tools. No second system for plans or handoffs next to the one that exists
+- [ ] Nothing from other projects, nothing about app stores
+
+Part D, rechecked:
+
+All read at the source on 2027-01-02. What is not listed here was right.
+
+- [x] Section 1, what exists already. Syncplay is Apache-2.0 and its values are 1.5 s, 4 s, 5 s and 0.95 (VERIFIED). Jellyfin starts correcting at 60 ms, not 50 (VERIFIED, its `PlaybackCore.js`). OpenWatchParty is MIT, and a second project with that name offers an open protocol under Apache-2.0 (VERIFIED, licences were UNKNOWN). Plex has not brought Watch Together back (INFERRED, its forum in October 2026). Discord: 720p for free, the article with the exact table can't be read by a program (UNKNOWN which column is which)
+- [x] Section 2, free services and bandwidth. The sums are right. Cloudflare forbids films through its tunnel on free plans, Tailscale Funnel gives no number for its limit, metered.ca gives 20 GB, Supabase pauses after 7 quiet days (all VERIFIED)
+- [x] Section 3, what browsers can play. Matches the table of Jellyfin (VERIFIED). So browser friends get H.264 and Opus, nothing else is safe everywhere
+- [x] Section 4, staying in step. Built and measured, see milestone 1. HEVC in live pictures works from Chrome 136 on (VERIFIED)
+- [x] Section 5, safety, privacy, rights. Secrets behind the `#`, 128 bits, only their fingerprints kept, sizes and number of messages limited, nothing stored after the end: built and tested
+- [x] Section 6, the player. mpv takes any number of programs on its pipe (VERIFIED, `ipc-win.c`), so the part that saves the place stays as it is. HDR needs `--vo=gpu-next` (VERIFIED, manual). Whether HDR also works inside a window of EasyFlix: UNKNOWN, that is trial 1. VLC can't play 5 % faster over its remote control, only twice as fast or slower steps (VERIFIED, `oldrc.c`), so staying in step needs mpv. FFME has had no change since June 2024 (VERIFIED)
+- [x] Section 7, accounts. Not needed, decision 4. Firebase would be free up to 50,000 people a month (VERIFIED)
+- [x] JASSUB, for subtitles in the browser: LGPL with parts under other licences (VERIFIED, was UNKNOWN). Fine as a file of its own with its licence next to it, never mixed into our code
+- [ ] Payment card for the relay: Cloudflare's page for it says "no credit card required" (VERIFIED). If the dashboard agrees shows in trial 2 (NOT RUN)
+- [ ] Lips and voices: browsers keep picture and sound together when both belong to one stream in one connection (INFERRED). If Cloudflare passes that on is UNKNOWN, a test in milestone 2
+- [ ] H.264 profile and the upload speed at home: a test in milestone 2, with the owner
+
+Part F, own logo and opening (own branch from `main`, never merged without the owner):
+
+- [x] Conclusion of the identity research read (f06128f), tools checked: Blender is not installed, Figma is not signed in
+- [ ] 3 to 5 logo options: icon, name, dark and light, one colour, 16 px test. The mark is made of lines
+- [ ] The owner picks one
+- [ ] Plan for the animation in 5 lines, before any code
+- [ ] Comparison: pre-rendered video against drawn live, on quality, size, start time and care
+- [ ] Opening, quick close, quick Play version, browser version for room links
+- [ ] Sound as a setting, off at first, self-made or CC0
+- [ ] Report: options and pick, branch and commit, recording with and without sound, start time with and without, every acceptance item as pass, fail or NOT RUN
+
+End of card 2:
+
 - [ ] When a milestone ships: a short case study with what, how, numbers and pictures
+- [ ] This file, the handoff, then the line that says card 2 is done, with a short report
 
 ### Tools
 
