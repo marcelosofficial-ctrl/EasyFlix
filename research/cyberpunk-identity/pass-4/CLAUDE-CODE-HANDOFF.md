@@ -1,7 +1,21 @@
 # Claude Code handoff: EasyFlix OPEN, CLOSE and PLAYER animations, plus the CRT logo
 
 **Version 5** (round 5, 2027-01-02): the legs are scrapped for a cyberpunk CRT stand (section 2b), the EasyFlix title is projected out of the screen onto the floor in the Tanker typeface (section 2d), and the light flickers like an old bulb. The web version for movie-night room links is in section 2c. Earlier versions are in git history. Read `../00-CONCLUSION.md` first.
-## Start here (version 7): what is yours
+## Start here (version 8): what is yours
+
+**Where this section and the rest of the file disagree, this section wins.** Everything you need for the current choices is in three files: `research/cyberpunk-identity/round-8/CUE-SHEET.md` (the beats, the light rules, the motion and the sound), `round-8/CONSTRUCTION.md` (the geometry), and `logo/r8/construction.json` (the numbers). The playable concept is `prototype/index.html`. Build your own version from these; the owner compares it with ours.
+- **Logo:** version A on the construction. Keep the phi chain, the equilateral play on the centroid, the stroke unit and corner rule, the 42.5 degree antenna with its always-on red light (no joint circle), and the optical spacing of the title. Refine curves and detail freely on top of it.
+- **Light rules** (port `prototype/test-dark.mjs` into your timeline tests):
+  - nothing but the antenna light is lit before the TV catches, during both flickers, and after the breakout;
+  - the flickers light the glass only;
+  - the title glitch happens only at the breakout.
+- **Two clear flickers** before the breakout.
+- **Breakout:** the play bursts out of the glass itself, throwing shards outward, with natural secondary motion (the TV's kick, the antenna's whip, the shards' momentum).
+- **The window:** the play's 7 bars are a mask (an `OpacityMask` from `construction.json` → `bars`, scaled about the centroid). Through them, show the storm while loading and the app when ready, as if the app is inside the lines. Then close the gaps.
+- **Timing:** usable at about 1.26 s on a warm start. Hold inside the lines only while still loading. Never make startup slower: measure with and without the opening.
+- **Sound:** a setting, off by default, with the cues in the cue sheet. CC0 or self-made sounds only, and never the PlayStation 2 sound.
+
+## Version 7 notes (still hold where version 8 doesn't change them)
 
 **Where this section and the rest of the file disagree, this section wins.**
 - **Make your own version** of the opening. Use our playable concept (`research/cyberpunk-identity/prototype/index.html`, open it in a browser) and its script (`round-7/CUE-SHEET.md`, `prototype/cue-sheet.json`) as a reference, not a template. The owner will compare yours with ours and pick one, so make yours as good as you can: your own design detail, timing and easing.

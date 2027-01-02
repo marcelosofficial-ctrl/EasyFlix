@@ -4,7 +4,26 @@ Updated 2027-01-02. This is the result of the whole study. The study itself is l
 - Nothing is built yet. The EasyFlix Claude Code chat builds everything from `pass-4/CLAUDE-CODE-HANDOFF.md`.
 - Tags: VERIFIED / INFERRED / UNKNOWN / NOT RUN.
 
-## 0. Round 7: where it stands now (read this part first)
+## 0. Round 8: where it stands now (read this part first)
+
+- **Logo:** version A, rebuilt on one construction (`round-8/CONSTRUCTION.md`, overlay `logo/r8/construction.png`):
+  - the glass is a golden rectangle, and every other size comes from it by powers of phi;
+  - an equilateral play sits with its centroid on the glass centre;
+  - one stroke unit and one corner rule, and a symmetric body;
+  - the antenna at 42.5 degrees (180 minus the golden angle), with its red light always on and no joint circle;
+  - legs dropping housing / phi^2;
+  - the title spaced optically.
+  - Files: `logo/r8/`.
+- **Opening** (`round-8/CUE-SHEET.md`, playable at `prototype/index.html`):
+  - dark except the antenna light, then two clear flickers of the glass only, with nothing else lit;
+  - it catches, and EASYFLIX is projected from the whole glass;
+  - the play bursts out of the glass, throwing shards outward;
+  - its lines become windows onto the app, which appears inside them;
+  - usable at about 1.26 s on a warm start.
+- **Tested:** `prototype/test-dark.mjs` checks every millisecond that nothing but the antenna is lit while the glass is off, that the glitch only appears at the breakout, and that there are two flickers.
+- **Next:** the EasyFlix Claude Code chat builds its own version from the cue sheet and the construction, and the owner compares it with ours.
+
+## 0c. Round 7 (still holds where round 8 doesn't change it)
 
 - **The pick is version A**, the monitor on four short splayed legs (`logo/r6/A-legs/`), now with a **red light on the antenna tip** that glows and stays on the whole time, even with the TV off.
 - **The beam has no lines**: a soft, wide glow from the whole glass down to EASYFLIX on the floor.
