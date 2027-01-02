@@ -49,12 +49,12 @@ Rules:
 - judge the icon visually on an actual Desktop, not only by pixel metrics;
 - the app icon, splash mark, and in-product branding should clearly belong to the same family.
 
-EasyFlix 1.1 accepted icon reference:
+EasyFlix icon reference. The owner replaced the classic mark on 2027-01-02:
 
-- preserve the classic pre-R4H EasyFlix artwork as the recognizable product mark;
-- place that mark on a fully opaque near-black backing so Windows cannot make it disappear at small sizes;
-- use a restrained violet frame/accent rather than replacing the classic mark with a different symbol;
-- generate the Windows ICO through the proven native HICON/System.Drawing path;
+- the mark is an E of eleven lines whose arms end on a play. Construction and versions: `docs/design/logo/README.md`;
+- it stands on a fully opaque near-black backing so Windows cannot make it disappear at small sizes;
+- up to 40 px it is drawn again on whole pixels, not scaled down;
+- its seven colours belong to the mark and to the opening. In the rest of the app violet stays the only accent;
 - require clear human readability on the real Desktop after technical alpha/contrast checks pass.
 
 Future products should keep the same **clarity + contrast strategy** while using a mark appropriate to that product.
@@ -67,14 +67,10 @@ Accepted pattern:
 
 1. window appears on a dark background immediately;
 2. centered branded mark is visible before expensive initialization;
-3. product name and one short line may appear below it;
-4. loading indication is subtle and honest;
-5. the startup layer fades away when the real shell is ready.
+3. loading indication is subtle and honest;
+4. the startup layer opens when the real shell is ready.
 
-EasyFlix reference copy:
-
-- `EasyFlix`
-- `Your library, local first.`
+In EasyFlix the mark stands alone, without the name. Its lines run in, and as soon as the library is ready the camera flies through them. They split into the colours of a prism, and the library is there between them the whole time. If the library takes longer, a soft shine runs over the mark and the flight waits.
 
 Rules:
 
@@ -82,7 +78,8 @@ Rules:
 - never fake progress percentages;
 - do not delay startup just to display branding;
 - let the first frame render before synchronous initialization can block the UI thread;
-- prefer a short fade out around 200-260 ms.
+- the flight takes 0.56 s and begins no earlier than 0.4 s after the first picture. A click or a key ends it within 0.15 s;
+- without Windows animations, with a contrast theme or without a graphics card: the still mark and a short fade of 200-260 ms.
 
 ## 5. Motion language
 
@@ -92,7 +89,7 @@ Reference timings:
 
 - chrome / sidebar / hero transitions: about **220 ms**
 - focused-content transitions: about **260 ms**
-- startup fade: about **240 ms**
+- startup fade, when the opening stands still: about **240 ms**
 
 Preferred properties:
 
@@ -121,7 +118,7 @@ EasyFlix 1.5 has a few moments with more light. They follow the same rules and h
 - a scene belongs to something the user does: the opening, the room going dark before a film, the ticket after it, the shuffle of the picker, a new poster sliding over its name;
 - it plays once and then rests; nothing loops, and only `Transform` and `Opacity` move;
 - a light larger than about a third of the window stands still: drawing it again takes longer than one frame. The opening moves on a thread of its own, because the library loads behind it;
-- it takes its colour from the poster on screen, never from a palette of its own;
+- it takes its colour from the poster on screen, never from a palette of its own. The opening has the colours of the mark, because no poster is there yet;
 - a click or a key ends it at once, and it never delays what the user asked for by more than 0.9 s;
 - with Windows animations off it is a still picture or does not appear; with a contrast theme the dark room does not appear;
 - big titles are set in League Gothic, handwriting on tickets and photo prints in Nanum Pen Script. Everything else stays in the Windows font;

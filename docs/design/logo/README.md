@@ -1,10 +1,38 @@
-# A new mark for EasyFlix: four options
+# The mark of EasyFlix
 
-2027-01-02. The app icon and the opening are unchanged until the owner has picked one.
+2027-01-02. The owner picked **A, the E that plays**, out of four options. It is the app icon and the opening on this branch.
+
+## Open: flat, glass or metal
+
+The owner asked for a version with the light of a prism, in liquid glass or molten metal, and will choose between old and new.
+
+![Flat lines, liquid glass and molten metal, each from 96 to 16 px](old-or-new.png)
+
+| | Keeps the eleven lines | Says E | At 16 px |
+|---|---|---|---|
+| **Flat lines** (in the app now) | Yes | Yes | Sharp |
+| **Liquid glass** | Yes, inside the glass | Yes, softer | A play button. The lines blur |
+| **Molten metal** | No | Yes, strongest | An E, small but clear |
+
+**Recommended: liquid glass.** It is the same mark with depth, and the opening flies through its lines anyway. Up to 24 px the flat lines stay, because glass is too fine for them.
+
+Both are ray traced by [`glass-and-metal.html`](glass-and-metal.html), which opens in a browser. Light bends by a different amount for each colour, so the coloured edges are real refraction and not a filter.
+
+Their proportions come from the golden ratio, 1.618 or phi:
+
+- The play is an equilateral triangle. Its corners have a radius of 1/phi^4 of the height.
+- A line to a gap is phi to 1.
+- The two short lines, and the two cuts in the metal, begin at 1/phi^3 of the width.
+- The two cuts are 1/phi^2 of the height apart.
+- The middle of the play's weight is on the middle of the tile, not the middle of its outline. That is why it looks centred.
+
+## The four options
 
 ![Four options](options.png)
 
-Every mark is made of lines, because the opening flies into them. The red light is the tip of the antenna and never goes out.
+The red light was the tip of the antenna of B. It left the icon together with the TV.
+
+Every mark is made of lines, because the opening flies into them.
 
 | | Works at 16 px | Without colour | Says EasyFlix | Made of lines |
 |---|---|---|---|---|
@@ -13,11 +41,13 @@ Every mark is made of lines, because the opening flies into them. The red light 
 | **C. The portal** | Yes, as a plain play in a frame | Yes | No, it could be any player | Yes, but rings |
 | **D. The signal** | No, it blurs | Yes | No | Yes |
 
-**Recommended: A as the mark, with B as the TV in the opening.** A is the only one that is sharp at 16 px and also says the name. B carries the same E in its picture, so the two belong together: the E is what the set shows, and its lines are what the camera flies into.
+A is the only one that is sharp at 16 px and also says the name. B was to be the TV in the opening. The owner saw it move and dropped it: the play sign looks better alone, without the TV and without the name.
 
 Turned down before this page: a play made of thin lines that swell. It looked good large and turned to mush below 32 px.
 
-Not done: a search for similar marks that are already in use, and the icon on a real taskbar. Both come before an icon changes.
+**Similar marks.** Two web searches found no EasyFlix among registered names. ECOFLIX and QUICKFLIX exist, and logo makers sell an E in a play button as a template. That is not a legal search, and no picture search was done.
+
+Not done: the icon on a real taskbar.
 
 ## Construction of A
 
@@ -26,19 +56,17 @@ Not done: a search for similar marks that are already in use, and the icon on a 
 - Height H holds 11 lines. A line takes 0.72 of a step, a gap 0.28.
 - Three lines make an arm, one short line lies between two arms: 3, 1, 3, 1, 3.
 - The short lines are 1/4 H wide. The tip of the play is another 4/5 H further.
-- At 16, 24 and 32 px the mark is drawn again, with lines of 2 px and gaps of 1 px. It is not scaled down.
+- At 16, 20, 24, 32 and 40 px the mark is drawn again, with lines of 2 px and gaps of 1 px. It is not scaled down.
 
 **The name.** Tanker stays. Array (dots, like an old display) is under the ITF Free Font License too, so it may be used, but dots next to lines are two ideas at once. Only outlines and pictures are kept here, no font files.
 
-## The opening in five lines
+## The opening
 
-1. **Dark, 0 to 0.3 s.** Only the red light is on. The glass of the set flickers twice.
-2. **It catches, to 0.5 s.** TV static settles into the E that plays, and EASYFLIX falls onto the floor as a soft glow.
-3. **It breaks out, to 0.7 s.** The play bursts through the glass with shards, the set kicks back, the antenna whips, the title tears once.
-4. **The dive, to about 1.25 s.** The 11 lines split into threads at different depths and rush past. The library is already there, inside and behind them, until the last line has passed.
-5. **Underneath.** EasyFlix draws it live on the thread the present opening already has. Loading comes first, any key or click skips it, without animations there is a still picture, and sound is off until someone turns it on.
+1. **The lines run in, 0 to 0.4 s.** One after the other, with a small rainbow at each tip. Meanwhile the app loads.
+2. **It waits only if it has to.** Is the library not ready, a soft shine runs over the mark.
+3. **The dive, 0.56 s.** The eleven lines are made of 66 threads at different depths. The camera flies through them, and close by each one splits into six colours like light in a prism. The library is there between them the whole time.
 
-Two flickers and the catch are three flashes, which is the limit for one second. The times are a plan, not a measurement. The dive gets built and measured first, because it is the hard part.
+EasyFlix draws it live on a thread of its own. The numbers are in `OpeningScript.cs` and `Mark.cs` and have tests, the drawing is in `OpeningPicture.cs`. Any key or click skips it. Nothing flashes.
 
 ## Drawn live or a finished video?
 
