@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.Json;
+using EasyFlix.Core.Models;
 using Microsoft.Data.Sqlite;
 
 namespace EasyFlix.Core.Services;
@@ -13,7 +16,21 @@ public sealed record CatalogMetadataUpdate(
     string? ArtworkSourceUrl,
     double Confidence,
     string? BackdropPath = null,
-    string? BackdropSourceUrl = null);
+    string? BackdropSourceUrl = null)
+{
+    /// <summary>Takes the place of what is there, instead of only filling what is missing.</summary>
+    public bool Replaces { get; init; }
+
+    /// <summary>The user said that this is the one.</summary>
+    public bool IsChosen { get; init; }
+}
+
+/// <param name="Tried">When it was last looked up. In the far future once the user has answered.</param>
+/// <param name="AskedMovies">Whether there was a key for the film source then.</param>
+/// <param name="IsGuess">True if its picture comes from a match that is not sure enough.</param>
+public sealed record TitleLookup(DateTimeOffset? Tried, bool AskedMovies, bool IsUnsure, bool IsGuess);
+
+public sealed record LostPicture(string TitleId, bool IsBackdrop, Uri Source, string Path);
 
 public sealed class CatalogMetadataStore(CatalogStore catalogStore)
 {
@@ -30,21 +47,7 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
         if (update.Confidence is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(update));
 
-        await catalogStore.InitializeAsync(cancellationToken);
-        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = catalogStore.DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
-        }.ToString());
-        await connection.OpenAsync(cancellationToken);
-
-        await using (var pragma = connection.CreateCommand())
-        {
-            pragma.CommandText = "PRAGMA foreign_keys = ON;";
-            await pragma.ExecuteNonQueryAsync(cancellationToken);
-        }
-
+        await using var connection = await OpenAsync(cancellationToken);
         using var transaction = connection.BeginTransaction();
         var now = DateTimeOffset.UtcNow.ToString("O");
 
@@ -54,11 +57,13 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
                     WHEN (Year IS NULL OR Year = '') AND $year IS NOT NULL AND $year <> '' THEN $year
                     ELSE Year
                 END,
+                Kind = CASE WHEN Kind = $tv AND $provider = 'AniList' THEN $anime ELSE Kind END,
                 Description = CASE
-                    WHEN Description = '' AND $description <> '' THEN $description
+                    WHEN (Description = '' OR $replaces) AND $description <> '' THEN $description
                     ELSE Description
                 END,
                 ArtworkPath = CASE
+                    WHEN $replaces THEN $artworkPath
                     WHEN $artworkPath IS NOT NULL
                          AND $artworkPath <> ''
                          AND (
@@ -71,6 +76,7 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
                     ELSE ArtworkPath
                 END,
                 BackdropPath = CASE
+                    WHEN $replaces THEN $backdropPath
                     WHEN $backdropPath IS NOT NULL
                          AND $backdropPath <> ''
                          AND (BackdropPath IS NULL OR BackdropPath = '')
@@ -84,18 +90,27 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
             ("$description", update.Description ?? string.Empty),
             ("$artworkPath", update.ArtworkPath),
             ("$backdropPath", update.BackdropPath),
+            ("$replaces", update.Replaces ? 1 : 0),
+            ("$provider", update.Provider), ("$tv", (int)MediaKind.TvShow), ("$anime", (int)MediaKind.Anime),
             ("$now", now),
             ("$titleId", update.TitleId));
+
+        if (update.Replaces)
+            await ExecuteAsync(connection, transaction, """
+                DELETE FROM ProviderMatch WHERE TitleId = $titleId;
+                DELETE FROM ArtworkAsset WHERE TitleId = $titleId;
+                """, cancellationToken, ("$titleId", update.TitleId));
 
         var providerMatchId = update.TitleId + ":" + update.Provider.Trim().ToLowerInvariant();
         await ExecuteAsync(connection, transaction, """
             INSERT INTO ProviderMatch(
                 Id, TitleId, Provider, ProviderId, ProviderUrl, Confidence, IsManual, UpdatedUtc)
-            VALUES($id, $titleId, $provider, $providerId, $providerUrl, $confidence, 0, $now)
+            VALUES($id, $titleId, $provider, $providerId, $providerUrl, $confidence, $chosen, $now)
             ON CONFLICT(Id) DO UPDATE SET
                 ProviderId = excluded.ProviderId,
                 ProviderUrl = excluded.ProviderUrl,
                 Confidence = excluded.Confidence,
+                IsManual = excluded.IsManual,
                 UpdatedUtc = excluded.UpdatedUtc;
             """, cancellationToken,
             ("$id", providerMatchId),
@@ -104,6 +119,7 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
             ("$providerId", update.ProviderId),
             ("$providerUrl", update.ProviderUrl),
             ("$confidence", update.Confidence),
+            ("$chosen", update.IsChosen ? 1 : 0),
             ("$now", now));
 
         if (!string.IsNullOrWhiteSpace(update.ArtworkPath))
@@ -139,89 +155,124 @@ public sealed class CatalogMetadataStore(CatalogStore catalogStore)
         transaction.Commit();
     }
 
-    public async Task<int> ClearWeakAutomaticArtworkAsync(
-        double minimumConfidence,
-        CancellationToken cancellationToken = default)
+    /// <summary>What was asked for each title, and whether its picture was only a guess.</summary>
+    public async Task<IReadOnlyDictionary<string, TitleLookup>> LoadLookupsAsync(CancellationToken cancellationToken = default)
     {
-        if (minimumConfidence is < 0 or > 1)
-            throw new ArgumentOutOfRangeException(nameof(minimumConfidence));
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT t.Id, l.TriedUtc, COALESCE(l.AskedMovies, 0), COALESCE(l.Choices, '') <> '',
+                EXISTS(SELECT 1 FROM ProviderMatch p WHERE p.TitleId = t.Id)
+                AND NOT EXISTS(SELECT 1 FROM ProviderMatch p WHERE p.TitleId = t.Id AND (p.IsManual = 1 OR p.Confidence >= $sure))
+                AND NOT EXISTS(SELECT 1 FROM ArtworkAsset a WHERE a.TitleId = t.Id AND a.Kind IN ('poster-manual', 'backdrop-manual'))
+            FROM MediaTitle t LEFT JOIN LookupState l ON l.TitleId = t.Id;
+            """;
+        command.Parameters.AddWithValue("$sure", MetadataMatchPolicy.SureConfidence);
+        var result = new Dictionary<string, TitleLookup>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            result[reader.GetString(0)] = new(
+                reader.IsDBNull(1) ? null : DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture),
+                reader.GetBoolean(2), reader.GetBoolean(3), reader.GetBoolean(4));
+        return result;
+    }
 
-        await catalogStore.InitializeAsync(cancellationToken);
-        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = catalogStore.DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
-        }.ToString());
-        await connection.OpenAsync(cancellationToken);
-
+    /// <param name="title">How the title is called and written from now on, or null to keep what the files say.</param>
+    /// <param name="choices">The titles to choose from, or none.</param>
+    public async Task SaveLookupAsync(
+        string titleId, DateTimeOffset tried, bool askedMovies, string? title, string? year, IReadOnlyList<OnlineTitle> choices, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
         using var transaction = connection.BeginTransaction();
-        var now = DateTimeOffset.UtcNow.ToString("O");
-
-        await using var clearTitleArtwork = connection.CreateCommand();
-        clearTitleArtwork.Transaction = transaction;
-        clearTitleArtwork.CommandText = """
-            UPDATE MediaTitle
-            SET ArtworkPath = NULL,
-                UpdatedUtc = $now
-            WHERE ArtworkPath IS NOT NULL
-              AND ArtworkPath <> ''
-              AND Id IN (
-                  SELECT DISTINCT TitleId
-                  FROM ProviderMatch
-                  WHERE IsManual = 0
-                    AND Confidence < $minimumConfidence
-              )
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM ArtworkAsset manualArtwork
-                  WHERE manualArtwork.TitleId = MediaTitle.Id
-                    AND manualArtwork.Kind = 'poster-manual'
-              );
-            """;
-        clearTitleArtwork.Parameters.AddWithValue("$now", now);
-        clearTitleArtwork.Parameters.AddWithValue("$minimumConfidence", minimumConfidence);
-        var changed = await clearTitleArtwork.ExecuteNonQueryAsync(cancellationToken);
-
-        await using var clearTitleBackdrop = connection.CreateCommand();
-        clearTitleBackdrop.Transaction = transaction;
-        clearTitleBackdrop.CommandText = """
-            UPDATE MediaTitle
-            SET BackdropPath = NULL,
-                UpdatedUtc = $now
-            WHERE BackdropPath IS NOT NULL
-              AND BackdropPath <> ''
-              AND Id IN (
-                  SELECT DISTINCT TitleId
-                  FROM ProviderMatch
-                  WHERE IsManual = 0
-                    AND Confidence < $minimumConfidence
-              )
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM ArtworkAsset manualBackdrop
-                  WHERE manualBackdrop.TitleId = MediaTitle.Id
-                    AND manualBackdrop.Kind = 'backdrop-manual'
-              );
-            """;
-        clearTitleBackdrop.Parameters.AddWithValue("$now", now);
-        clearTitleBackdrop.Parameters.AddWithValue("$minimumConfidence", minimumConfidence);
-        changed += await clearTitleBackdrop.ExecuteNonQueryAsync(cancellationToken);
-
         await ExecuteAsync(connection, transaction, """
-            DELETE FROM ArtworkAsset
-            WHERE Kind IN ('poster', 'backdrop')
-              AND TitleId IN (
-                  SELECT DISTINCT TitleId
-                  FROM ProviderMatch
-                  WHERE IsManual = 0
-                    AND Confidence < $minimumConfidence
-              );
+            INSERT INTO LookupState(TitleId, TriedUtc, AskedMovies, Title, Year, Choices)
+            SELECT Id, $tried, $asked, $title, $year, $choices FROM MediaTitle WHERE Id = $id
+            ON CONFLICT(TitleId) DO UPDATE SET
+                TriedUtc = excluded.TriedUtc,
+                AskedMovies = excluded.AskedMovies,
+                Title = COALESCE(excluded.Title, LookupState.Title),
+                Year = COALESCE(excluded.Year, LookupState.Year),
+                Choices = excluded.Choices;
+            UPDATE MediaTitle SET
+                DisplayTitle = COALESCE($title, DisplayTitle),
+                SortTitle = COALESCE($title, SortTitle),
+                Year = COALESCE($year, Year)
+            WHERE Id = $id;
             """, cancellationToken,
-            ("$minimumConfidence", minimumConfidence));
-
+            ("$id", titleId), ("$tried", tried.ToString("O", CultureInfo.InvariantCulture)), ("$asked", askedMovies ? 1 : 0), ("$title", title), ("$year", year),
+            ("$choices", choices.Count == 0 ? string.Empty : JsonSerializer.Serialize(choices)));
         transaction.Commit();
-        return changed;
+    }
+
+    public async Task<IReadOnlyList<OnlineTitle>> LoadChoicesAsync(string titleId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Choices FROM LookupState WHERE TitleId = $id;";
+        command.Parameters.AddWithValue("$id", titleId);
+        return await command.ExecuteScalarAsync(cancellationToken) is string { Length: > 0 } choices ? JsonSerializer.Deserialize<OnlineTitle[]>(choices) ?? [] : [];
+    }
+
+    /// <summary>Pictures from the internet whose file is gone, although the drive is there.</summary>
+    public async Task<IReadOnlyList<LostPicture>> LoadLostPicturesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT a.TitleId, a.Kind, a.SourceUrl, a.LocalPath FROM ArtworkAsset a JOIN MediaTitle t ON t.Id = a.TitleId
+            WHERE a.Kind IN ('poster', 'backdrop') AND a.LocalPath IN (t.ArtworkPath, t.BackdropPath) AND a.SourceUrl LIKE 'https://%';
+            """;
+        var lost = new List<LostPicture>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            if (reader.GetString(3) is var path && Path.IsPathFullyQualified(path) && !File.Exists(path) && Directory.Exists(Path.GetPathRoot(path)))
+                lost.Add(new(reader.GetString(0), reader.GetString(1) == "backdrop", new Uri(reader.GetString(2)), path));
+        return lost;
+    }
+
+    public async Task MovePictureAsync(LostPicture lost, string path, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
+        await ExecuteAsync(connection, transaction, """
+            UPDATE ArtworkAsset SET LocalPath = $path WHERE TitleId = $id AND LocalPath = $old;
+            UPDATE MediaTitle SET ArtworkPath = $path WHERE Id = $id AND ArtworkPath = $old;
+            UPDATE MediaTitle SET BackdropPath = $path WHERE Id = $id AND BackdropPath = $old;
+            """, cancellationToken, ("$path", path), ("$old", lost.Path), ("$id", lost.TitleId));
+        transaction.Commit();
+    }
+
+    /// <summary>True if two shows turned out to be the same one. The next folder check makes one card of them.</summary>
+    public async Task<bool> HasDoubleShowsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT EXISTS(
+                SELECT 1 FROM ProviderMatch p JOIN MediaTitle t ON t.Id = p.TitleId
+                WHERE t.Kind <> $movie AND (p.IsManual = 1 OR p.Confidence >= $sure) AND EXISTS(SELECT 1 FROM MediaFile f WHERE f.TitleId = t.Id AND f.Availability = $online)
+                GROUP BY p.Provider, p.ProviderId HAVING COUNT(DISTINCT t.Id) > 1);
+            """;
+        command.Parameters.AddWithValue("$movie", (int)MediaKind.Movie);
+        command.Parameters.AddWithValue("$online", (int)CatalogAvailability.Online);
+        command.Parameters.AddWithValue("$sure", MetadataMatchPolicy.SureConfidence);
+        return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken)) == 1;
+    }
+
+    /// <summary>Gives a home video the picture taken out of it, unless it has one.</summary>
+    public async Task SaveFrameAsync(string titleId, string picture, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
+        await ExecuteAsync(connection, transaction, "UPDATE MediaTitle SET ArtworkPath = $picture WHERE Id = $id AND COALESCE(ArtworkPath, '') = '';",
+            cancellationToken, ("$picture", picture), ("$id", titleId));
+        transaction.Commit();
+    }
+
+    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
+    {
+        await catalogStore.InitializeAsync(cancellationToken);
+        return await catalogStore.OpenAsync(cancellationToken);
     }
 
     private static async Task ExecuteAsync(

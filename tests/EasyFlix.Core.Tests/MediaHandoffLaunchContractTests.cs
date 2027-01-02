@@ -51,4 +51,15 @@ public sealed class MediaHandoffLaunchContractTests
         Assert.NotEqual(".txt", MediaHandoffLaunchContract.DedicatedExtension);
         Assert.False(MediaHandoffLaunchContract.IsDedicatedHandoffPath("notes.txt"));
     }
+
+    [Theory]
+    [InlineData("list.easyflixhandoff", true)]
+    [InlineData("LIST.EASYFLIXHANDOFF", true)]
+    [InlineData("list.txt", true)]
+    [InlineData("list.json", false)]
+    [InlineData("list.exe", false)]
+    public void IsTextList_TakesTxtAndTheDedicatedExtension(string file, bool expected)
+    {
+        Assert.Equal(expected, MediaHandoffLaunchContract.IsTextList(file));
+    }
 }

@@ -23,16 +23,11 @@ public static class MetadataSearchAliasBuilder
                     : MediaNameParser.FindSeriesTitle(fileName);
                 AddAlias(aliases, fromFile);
 
-                var directory = Path.GetDirectoryName(path);
-                for (var depth = 0; depth < 2 && !string.IsNullOrWhiteSpace(directory); depth++)
-                {
-                    var segment = Path.GetFileName(directory.TrimEnd(
-                        Path.DirectorySeparatorChar,
-                        Path.AltDirectorySeparatorChar));
-                    if (!IsGenericDirectory(segment))
-                        AddAlias(aliases, MediaNameParser.CleanTitle(segment));
-                    directory = Path.GetDirectoryName(directory);
-                }
+                // Other folder names say more about the person than about the title, so they are not sent anywhere.
+                if (title.Kind == MediaKind.Movie
+                    && MediaNameParser.Read(Path.GetFileName(Path.GetDirectoryName(path)) ?? string.Empty) is { Year: not null } folder
+                    && folder.Year == title.Year)
+                    AddAlias(aliases, folder.Title);
 
                 if (aliases.Count >= MaximumAliases) break;
             }

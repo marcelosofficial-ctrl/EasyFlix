@@ -7,7 +7,7 @@ using System.Windows.Forms;
 internal static class Program
 {
     private const string ProductName = "EasyFlix";
-    private const string ProductVersion = "1.3.0";
+    private static readonly string ProductVersion = Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
     private const string Publisher = "EasyFlix contributors";
     private const string PayloadResourceName = "EasyFlix.Payload.exe";
     private const string HandoffProgId = "EasyFlix.MediaHandoff";
@@ -151,6 +151,9 @@ internal static class Program
 
     private static int RunInstall(Options options)
     {
+        // EasyFlix starts this for an update and closes itself.
+        WaitForParent(options);
+
         if (IsEasyFlixRunning())
         {
             ShowError(options.Silent || options.TestMode, "EasyFlix is currently running. Close EasyFlix and run the installer again.");
@@ -282,17 +285,7 @@ internal static class Program
 
         try
         {
-            if (options.ParentPid.HasValue)
-            {
-                try
-                {
-                    using var parent = Process.GetProcessById(options.ParentPid.Value);
-                    parent.WaitForExit(30000);
-                }
-                catch (ArgumentException)
-                {
-                }
-            }
+            WaitForParent(options);
 
             if (IsEasyFlixRunning())
             {
@@ -326,6 +319,19 @@ internal static class Program
             {
                 ScheduleSelfDelete(workerPath);
             }
+        }
+    }
+
+    private static void WaitForParent(Options options)
+    {
+        if (!options.ParentPid.HasValue) return;
+        try
+        {
+            using var parent = Process.GetProcessById(options.ParentPid.Value);
+            parent.WaitForExit(30000);
+        }
+        catch (ArgumentException)
+        {
         }
     }
 

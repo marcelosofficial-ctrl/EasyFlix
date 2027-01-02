@@ -8,13 +8,22 @@ EasyFlix is a local-first Windows media library for movies, TV and anime. It tur
 
 ## What it does
 
-- Browses Movies, TV and Anime from existing local folders without reorganizing the source files.
+- Browses Movies, TV and Anime from existing local folders without reorganizing the source files. All library shows everything on one page, with one card per show for all its seasons.
+- Reads messy file names: release tags, double season words, codecs, episode titles and group names are not part of the title.
 - Keeps removable and offline media represented instead of dropping titles when a drive disconnects.
 - Uses a rebuildable SQLite catalog while the filesystem remains the source of truth.
-- Applies conservative metadata and artwork matching, rejecting weak matches instead of guessing.
-- Tracks playback progress, resume state, Continue Watching, Up Next and Watch History.
+- Finds posters, backdrops and descriptions by itself (TMDB for movies with your free key, TVmaze for shows, AniList for anime). Only a sure match is taken; the rest become a question with pictures to choose from.
+- Gives phone and camera videos a picture from the video itself, shown as a photo print. They are never looked up online.
+- Tracks playback progress, resume state, Continue Watching, Up Next and Watch History. A renamed or moved file keeps its place.
+- Leaves a cinema ticket for every movie you finish, with a line for who was there.
+- Picks a movie for you that fits the evening: any length, under 1 h 30 or under 2 h.
 - Supports Favorites / Watchlist plus manual watched and unwatched controls.
-- Provides an Add Media Center and deterministic automation through:
+- Moves to another PC with one file: titles, pictures, favorites, places and tickets, also when the drives have other letters there.
+- Keeps a daily copy of the library (the last seven) and offers it if the library file is ever damaged.
+- Looks for a new version when you ask it to, and installs only the published file (SHA-256 checked).
+- Adds a folder by dropping it on the window; posters appear while EasyFlix is still looking through it.
+- Works with the keyboard and screen readers, and follows the Windows settings for animations and contrast themes.
+- Imports prepared lists with titles, descriptions and pictures, in the window or by command:
   `EasyFlix.exe --import-handoff "<handoff-path>"`
 - Supports the dedicated `.easyflixhandoff` file association.
 - Ships as a native per-user Windows installer and a self-contained portable executable.
@@ -28,6 +37,8 @@ Disconnected storage is represented explicitly as Online, Offline or Missing so 
 
 ## Screenshots
 
+The pictures show the current source. The 1.4.0 download below still has the previous design. All titles and artwork are invented.
+
 ### Library
 
 ![EasyFlix library](docs/screenshots/library.jpg)
@@ -35,6 +46,22 @@ Disconnected storage is represented explicitly as Online, Offline or Missing so 
 ### Details
 
 ![EasyFlix details](docs/screenshots/details.jpg)
+
+### Tickets
+
+![A paper ticket for every finished movie](docs/screenshots/tickets.jpg)
+
+### Pick for me
+
+![EasyFlix picks a movie for tonight](docs/screenshots/pick.jpg)
+
+### First start
+
+![EasyFlix asks where your movies are](docs/screenshots/first-start.jpg)
+
+### Settings
+
+![EasyFlix settings](docs/screenshots/settings.jpg)
 
 ## Download
 
@@ -59,9 +86,9 @@ Verify downloads with `SHA256SUMS.txt`.
 
 The current binaries are not code-signed. Windows may therefore show normal warnings for an unsigned application downloaded from the internet.
 
-## Add Media automation
+## Import a prepared list by command
 
-The GUI and command-line handoff flow share the same trusted backend.
+The Add media page and the command share the same trusted backend.
 
 Canonical flow:
 
@@ -165,3 +192,7 @@ dotnet build EasyFlix.slnx -c Release
 ## License
 
 EasyFlix source code is released under the MIT License. See [LICENSE](LICENSE).
+
+Two fonts are included under the SIL Open Font License 1.1, with their license files next to them in `src/EasyFlix.App/Assets/Fonts`: [League Gothic](https://github.com/google/fonts/tree/main/ofl/leaguegothic) by The League Gothic Project Authors, and [Nanum Pen Script](https://github.com/google/fonts/tree/main/ofl/nanumpenscript) by NHN Corporation.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Show information from TVmaze is licensed under CC BY-SA.

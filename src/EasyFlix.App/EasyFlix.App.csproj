@@ -12,6 +12,8 @@
   <ItemGroup>
     <Resource Include="Assets\EasyFlix.png" />
     <Resource Include="Assets\EasyFlix.ico" />
+    <!-- Each font comes with its licence. -->
+    <Resource Include="Assets\Fonts\*" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -22,13 +24,15 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>EasyFlix</AssemblyName>
     <ApplicationIcon>Assets\EasyFlix.ico</ApplicationIcon>
-    <Version>1.4.0</Version>
-    <AssemblyVersion>1.4.0.0</AssemblyVersion>
-    <FileVersion>1.4.0.0</FileVersion>
-    <InformationalVersion>1.4.0</InformationalVersion>
+    <Version>1.5.0</Version>
+    <AssemblyVersion>1.5.0.0</AssemblyVersion>
+    <FileVersion>1.5.0.0</FileVersion>
+    <InformationalVersion>1.5.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>EasyFlix contributors</Authors>
     <Description>Local-first personal media library with safety-first discovery, metadata, subtitles, and playback.</Description>
+    <!-- Measuring and recompiling code while the window opens its first pages took frames away from the motion. -->
+    <TieredPGO>false</TieredPGO>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

@@ -15,6 +15,6 @@ public static class ProviderAttemptPolicy
         if (!status.Equals("NotFound", StringComparison.OrdinalIgnoreCase) &&
             !status.Equals("UnsafeCandidate", StringComparison.OrdinalIgnoreCase)) return false;
         return timestamp >= now - retryAfter &&
-               detail.StartsWith(provider + " ┬╖", StringComparison.OrdinalIgnoreCase);
+               detail.StartsWith(provider + " ", StringComparison.OrdinalIgnoreCase);
     }
 }

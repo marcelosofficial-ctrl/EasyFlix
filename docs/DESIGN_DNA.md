@@ -108,7 +108,24 @@ Avoid:
 - bounce / elastic motion;
 - long cinematic delays before content becomes usable.
 
+Press feedback is 120 ms at a scale of 0.97. Menus take 120 to 180 ms.
+
+When Windows animations are turned off, movement goes away and only short fades stay. Parallax, the wheel glide and the poster light are off as well.
+
 Use ease-out motion for entering/stabilizing states. Keep navigation responsive while the animation runs.
+
+### Scenes
+
+EasyFlix 1.5 has a few moments with more light. They follow the same rules and have rules of their own:
+
+- a scene belongs to something the user does: the opening, the room going dark before a film, the ticket after it, the shuffle of the picker, a new poster sliding over its name;
+- it plays once and then rests; nothing loops, and only `Transform` and `Opacity` move;
+- a light larger than about a third of the window stands still: drawing it again takes longer than one frame. The opening moves on a thread of its own, because the library loads behind it;
+- it takes its colour from the poster on screen, never from a palette of its own;
+- a click or a key ends it at once, and it never delays what the user asked for by more than 0.9 s;
+- with Windows animations off it is a still picture or does not appear; with a contrast theme the dark room does not appear;
+- big titles are set in League Gothic, handwriting on tickets and photo prints in Nanum Pen Script. Everything else stays in the Windows font;
+- paper (tickets, photo prints) is for things that belong to the user's evening, never for buttons or settings.
 
 ## 6. Layering and hierarchy
 
@@ -128,30 +145,30 @@ Focused overlays should feel attached to the current app, not like a second appl
 
 ## 7. Navigation behavior
 
-The accepted shell behavior establishes several reusable principles:
+One window, one sidebar, pages inside it. Only confirmations and Windows file pickers open on top.
 
-- persistent navigation may collapse when content needs room;
-- collapse/reveal should be smooth and spatially understandable;
-- preserve user context when opening focused content;
-- Back should restore the prior browsing position/focus when practical;
-- Home should have an obvious deterministic path;
+- the sidebar stays in place; in a narrow window it becomes an icon rail with tooltips, at once and without a width animation;
+- the selected item has a soft grey fill, white text and a tinted icon; the fill slides to the new item;
+- a clicked poster grows into its title page, and Back returns it to its place;
+- Back and `Esc` take one step: close the title, then leave the search it came from, then go Home;
+- Back restores the scroll position and the focus;
+- a click during a transition is never ignored;
 - keyboard focus and hit testing must remain correct through transitions.
 
 Animation must never make navigation ambiguous.
 
 ## 8. Content-first responsiveness
 
-When the user scrolls into the library, chrome should get out of the way.
+Up to 1.4 the sidebar and hero collapsed while scrolling. That moved controls away while people were reaching for them, so the chrome now stays small and still instead.
 
-Reference EasyFlix behavior:
+- artwork runs up to the window edge and under the title bar;
+- the feature artwork moves slower than the page and fades as the user scrolls (parallax, position and opacity only);
+- the mouse wheel glides over 180 ms, touchpads stay direct;
+- posters keep one size; spare width goes into the gaps, so the right edge always lines up;
+- a folder check never moves the scroll position, the focus or the feature;
+- a problem is shown where it matters ("Drive E: not connected"), normal states are not repeated on every card.
 
-- sidebar / hero can collapse as the user moves down;
-- content receives more visual area;
-- re-expand at the true top rather than bouncing in and out;
-- preserve scrollbar stability;
-- avoid horizontal movement / sideways bounce.
-
-This principle can carry into future data-heavy apps: **controls dominate only while they are useful**.
+This principle can carry into future data-heavy apps: **controls stay small and predictable, content gets the room**.
 
 ## 9. Desktop polish
 

@@ -1,0 +1,22 @@
+<UserControl x:Class="EasyFlix.App.Views.LightsDown"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:EasyFlix.App.Infrastructure"
+             Focusable="False">
+    <Grid>
+        <Rectangle x:Name="Dark" Fill="{DynamicResource Night}"/>
+        <!-- The projector: a beam in the colour of the poster. -->
+        <Path x:Name="Beam" Data="M195 0 L265 0 L460 470 L0 470z" Width="460" Height="470" HorizontalAlignment="Center" VerticalAlignment="Top" Opacity="0"/>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid x:Name="Poster" Width="260" Height="390" Opacity="0">
+                <Border CornerRadius="10" Background="{DynamicResource NameCard}">
+                    <TextBlock x:Name="PosterName" Style="{StaticResource NameCardText}" FontSize="24" Margin="22" MaxHeight="300"
+                               Visibility="{Binding Failed, ElementName=Art, Converter={StaticResource IfTrue}}"/>
+                </Border>
+                <ui:Artwork x:Name="Art" Radius="10"/>
+                <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ArtworkEdge}"/>
+            </Grid>
+            <TextBlock x:Name="Words" FontSize="15" Foreground="{DynamicResource TextSoft}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520" Margin="0,28,0,0" Opacity="0"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

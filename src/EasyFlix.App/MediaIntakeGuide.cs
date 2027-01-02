@@ -18,8 +18,8 @@ public static class MediaIntakeGuide
         new(
             "01  FASTEST PATH",
             "One handoff file, one import",
-            "For a prepared media batch, use Import Media Handoff and select (or drag in) one EasyFlix .txt or .json file. EasyFlix validates paths, previews new/update counts, creates a local backup, refreshes the library, applies the supplied metadata/artwork/shortcuts, refreshes again, and verifies the result. No developer tooling is required.",
-            "Add Media -> Import Media Handoff -> confirm preview -> done"),
+            "For a prepared media batch, use Import a prepared list and select (or drag in) one EasyFlix .txt or .json file. EasyFlix validates paths, previews new/update counts, creates a local backup, refreshes the library, applies the supplied metadata/artwork/shortcuts, refreshes again, and verifies the result. No developer tooling is required.",
+            "Add media -> Import a prepared list -> confirm preview -> done"),
         new(
             "02  MOVIES",
             "Give each movie a strong identity",
@@ -38,22 +38,22 @@ public static class MediaIntakeGuide
         new(
             "05  LIBRARY ROOTS",
             "Keep media under configured roots",
-            "The handoff validates that supplied paths exist, but EasyFlix still scans configured library roots. If a new location is genuinely needed, add that intended folder in Library Maintenance instead of adding an unnecessarily broad drive root.",
+            "The handoff validates that supplied paths exist, but EasyFlix still scans configured library roots. If a new location is genuinely needed, add that intended folder on the Add media page instead of adding an unnecessarily broad drive root.",
             "Add root once -> future handoffs can reuse it"),
         new(
             "06  REFRESH",
             "Refresh is automatic for handoff imports",
-            "Direct handoff import runs local Refresh before and after applying the batch. Refresh does not contact metadata providers. Regular file-only additions can still use the normal Refresh button.",
+            "Direct handoff import runs local Refresh before and after applying the batch. Refresh does not contact metadata providers. Regular file-only additions can still use the Check now button in Settings.",
             "Import handoff = backup -> Refresh -> import -> Refresh -> verify"),
         new(
             "07  METADATA",
             "Supplied metadata wins without a network sync",
             "Descriptions, title/year/kind, artwork paths, and explicit TMDB/TVMaze IDs in the handoff are treated as user-supplied intent. Provider IDs identify the title; they are not permission to fetch data. Sync metadata remains a separate explicit action.",
-            "Exact match: TMDB 12345 ΓÇö https://..."),
+            "Exact match: TMDB 12345 — https://..."),
         new(
             "08  ARTWORK",
             "Local artwork is cached and center-framed",
-            "Supplied ICO/PNG/JPG artwork is copied or converted into EasyFlix-managed manual PNG artwork. Main library cards render at 190 x 286 using the shared high-quality centered UniformToFill presentation: the card stays filled, cropping is anchored to the center at every window size, and title-specific left/right offsets are not used.",
+            "Supplied ICO/PNG/JPG artwork is copied or converted into EasyFlix-managed manual PNG artwork. Main library cards render at 168 x 252 using the shared high-quality centered UniformToFill presentation: the card stays filled, cropping is anchored to the center at every window size, and title-specific left/right offsets are not used.",
             @"Artwork: C:\Library\_Artwork\movie_example.ico"),
         new(
             "09  SHORTCUTS",
@@ -69,7 +69,7 @@ public static class MediaIntakeGuide
             "11  JSON",
             "JSON remains available for advanced automation",
             "Version-1 JSON manifests are still supported. They are the internal/advanced representation, but normal users and AI assistants can use the human-readable .txt handoff format instead.",
-            "Import Media Handoff accepts .txt and .json"),
+            "Import a prepared list accepts .txt and .json"),
         new(
             "12  TROUBLESHOOTING",
             "Fix the handoff or generic scanner rule, not one title",
@@ -98,7 +98,7 @@ public static class MediaIntakeGuide
         builder.AppendLine("Privacy: SANITIZED - this instruction file contains no user drive letters, account names, or private library paths.");
         builder.AppendLine();
         builder.AppendLine("PURPOSE");
-        builder.AppendLine("Prepare one human-readable EasyFlix media handoff .txt that the user can import directly in Add Media Center.");
+        builder.AppendLine("Prepare one human-readable EasyFlix media handoff .txt that the user can import directly in Add media.");
         builder.AppendLine();
         builder.AppendLine("AI RULES");
         builder.AppendLine("- Do not edit EasyFlix SQLite manually.");
@@ -140,7 +140,7 @@ public static class MediaIntakeGuide
         builder.AppendLine();
         builder.AppendLine("TV SHOWS");
         builder.AppendLine();
-        builder.AppendLine("Example Series (2024) ΓÇö Season 1 [1080p]");
+        builder.AppendLine("Example Series (2024) — Season 1 [1080p]");
         builder.AppendLine("Description: Brief user-approved description.");
         builder.AppendLine(@"Media: X:\Sample Media\TV Shows\Example Series S01");
         builder.AppendLine(@"Shortcut: C:\Library\TV Shows\Example Series - Season 1 [1080p].lnk");
@@ -148,7 +148,7 @@ public static class MediaIntakeGuide
         builder.AppendLine("Files: 10 episodes");
         builder.AppendLine("Audio: English.");
         builder.AppendLine("Subtitles: English.");
-        builder.AppendLine("Exact match: TVMaze 12345 ΓÇö https://www.tvmaze.com/shows/12345/example");
+        builder.AppendLine("Exact match: TVMaze 12345 — https://www.tvmaze.com/shows/12345/example");
         builder.AppendLine();
         builder.AppendLine("MULTI-SEASON RECORD");
         builder.AppendLine("Use Season 1 media / Season 1 shortcut, Season 2 media / Season 2 shortcut, etc. EasyFlix pairs them automatically.");
@@ -157,7 +157,7 @@ public static class MediaIntakeGuide
         builder.AppendLine("Use Final media for the new active path. Lines named Temporary replacement location or Original deleted ... are preserved as history and ignored as active sources.");
         builder.AppendLine();
         builder.AppendLine("IMPORT");
-        builder.AppendLine("With local EasyFlix access, complete the import autonomously when the environment permits: preview/validate -> backup -> Refresh -> import -> Refresh -> verify -> report. Without local access, return one complete .txt ready for Add Media -> Import Media Handoff.");
+        builder.AppendLine("With local EasyFlix access, complete the import autonomously when the environment permits: preview/validate -> backup -> Refresh -> import -> Refresh -> verify -> report. Without local access, return one complete .txt ready for Add media -> Import a prepared list.");
         builder.AppendLine("Do not report success until every requested entry passes final EasyFlix verification with zero unresolved items.");
         builder.AppendLine();
         builder.AppendLine("JSON");
@@ -168,7 +168,7 @@ public static class MediaIntakeGuide
         builder.AppendLine();
         builder.AppendLine("NATIVE AUTOMATION");
         builder.AppendLine("- With safe local EasyFlix access, prefer: EasyFlix.exe --import-handoff \"C:\\path\\batch.txt\".");
-        builder.AppendLine("- The native command uses the same trusted intake execution service as Add Media Center: validate -> backup -> local Refresh -> import -> local Refresh -> final verification -> report.");
+        builder.AppendLine("- The native command uses the same trusted intake execution service as Add media: validate -> backup -> local Refresh -> import -> local Refresh -> final verification -> report.");
         builder.AppendLine("- Stable exit codes: 0 success, 2 input/validation failure, 3 import/apply failure, 4 final verification failure, 5 unexpected/internal failure.");
         builder.AppendLine("- The final machine-readable block contains RESULT, STAGE, IMPORTED, UPDATED, UNRESOLVED, REPORT, and EXIT_CODE.");
         builder.AppendLine("- Never claim success unless RESULT=PASS, EXIT_CODE=0, and UNRESOLVED=0.");
@@ -184,7 +184,7 @@ public static class MediaIntakeGuide
         return value.Replace(mojibakeDash, " - ", StringComparison.Ordinal);
     }
 
-    private static string GetProductVersion()
+    internal static string GetProductVersion()
     {
         var assembly = typeof(MediaIntakeGuide).Assembly;
         var informational = assembly

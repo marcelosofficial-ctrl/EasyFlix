@@ -35,43 +35,56 @@ public interface IPlaybackLauncher
         CancellationToken cancellationToken = default);
 }
 
+public static class Players
+{
+    public const string FileGone = "This file can't be found. Connect its drive, or put the file back.";
+
+    /// <summary>The player from Settings, else one that is installed, else the Windows player.</summary>
+    public static IPlaybackLauncher Create(CatalogStore store)
+    {
+        var settings = new PlaybackSettingsService().Load();
+        if (File.Exists(settings.MpvPath)) return new MpvPlaybackLauncher(store, settings.MpvPath);
+        if (File.Exists(settings.VlcPath)) return new VlcPlaybackLauncher(store, settings.VlcPath);
+        if (PlaybackSettingsService.FindMpvExecutable() is { } mpv) return new MpvPlaybackLauncher(store, mpv);
+        if (PlaybackSettingsService.FindVlcExecutable() is { } vlc) return new VlcPlaybackLauncher(store, vlc);
+        return new WindowsDefaultPlaybackLauncher();
+    }
+}
+
 public sealed class WindowsDefaultPlaybackLauncher : IPlaybackLauncher
 {
-    public string Name => "Windows default player";
+    public string Name => "your Windows player";
     public bool SupportsAudioSelection => false;
     public bool SupportsSubtitleSelection => false;
     public bool SupportsResume => false;
     public bool SupportsProgressTracking => false;
 
-    public Task<PlaybackLaunchResult> LaunchAsync(
+    public async Task<PlaybackLaunchResult> LaunchAsync(
         string mediaPath,
         string mediaFileId,
         PlaybackSelection selection,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(mediaPath) || !File.Exists(mediaPath))
-            return Task.FromResult(new PlaybackLaunchResult(false, false, false, "The selected media file is not available."));
+            return new PlaybackLaunchResult(false, false, false, Players.FileGone);
+        // Windows would run a program. A library from another PC or a prepared list can name any file.
+        if (!MediaNameParser.IsVideo(mediaPath))
+            return new PlaybackLaunchResult(false, false, false, "This file is not a video.");
 
         try
         {
-            Process.Start(new ProcessStartInfo(mediaPath) { UseShellExecute = true });
-
-            var requestedTrackChoice =
-                selection.AudioStreamIndex is not null ||
-                selection.SubtitleSelectionSpecified;
-            var requestedResume = selection.ResumePositionSeconds is not null;
-            var notes = new List<string> { "Started with the Windows default player." };
-            if (requestedTrackChoice)
-                notes.Add("EasyFlix inspected your track choices but did not force them because this player profile does not expose a trustworthy track-selection contract.");
-            if (requestedResume)
-                notes.Add("The saved Continue Watching position was not applied because the Windows default player does not expose a trustworthy seek contract.");
-            var message = string.Join(" ", notes);
-
-            return Task.FromResult(new PlaybackLaunchResult(true, false, false, message));
+            await Task.Run(() => Process.Start(new ProcessStartInfo(mediaPath) { UseShellExecute = true }), CancellationToken.None);
+            return new PlaybackLaunchResult(true, false, false, selection.ResumePositionSeconds is null
+                ? "Opened in your Windows player."
+                : "Opened in your Windows player. It can't jump to your saved place.");
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1155)
+        {
+            return new PlaybackLaunchResult(false, false, false, "Windows has no player for this file. Install VLC or mpv, then press Play again.");
         }
         catch (Exception ex)
         {
-            return Task.FromResult(new PlaybackLaunchResult(false, false, false, "Playback launch failed: " + ex.Message));
+            return new PlaybackLaunchResult(false, false, false, "Windows could not open this file. " + ex.Message);
         }
     }
 }
@@ -100,9 +113,9 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(mediaPath) || !File.Exists(mediaPath))
-            return new PlaybackLaunchResult(false, false, false, "The selected media file is not available.");
+            return new PlaybackLaunchResult(false, false, false, Players.FileGone);
         if (string.IsNullOrWhiteSpace(_mpvPath) || !File.Exists(_mpvPath))
-            return new PlaybackLaunchResult(false, false, false, "The configured mpv executable was not found.");
+            return new PlaybackLaunchResult(false, false, false, "mpv is not where it was. Choose your player again in Settings.");
 
         var pipeName = "easyflix-" + Environment.ProcessId + "-" + Guid.NewGuid().ToString("N");
         var process = new Process { StartInfo = BuildStartInfo(mediaPath, pipeName, selection) };
@@ -113,8 +126,9 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
 
         try
         {
-            if (!process.Start())
-                return new PlaybackLaunchResult(false, false, false, "mpv could not be started.");
+            // Not on the thread of the window: the lights are going down, and Windows can take a second to start a program.
+            if (!await Task.Run(process.Start, CancellationToken.None))
+                return new PlaybackLaunchResult(false, false, false, "mpv did not start. Try again, or choose another player in Settings.");
 
             pipe = new NamedPipeClientStream(
                 ".",
@@ -212,34 +226,22 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
             _ = MonitorProgressAsync(process, pipe, reader, writer, mediaFileId, duration);
             monitorOwnsResources = true;
 
-            var notes = new List<string> { "Started with mpv." };
-            if (selection.AudioStreamIndex is not null)
-                notes.Add(audioApplied
-                    ? "The selected audio track was verified and applied."
-                    : "The selected audio track could not be mapped uniquely, so EasyFlix left mpv's audio choice unchanged.");
-            if (selection.SubtitleSelectionSpecified)
-                notes.Add(subtitleApplied
-                    ? "The subtitle choice was verified and applied."
-                    : "The selected subtitle could not be mapped uniquely, so EasyFlix did not claim it was applied.");
-            if (resumeRequested)
-                notes.Add(resumeApplied
-                    ? "The saved Continue Watching position was verified and applied before playback resumed."
-                    : resumeEligible
-                        ? "The saved Continue Watching position could not be verified, so EasyFlix did not claim it was applied."
-                        : "The saved position is no longer eligible under the Continue Watching policy, so EasyFlix did not seek to it.");
-
-            notes.Add("Playback progress is being recorded from mpv IPC.");
+            var notes = new List<string> { "Playing in mpv." };
+            if (selection.AudioStreamIndex is not null && !audioApplied) notes.Add("It could not switch to the audio you chose.");
+            if (selection.SubtitleSelectionSpecified && !subtitleApplied) notes.Add("It could not switch to the subtitles you chose.");
+            if (resumeRequested && !resumeApplied) notes.Add("It could not jump to your saved place.");
+            if (notes.Count == 1) notes.Add("EasyFlix saves your place.");
             return new PlaybackLaunchResult(true, audioApplied, subtitleApplied, string.Join(" ", notes));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             TryTerminate(process);
-            return new PlaybackLaunchResult(false, false, false, "Timed out while connecting to or configuring mpv.");
+            return new PlaybackLaunchResult(false, false, false, "mpv did not answer in time. Try again, or choose another player in Settings.");
         }
         catch (Exception ex)
         {
             TryTerminate(process);
-            return new PlaybackLaunchResult(false, false, false, "mpv playback launch failed: " + ex.Message);
+            return new PlaybackLaunchResult(false, false, false, "mpv could not play this file. " + ex.Message);
         }
         finally
         {
@@ -423,7 +425,6 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
         double? duration)
     {
         double? position = null;
-        var completedAtNaturalEnd = false;
         var lastPersisted = DateTimeOffset.MinValue;
 
         try
@@ -441,10 +442,7 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
 
                 var eventName = eventValue.GetString();
                 if (MpvPlaybackProtocol.IsNaturalEndFile(root))
-                {
-                    completedAtNaturalEnd = true;
                     break;
-                }
                 if (string.Equals(eventName, "shutdown", StringComparison.Ordinal))
                     break;
                 if (!string.Equals(eventName, "property-change", StringComparison.Ordinal) ||
@@ -471,14 +469,8 @@ public sealed class MpvPlaybackLauncher : IPlaybackLauncher
         {
             try
             {
-                if (completedAtNaturalEnd && duration is > 0)
-                {
-                    await _store.SavePlaybackProgressAsync(mediaFileId, duration.Value, duration);
-                }
-                else if (position is not null)
-                {
-                    await _store.SavePlaybackProgressAsync(mediaFileId, position.Value, duration);
-                }
+                if (position is not null)
+                    await _store.SavePlaybackProgressAsync(mediaFileId, PlaybackProgressPolicy.EndPosition(position.Value, duration), duration);
             }
             catch
             {

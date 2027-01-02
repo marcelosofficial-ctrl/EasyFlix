@@ -16,7 +16,63 @@ public sealed class CatalogStore
 
     public string DatabasePath => _databasePath;
 
+    /// <summary>Folders the user took out of the library. Their files stay in the catalog but are never returned.</summary>
+    public IReadOnlyCollection<string> HiddenRoots { get; set; } = [];
+
+    /// <summary>Folders inside the library that EasyFlix must not look into. What it once found there is never returned.</summary>
+    public IReadOnlyCollection<string> SkippedFolders { get; set; } = [];
+
+    /// <summary>SQL condition that is true for files outside <see cref="HiddenRoots"/> and <see cref="SkippedFolders"/>. Alias is the MediaFile alias.</summary>
+    internal string Shown(SqliteCommand command, string alias)
+    {
+        var names = new List<string>();
+        foreach (var root in HiddenRoots)
+        {
+            names.Add($"$hidden{names.Count}");
+            command.Parameters.AddWithValue(names[^1], PathSafety.Normalize(root));
+        }
+
+        var shown = names.Count == 0 ? "1 = 1" : $"{alias}.RootPath COLLATE NOCASE NOT IN ({string.Join(", ", names)})";
+        var skipped = 0;
+        foreach (var folder in SkippedFolders)
+        {
+            var name = $"$skipped{skipped++}";
+            command.Parameters.AddWithValue(name, PathSafety.Normalize(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar);
+            shown += $" AND SUBSTR({alias}.Path, 1, LENGTH({name})) <> {name} COLLATE NOCASE";
+        }
+
+        return shown;
+    }
+
+    /// <summary>Copies the whole library into another file, also while it is in use.</summary>
+    public async Task BackupAsync(string path, CancellationToken cancellationToken = default)
+    {
+        await using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = _databasePath,
+            // Not the shared cache: it would stay read-only for every connection after this one.
+            Mode = SqliteOpenMode.ReadOnly
+        }.ToString());
+        await using var destination = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            // The copy is closed when this ends, so it can be moved or sent right away.
+            Pooling = false
+        }.ToString());
+        await source.OpenAsync(cancellationToken);
+        await destination.OpenAsync(cancellationToken);
+        source.BackupDatabase(destination);
+        // One file without side files, so nothing is missing when it is moved or sent.
+        await using var single = destination.CreateCommand();
+        single.CommandText = "PRAGMA journal_mode = DELETE;";
+        await single.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private const string FavoriteFieldName = "favorite";
+
+    /// <summary>SQL condition for one whole film, with the aliases f for MediaFile and t for MediaTitle.</summary>
+    internal static readonly string IsFilm = $"f.EpisodeId IS NULL AND t.Kind <> {(int)MediaKind.TvShow}";
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -188,6 +244,23 @@ public sealed class CatalogStore
                 FOREIGN KEY (TitleId) REFERENCES MediaTitle(Id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS LookupState (
+                TitleId TEXT NOT NULL PRIMARY KEY,
+                TriedUtc TEXT NOT NULL,
+                AskedMovies INTEGER NOT NULL,
+                Title TEXT NULL,
+                Year TEXT NULL,
+                Choices TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY (TitleId) REFERENCES MediaTitle(Id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS FileLength (
+                MediaFileId TEXT NOT NULL PRIMARY KEY,
+                SizeBytes INTEGER NULL,
+                Seconds REAL NULL,
+                FOREIGN KEY (MediaFileId) REFERENCES MediaFile(Id) ON DELETE CASCADE
+            );
+
             CREATE INDEX IF NOT EXISTS IX_Season_TitleId ON Season(TitleId);
             CREATE INDEX IF NOT EXISTS IX_Episode_SeasonId ON Episode(SeasonId);
             CREATE INDEX IF NOT EXISTS IX_MediaFile_TitleId ON MediaFile(TitleId);
@@ -199,6 +272,7 @@ public sealed class CatalogStore
             INSERT OR IGNORE INTO SchemaInfo(Version, AppliedUtc) VALUES (1, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
             """;
             await command.ExecuteNonQueryAsync(cancellationToken);
+            await TicketBook.OpenBookAsync(connection, cancellationToken);
             _initialized = true;
         }
         finally
@@ -238,6 +312,39 @@ public sealed class CatalogStore
             .ToArray();
     }
 
+    public async Task<IReadOnlyList<CatalogRootSummary>> LoadRootSummariesAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT
+                roots.Path,
+                COALESCE((SELECT IsOnline FROM LibraryRoot WHERE Path = roots.Path), 0),
+                COUNT(DISTINCT CASE WHEN t.Kind = {(int)MediaKind.Movie} THEN t.Id END),
+                COUNT(DISTINCT CASE WHEN t.Kind = {(int)MediaKind.TvShow} THEN t.Id END),
+                COUNT(DISTINCT CASE WHEN t.Kind = {(int)MediaKind.Anime} THEN t.Id END)
+            FROM (
+                SELECT Path FROM LibraryRoot
+                UNION
+                SELECT RootPath FROM MediaFile WHERE TRIM(RootPath) <> ''
+            ) roots
+            LEFT JOIN MediaFile f ON f.RootPath = roots.Path AND {Shown(command, "f")}
+            LEFT JOIN MediaTitle t ON t.Id = f.TitleId
+            GROUP BY roots.Path
+            ORDER BY roots.Path COLLATE NOCASE;
+            """;
+
+        var result = new List<CatalogRootSummary>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            result.Add(new CatalogRootSummary(
+                reader.GetString(0), reader.GetInt64(1) != 0, reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4)));
+        }
+        return result;
+    }
+
     public async Task MarkRootOfflineAsync(string rootPath, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
@@ -269,10 +376,12 @@ public sealed class CatalogStore
         var now = DateTimeOffset.UtcNow.ToString("O");
         await using var connection = await OpenAsync(cancellationToken);
         using var transaction = connection.BeginTransaction();
+        var titleBefore = await LoadTitleIdsOfFilesAsync(connection, transaction, cancellationToken);
         var titleIdMap = await ResolveKnownSeriesTitleIdsAsync(
             connection,
             transaction,
-            snapshot.Titles,
+            snapshot,
+            titleBefore,
             cancellationToken);
         var seasonIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var episodeIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -319,17 +428,17 @@ public sealed class CatalogStore
                     $id, $kind, $display, $sort, $year, $description, $quality,
                     $artwork, $backdrop, $now, $now)
                 ON CONFLICT(Id) DO UPDATE SET
-                    Kind = excluded.Kind,
-                    DisplayTitle = excluded.DisplayTitle,
-                    SortTitle = excluded.SortTitle,
-                    Year = COALESCE(excluded.Year, MediaTitle.Year),
+                    Kind = CASE WHEN excluded.Kind = $tv AND EXISTS(SELECT 1 FROM ProviderMatch WHERE TitleId = MediaTitle.Id AND Provider = 'AniList') THEN $anime ELSE excluded.Kind END,
+                    DisplayTitle = COALESCE((SELECT Title FROM LookupState WHERE TitleId = MediaTitle.Id), excluded.DisplayTitle),
+                    SortTitle = COALESCE((SELECT Title FROM LookupState WHERE TitleId = MediaTitle.Id), excluded.SortTitle),
+                    Year = COALESCE((SELECT Year FROM LookupState WHERE TitleId = MediaTitle.Id), excluded.Year, MediaTitle.Year),
                     Description = CASE WHEN MediaTitle.Description <> '' THEN MediaTitle.Description ELSE excluded.Description END,
                     Quality = CASE WHEN excluded.Quality <> 'Video' THEN excluded.Quality ELSE MediaTitle.Quality END,
                     ArtworkPath = COALESCE(MediaTitle.ArtworkPath, excluded.ArtworkPath),
                     BackdropPath = COALESCE(MediaTitle.BackdropPath, excluded.BackdropPath),
                     UpdatedUtc = excluded.UpdatedUtc;
                 """, cancellationToken,
-                ("$id", mappedTitleId), ("$kind", (int)title.Kind), ("$display", title.DisplayTitle),
+                ("$id", mappedTitleId), ("$kind", (int)title.Kind), ("$tv", (int)MediaKind.TvShow), ("$anime", (int)MediaKind.Anime), ("$display", title.DisplayTitle),
                 ("$sort", title.SortTitle), ("$year", title.Year), ("$description", title.Description),
                 ("$quality", title.Quality), ("$artwork", title.ArtworkPath), ("$backdrop", title.BackdropPath),
                 ("$now", now));
@@ -410,7 +519,124 @@ public sealed class CatalogStore
                 ("$online", (int)CatalogAvailability.Online), ("$now", now));
         }
 
+        await CarryTitlesAsync(connection, transaction, snapshot.Files
+            .Where(file => titleBefore.ContainsKey(file.Id))
+            .Select(file => (titleBefore[file.Id], titleIdMap.GetValueOrDefault(file.TitleId, file.TitleId))), cancellationToken);
         transaction.Commit();
+    }
+
+    /// <summary>
+    /// Gives a file that was renamed or moved, or whose drive has a new letter, the place, favorite and date of the entry it
+    /// had before. Only if size, date and type of exactly one gone and one present file agree, so nothing lands on the wrong film.
+    /// </summary>
+    public async Task FollowMovedFilesAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        await using var connection = await OpenAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
+        var files = new List<(string Id, string TitleId, string Path, string Look, bool IsGone)>();
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = $"""
+                SELECT Id, TitleId, Path, SizeBytes || '|' || LastWriteUtc, Availability <> $online OR NOT ({Shown(command, "f")})
+                FROM MediaFile f
+                WHERE SizeBytes > 0 AND LastWriteUtc IS NOT NULL;
+                """;
+            command.Parameters.AddWithValue("$online", (int)CatalogAvailability.Online);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                files.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetBoolean(4)));
+        }
+
+        var moved = files
+            .GroupBy(file => file.Look + Path.GetExtension(file.Path).ToLowerInvariant())
+            .Where(group => group.Any(file => file.IsGone) && group.Any(file => !file.IsGone))
+            .SelectMany(group => group.Count() == 2 ? [group] : group.GroupBy(file => Path.GetFileName(file.Path).ToLowerInvariant()))
+            .Where(group => group.Count(file => file.IsGone) == 1 && group.Count(file => !file.IsGone) == 1)
+            .Select(group => (Gone: group.Single(file => file.IsGone), Present: group.Single(file => !file.IsGone)))
+            .ToArray();
+
+        foreach (var (gone, present) in moved)
+            await ExecuteAsync(connection, transaction, """
+                UPDATE OR IGNORE PlaybackProgress SET MediaFileId = $present WHERE MediaFileId = $gone;
+                DELETE FROM PlaybackProgress WHERE MediaFileId = $gone;
+                UPDATE Ticket SET MediaFileId = $present WHERE MediaFileId = $gone;
+                UPDATE MediaFile SET AddedUtc = MIN(AddedUtc, (SELECT AddedUtc FROM MediaFile WHERE Id = $gone)) WHERE Id = $present;
+                DELETE FROM AudioTrack WHERE MediaFileId = $gone;
+                DELETE FROM SubtitleTrack WHERE MediaFileId = $gone;
+                DELETE FROM MediaFile WHERE Id = $gone;
+                """, cancellationToken, ("$gone", gone.Id), ("$present", present.Id));
+        await CarryTitlesAsync(connection, transaction, moved.Select(pair => (pair.Gone.TitleId, pair.Present.TitleId)), cancellationToken);
+        transaction.Commit();
+        if (moved.Length > 0) ProgressChanged?.Invoke();
+    }
+
+    private static async Task<Dictionary<string, string>> LoadTitleIdsOfFilesAsync(
+        SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT Id, TitleId FROM MediaFile;";
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken)) result[reader.GetString(0)] = reader.GetString(1);
+        return result;
+    }
+
+    /// <summary>
+    /// What the user saved for a title goes with its files when they get another title. The old title keeps its own copy, because
+    /// an older library binding can bring it back. A picture goes along only if it was chosen by hand or the name is still the same.
+    /// </summary>
+    private static async Task CarryTitlesAsync(
+        SqliteConnection connection, SqliteTransaction transaction, IEnumerable<(string Old, string New)> files, CancellationToken cancellationToken)
+    {
+        foreach (var group in files.Distinct().Where(pair => pair.Old != pair.New).GroupBy(pair => pair.Old).ToArray())
+        {
+            foreach (var (old, title) in group)
+                await ExecuteAsync(connection, transaction, """
+                    INSERT OR IGNORE INTO UserOverride(Id, TitleId, FieldName, Value, UpdatedUtc)
+                    SELECT $favorite, $title, FieldName, Value, UpdatedUtc FROM UserOverride WHERE TitleId = $old AND FieldName = $field;
+                    """, cancellationToken,
+                    ("$favorite", FavoriteOverrideId(title)), ("$title", title), ("$old", old), ("$field", FavoriteFieldName));
+
+            if (group.Count() == 1 && await IsSameTitleAsync(connection, transaction, group.Key, group.Single().New, cancellationToken))
+                await ExecuteAsync(connection, transaction, """
+                    UPDATE MediaTitle SET
+                        ArtworkPath = COALESCE(NULLIF(ArtworkPath, ''), (SELECT ArtworkPath FROM MediaTitle WHERE Id = $old)),
+                        BackdropPath = COALESCE(NULLIF(BackdropPath, ''), (SELECT BackdropPath FROM MediaTitle WHERE Id = $old)),
+                        Description = COALESCE(NULLIF(Description, ''), (SELECT Description FROM MediaTitle WHERE Id = $old), ''),
+                        Year = COALESCE(Year, (SELECT Year FROM MediaTitle WHERE Id = $old))
+                    WHERE Id = $title;
+                    INSERT OR IGNORE INTO ArtworkAsset(Id, TitleId, Kind, SourceUrl, LocalPath, Width, Height)
+                    SELECT REPLACE(Id, $old, $title), $title, Kind, SourceUrl, LocalPath, Width, Height FROM ArtworkAsset WHERE TitleId = $old;
+                    INSERT OR IGNORE INTO ProviderMatch(Id, TitleId, Provider, ProviderId, ProviderUrl, Confidence, IsManual, UpdatedUtc)
+                    SELECT REPLACE(Id, $old, $title), $title, Provider, ProviderId, ProviderUrl, Confidence, IsManual, UpdatedUtc FROM ProviderMatch WHERE TitleId = $old;
+                    INSERT OR IGNORE INTO LookupState(TitleId, TriedUtc, AskedMovies, Title, Year, Choices)
+                    SELECT $title, TriedUtc, AskedMovies, Title, Year, Choices FROM LookupState WHERE TitleId = $old;
+                    """, cancellationToken, ("$old", group.Key), ("$title", group.Single().New));
+        }
+    }
+
+    private static async Task<bool> IsSameTitleAsync(
+        SqliteConnection connection, SqliteTransaction transaction, string old, string title, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT o.DisplayTitle, t.DisplayTitle,
+                (o.Kind = $movie) = (t.Kind = $movie) AND (o.Year IS NULL OR t.Year IS NULL OR o.Year = t.Year),
+                EXISTS(SELECT 1 FROM ProviderMatch WHERE TitleId = o.Id AND IsManual = 0),
+                EXISTS(SELECT 1 FROM MediaFile WHERE TitleId = o.Id)
+            FROM MediaTitle o JOIN MediaTitle t ON t.Id = $title
+            WHERE o.Id = $old;
+            """;
+        command.Parameters.AddWithValue("$movie", (int)MediaKind.Movie);
+        command.Parameters.AddWithValue("$old", old);
+        command.Parameters.AddWithValue("$title", title);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken) || reader.GetBoolean(4)) return false;
+        return !reader.GetBoolean(3) || (reader.GetBoolean(2) && MediaNameParser.SameText(reader.GetString(0), reader.GetString(1)));
     }
 
     public async Task<IReadOnlyList<CatalogTitleSummary>> LoadTitleSummariesAsync(CancellationToken cancellationToken = default)
@@ -418,7 +644,7 @@ public sealed class CatalogStore
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT
                 t.Id, t.Kind, t.DisplayTitle, t.Year, t.Description, t.Quality,
                 t.ArtworkPath, t.BackdropPath,
@@ -430,9 +656,9 @@ public sealed class CatalogStore
                 END AS Availability,
                 COUNT(DISTINCT f.SeasonId) AS SeasonCount,
                 COUNT(DISTINCT f.EpisodeId) AS EpisodeCount,
-                t.UpdatedUtc
+                t.UpdatedUtc, MAX(f.AddedUtc), MAX(f.LastWriteUtc)
             FROM MediaTitle t
-            LEFT JOIN MediaFile f ON f.TitleId = t.Id
+            LEFT JOIN MediaFile f ON f.TitleId = t.Id AND {Shown(command, "f")}
             GROUP BY t.Id
             HAVING COUNT(f.Id) > 0
             ORDER BY t.SortTitle COLLATE NOCASE;
@@ -455,7 +681,7 @@ public sealed class CatalogStore
         CatalogTitleSummary? title = null;
         await using (var command = connection.CreateCommand())
         {
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT
                     t.Id, t.Kind, t.DisplayTitle, t.Year, t.Description, t.Quality,
                     t.ArtworkPath, t.BackdropPath,
@@ -467,9 +693,9 @@ public sealed class CatalogStore
                     END AS Availability,
                     COUNT(DISTINCT CASE WHEN f.Id IS NOT NULL THEN s.Id END) AS SeasonCount,
                     COUNT(DISTINCT CASE WHEN f.Id IS NOT NULL THEN e.Id END) AS EpisodeCount,
-                    t.UpdatedUtc
+                    t.UpdatedUtc, MAX(f.AddedUtc), MAX(f.LastWriteUtc)
                 FROM MediaTitle t
-                LEFT JOIN MediaFile f ON f.TitleId = t.Id
+                LEFT JOIN MediaFile f ON f.TitleId = t.Id AND {Shown(command, "f")}
                 LEFT JOIN Season s ON s.Id = f.SeasonId
                 LEFT JOIN Episode e ON e.Id = f.EpisodeId
                 WHERE t.Id = $id
@@ -486,10 +712,10 @@ public sealed class CatalogStore
         var movieFiles = new List<CatalogMediaFileSummary>();
         await using (var command = connection.CreateCommand())
         {
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT Id, EpisodeId, Path, RootPath, Quality, Availability, SizeBytes, LastWriteUtc
                 FROM MediaFile
-                WHERE TitleId = $id
+                WHERE TitleId = $id AND {Shown(command, "MediaFile")}
                 ORDER BY Path COLLATE NOCASE;
                 """;
             command.Parameters.AddWithValue("$id", titleId);
@@ -681,22 +907,12 @@ public sealed class CatalogStore
             (!double.IsFinite(durationSeconds.Value) || durationSeconds.Value <= 0))
             throw new ArgumentOutOfRangeException(nameof(durationSeconds));
 
-        await InitializeAsync(cancellationToken);
-        await using var connection = await OpenAsync(cancellationToken);
-        using var transaction = connection.BeginTransaction();
-        await ExecuteAsync(connection, transaction, """
-            INSERT INTO PlaybackProgress(MediaFileId, PositionSeconds, DurationSeconds, UpdatedUtc)
-            VALUES($id, $position, $duration, $updated)
-            ON CONFLICT(MediaFileId) DO UPDATE SET
+        await WriteProgressAsync(mediaFileId, positionSeconds, durationSeconds, DateTimeOffset.UtcNow, """
+            UPDATE SET
                 PositionSeconds = excluded.PositionSeconds,
                 DurationSeconds = excluded.DurationSeconds,
-                UpdatedUtc = excluded.UpdatedUtc;
-            """, cancellationToken,
-            ("$id", mediaFileId),
-            ("$position", positionSeconds),
-            ("$duration", durationSeconds),
-            ("$updated", DateTimeOffset.UtcNow.ToString("O")));
-        transaction.Commit();
+                UpdatedUtc = excluded.UpdatedUtc
+            """, cancellationToken);
     }
 
     public async Task<(double PositionSeconds, double? DurationSeconds)?> LoadPlaybackProgressAsync(
@@ -721,6 +937,61 @@ public sealed class CatalogStore
             reader.IsDBNull(1) ? null : reader.GetDouble(1));
     }
 
+    /// <summary>Raised after progress was saved or removed, on whatever thread did it.</summary>
+    public event Action? ProgressChanged;
+
+    /// <summary>Raised when a film was watched to the end, on the thread of its player.</summary>
+    public event Action<Ticket>? TicketPrinted;
+
+    /// <summary>The saved place of every file of a title.</summary>
+    public async Task<IReadOnlyDictionary<string, (double PositionSeconds, double? DurationSeconds)>> LoadTitleProgressAsync(
+        string titleId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT p.MediaFileId, p.PositionSeconds, p.DurationSeconds
+            FROM PlaybackProgress p
+            INNER JOIN MediaFile f ON f.Id = p.MediaFileId
+            WHERE f.TitleId = $id;
+            """;
+        command.Parameters.AddWithValue("$id", titleId);
+
+        var result = new Dictionary<string, (double, double?)>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            result[reader.GetString(0)] = (reader.GetDouble(1), reader.IsDBNull(2) ? null : reader.GetDouble(2));
+        return result;
+    }
+
+    /// <summary>Undoes a removal, with the old date. Progress saved since then wins.</summary>
+    public Task RestorePlaybackProgressAsync(PlaybackProgressEntry entry, CancellationToken cancellationToken = default)
+        => WriteProgressAsync(entry.MediaFileId, entry.PositionSeconds, entry.DurationSeconds, entry.UpdatedUtc, "NOTHING", cancellationToken);
+
+    private async Task WriteProgressAsync(
+        string mediaFileId, double positionSeconds, double? durationSeconds, DateTimeOffset updatedUtc, string onConflict, CancellationToken cancellationToken)
+    {
+        await InitializeAsync(cancellationToken);
+        await using var connection = await OpenAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
+        var ticket = onConflict == "NOTHING" ? null
+            : await TicketBook.PrintAsync(connection, transaction, mediaFileId, positionSeconds, durationSeconds, updatedUtc, cancellationToken);
+        await ExecuteAsync(connection, transaction, $"""
+            INSERT INTO PlaybackProgress(MediaFileId, PositionSeconds, DurationSeconds, UpdatedUtc)
+            VALUES($id, $position, $duration, $updated)
+            ON CONFLICT(MediaFileId) DO {onConflict};
+            """, cancellationToken,
+            ("$id", mediaFileId),
+            ("$position", positionSeconds),
+            ("$duration", durationSeconds),
+            ("$updated", updatedUtc.ToString("O")));
+        transaction.Commit();
+        ProgressChanged?.Invoke();
+        if (ticket is not null) TicketPrinted?.Invoke(ticket);
+    }
+
     public async Task DeletePlaybackProgressAsync(
         string mediaFileId,
         CancellationToken cancellationToken = default)
@@ -734,21 +1005,49 @@ public sealed class CatalogStore
         command.CommandText = "DELETE FROM PlaybackProgress WHERE MediaFileId = $id;";
         command.Parameters.AddWithValue("$id", mediaFileId);
         await command.ExecuteNonQueryAsync(cancellationToken);
+        ProgressChanged?.Invoke();
     }
 
-    public async Task<int> DeleteAllPlaybackProgressAsync(
+    /// <summary>Clears the history, and the tickets with it.</summary>
+    public async Task DeleteAllPlaybackProgressAsync(
         CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM PlaybackProgress;";
-        return await command.ExecuteNonQueryAsync(cancellationToken);
+        command.CommandText = "DELETE FROM PlaybackProgress; DELETE FROM Ticket;";
+        await command.ExecuteNonQueryAsync(cancellationToken);
+        ProgressChanged?.Invoke();
     }
 
-    public async Task<IReadOnlyList<UpNextEntry>> LoadUpNextAsync(
+    public Task<IReadOnlyList<UpNextEntry>> LoadUpNextAsync(
         int limit = 20,
         CancellationToken cancellationToken = default)
+        => LoadUpNextAsync(null, limit, cancellationToken);
+
+    /// <summary>
+    /// The file Play should start: the one opened last, the episode after it when it is finished,
+    /// or the first one that is available. Null when nothing can be played.
+    /// </summary>
+    public async Task<string?> LoadPlayTargetAsync(string titleId, CancellationToken cancellationToken = default)
+    {
+        var last = await LoadLatestProgressAsync(titleId, cancellationToken);
+        if (last is not null && !PlaybackProgressPolicy.IsCompleted(last.PositionSeconds, last.DurationSeconds))
+            return last.MediaFileId;
+
+        if (last is not null && (await LoadUpNextAsync(titleId, 1, cancellationToken)).FirstOrDefault() is { } next)
+            return next.MediaFileId;
+
+        var details = await LoadTitleDetailsAsync(titleId, cancellationToken);
+        return details?.Seasons.SelectMany(season => season.Episodes).Select(episode => episode.File)
+            .Concat(details.MovieFiles)
+            .FirstOrDefault(file => file.Availability == CatalogAvailability.Online)?.Id;
+    }
+
+    private async Task<IReadOnlyList<UpNextEntry>> LoadUpNextAsync(
+        string? onlyTitleId,
+        int limit,
+        CancellationToken cancellationToken)
     {
         if (limit <= 0) return [];
 
@@ -758,7 +1057,7 @@ public sealed class CatalogStore
         var completed = new List<(string TitleId, string MediaFileId, DateTimeOffset UpdatedUtc)>();
         await using (var command = connection.CreateCommand())
         {
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT
                     f.TitleId,
                     p.MediaFileId,
@@ -768,11 +1067,13 @@ public sealed class CatalogStore
                 FROM PlaybackProgress p
                 INNER JOIN MediaFile f ON f.Id = p.MediaFileId
                 INNER JOIN MediaTitle t ON t.Id = f.TitleId
-                WHERE f.Availability = $online
+                WHERE f.Availability = $online AND {Shown(command, "f")}
                   AND f.EpisodeId IS NOT NULL
                   AND t.Kind <> $movie
+                  AND ($title IS NULL OR f.TitleId = $title)
                 ORDER BY p.UpdatedUtc DESC;
                 """;
+            command.Parameters.AddWithValue("$title", (object?)onlyTitleId ?? DBNull.Value);
             command.Parameters.AddWithValue("$online", (int)CatalogAvailability.Online);
             command.Parameters.AddWithValue("$movie", (int)MediaKind.Movie);
 
@@ -800,7 +1101,7 @@ public sealed class CatalogStore
         foreach (var source in completed)
         {
             await using var command = connection.CreateCommand();
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT
                     e.Id,
                     f.Id,
@@ -811,7 +1112,7 @@ public sealed class CatalogStore
                 INNER JOIN Season s ON s.Id = e.SeasonId
                 INNER JOIN MediaFile f ON f.EpisodeId = e.Id
                 WHERE e.TitleId = $titleId
-                  AND f.Availability = $online
+                  AND f.Availability = $online AND {Shown(command, "f")}
                 ORDER BY
                     COALESCE(s.SeasonNumber, 9999),
                     s.Label COLLATE NOCASE,
@@ -876,7 +1177,7 @@ public sealed class CatalogStore
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT
                 f.TitleId,
                 p.MediaFileId,
@@ -889,6 +1190,7 @@ public sealed class CatalogStore
             INNER JOIN MediaFile f ON f.Id = p.MediaFileId
             LEFT JOIN Season s ON s.Id = f.SeasonId
             LEFT JOIN Episode e ON e.Id = f.EpisodeId
+            WHERE {Shown(command, "f")}
             ORDER BY p.UpdatedUtc DESC;
             """;
 
@@ -936,7 +1238,7 @@ public sealed class CatalogStore
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT
                 f.TitleId,
                 p.MediaFileId,
@@ -949,7 +1251,7 @@ public sealed class CatalogStore
             INNER JOIN MediaFile f ON f.Id = p.MediaFileId
             LEFT JOIN Season s ON s.Id = f.SeasonId
             LEFT JOIN Episode e ON e.Id = f.EpisodeId
-            WHERE f.Availability = $online
+            WHERE f.Availability = $online AND {Shown(command, "f")}
             ORDER BY p.UpdatedUtc DESC;
             """;
         command.Parameters.AddWithValue("$online", (int)CatalogAvailability.Online);
@@ -983,6 +1285,14 @@ public sealed class CatalogStore
     public async Task<PlaybackProgressEntry?> LoadLatestResumableProgressForTitleAsync(
         string titleId,
         CancellationToken cancellationToken = default)
+        => await LoadLatestProgressAsync(titleId, cancellationToken) is { } entry
+            && PlaybackProgressPolicy.IsContinueWatching(entry.PositionSeconds, entry.DurationSeconds)
+            ? entry
+            : null;
+
+    private async Task<PlaybackProgressEntry?> LoadLatestProgressAsync(
+        string titleId,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(titleId))
             throw new ArgumentException("Title id is required.", nameof(titleId));
@@ -990,7 +1300,7 @@ public sealed class CatalogStore
         await InitializeAsync(cancellationToken);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT
                 f.TitleId,
                 p.MediaFileId,
@@ -1000,7 +1310,7 @@ public sealed class CatalogStore
             FROM PlaybackProgress p
             INNER JOIN MediaFile f ON f.Id = p.MediaFileId
             WHERE f.TitleId = $titleId
-              AND f.Availability = $online
+              AND f.Availability = $online AND {Shown(command, "f")}
             ORDER BY p.UpdatedUtc DESC
             LIMIT 1;
             """;
@@ -1013,25 +1323,20 @@ public sealed class CatalogStore
         if (!DateTimeOffset.TryParse(reader.GetString(4), out var updatedUtc))
             updatedUtc = DateTimeOffset.MinValue;
 
-        var entry = new PlaybackProgressEntry(
+        return new PlaybackProgressEntry(
             reader.GetString(0),
             reader.GetString(1),
             reader.GetDouble(2),
             reader.IsDBNull(3) ? null : reader.GetDouble(3),
             updatedUtc);
-
-        return PlaybackProgressPolicy.IsContinueWatching(
-            entry.PositionSeconds,
-            entry.DurationSeconds)
-            ? entry
-            : null;
     }
 
 
     private static async Task<Dictionary<string, string>> ResolveKnownSeriesTitleIdsAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,
-        IReadOnlyCollection<CatalogTitleRecord> incomingTitles,
+        CatalogRootSnapshot snapshot,
+        IReadOnlyDictionary<string, string> titleBefore,
         CancellationToken cancellationToken)
     {
         var known = new List<KnownSeriesIdentity>();
@@ -1059,7 +1364,8 @@ public sealed class CatalogStore
                         SELECT COUNT(*)
                         FROM MediaFile f
                         WHERE f.TitleId = t.Id
-                    ) AS FileCount
+                    ) AS FileCount,
+                    EXISTS(SELECT 1 FROM ProviderMatch p3 WHERE p3.TitleId = t.Id AND (p3.IsManual = 1 OR p3.Confidence >= $sure)) AS IsSure
                 FROM MediaTitle t
                 WHERE t.Kind <> $movie
                   AND EXISTS (
@@ -1069,6 +1375,7 @@ public sealed class CatalogStore
                         AND p.Confidence >= 0.80
                   );
                 """;
+            command.Parameters.AddWithValue("$sure", MetadataMatchPolicy.SureConfidence);
             command.Parameters.AddWithValue("$movie", (int)MediaKind.Movie);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
@@ -1078,13 +1385,26 @@ public sealed class CatalogStore
                     (MediaKind)Convert.ToInt32(reader.GetInt64(1)),
                     reader.GetString(2),
                     reader.GetString(3),
-                    Convert.ToInt32(reader.GetInt64(4))));
+                    Convert.ToInt32(reader.GetInt64(4)),
+                    reader.GetBoolean(5)));
             }
         }
 
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var incoming in incomingTitles.Where(title => title.Kind != MediaKind.Movie))
+        var readNames = snapshot.Titles.Select(title => NormalizeIdentityText(title.DisplayTitle)).ToHashSet(StringComparer.Ordinal);
+        var knownBefore = snapshot.Files
+            .Where(file => titleBefore.ContainsKey(file.Id))
+            .ToLookup(file => file.TitleId, file => titleBefore[file.Id]);
+        foreach (var incoming in snapshot.Titles.Where(title => title.Kind != MediaKind.Movie))
         {
+            // The same show under another name, such as its Japanese one: both are known to be the same online title.
+            if (known.FirstOrDefault(title => title.IsSure && title.Id.Equals(incoming.Id, StringComparison.OrdinalIgnoreCase)) is { } own
+                && known.Where(title => title.IsSure && title.ProviderKey == own.ProviderKey).ToArray() is { Length: > 1 } names)
+            {
+                result[incoming.Id] = names.OrderByDescending(title => title.FileCount).ThenBy(title => title.Id, StringComparer.Ordinal).First().Id;
+                continue;
+            }
+
             var ranked = known
                 .Select(candidate => new
                 {
@@ -1092,7 +1412,9 @@ public sealed class CatalogStore
                     Score = SeriesIdentityScore(
                         incoming.Kind,
                         incoming.DisplayTitle,
-                        candidate)
+                        candidate,
+                        // A longer name can only be the same series if it has these files already and is no series of its own.
+                        knownBefore[incoming.Id].Contains(candidate.Id) && !readNames.Contains(NormalizeIdentityText(candidate.DisplayTitle)))
                 })
                 .Where(value => value.Score >= 70)
                 .OrderByDescending(value => value.Score)
@@ -1142,7 +1464,8 @@ public sealed class CatalogStore
     private static int SeriesIdentityScore(
         MediaKind incomingKind,
         string incomingTitle,
-        KnownSeriesIdentity candidate)
+        KnownSeriesIdentity candidate,
+        bool mayBeLonger)
     {
         var incoming = NormalizeIdentityText(incomingTitle);
         var known = NormalizeIdentityText(candidate.DisplayTitle);
@@ -1152,35 +1475,16 @@ public sealed class CatalogStore
         if (string.Equals(incoming, known, StringComparison.Ordinal))
             return 100 + kindBonus;
 
-        if (incoming.Length >= 4
-            && known.EndsWith(" " + incoming, StringComparison.Ordinal))
-            return 90 + kindBonus;
-
-        if (incoming.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 2
-            && known.StartsWith(incoming + " ", StringComparison.Ordinal))
-            return 88 + kindBonus;
-
-        var incomingTokens = incoming
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .ToHashSet(StringComparer.Ordinal);
-        var knownTokens = known
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .ToHashSet(StringComparer.Ordinal);
-        var shared = incomingTokens.Intersect(knownTokens, StringComparer.Ordinal).Count();
-        var union = incomingTokens.Union(knownTokens, StringComparer.Ordinal).Count();
-        if (shared < 2 || union == 0) return 0;
-
-        var ratio = (double)shared / union;
-        return ratio >= 0.65
-            ? 70 + (int)Math.Round(ratio * 20) + kindBonus
-            : 0;
+        if (!mayBeLonger) return 0;
+        if (incoming.Length >= 4 && known.EndsWith(" " + incoming, StringComparison.Ordinal)) return 90 + kindBonus;
+        return incoming.Contains(' ') && known.StartsWith(incoming + " ", StringComparison.Ordinal) ? 88 + kindBonus : 0;
     }
 
     private static string NormalizeIdentityText(string value)
         => string.Join(
             ' ',
             new string(
-                    value.ToLowerInvariant()
+                    value.ToLowerInvariant().Replace("&", " and ")
                         .Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ')
                         .ToArray())
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries));
@@ -1198,9 +1502,10 @@ public sealed class CatalogStore
         MediaKind Kind,
         string DisplayTitle,
         string ProviderKey,
-        int FileCount);
+        int FileCount,
+        bool IsSure);
 
-    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
+    internal async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -1212,7 +1517,7 @@ public sealed class CatalogStore
         return connection;
     }
 
-    private static async Task ExecuteAsync(
+    internal static async Task ExecuteAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,
         string sql,
@@ -1241,7 +1546,11 @@ public sealed class CatalogStore
             Convert.ToInt32(reader.GetInt64(10)),
             Convert.ToInt32(reader.GetInt64(11)),
             DateTimeOffset.Parse(reader.GetString(12)),
-            reader.IsDBNull(8) ? null : reader.GetString(8));
+            reader.IsDBNull(8) ? null : reader.GetString(8))
+        {
+            AddedUtc = reader.IsDBNull(13) ? default : DateTimeOffset.Parse(reader.GetString(13)),
+            NewestFileUtc = reader.IsDBNull(14) ? default : DateTimeOffset.Parse(reader.GetString(14))
+        };
 
     private static CatalogMediaFileSummary ReadMediaFile(SqliteDataReader reader, int idOrdinal, int pathOrdinal)
         => new(

@@ -9,14 +9,14 @@ public sealed class OfflineMarkUnwatchedContractTests
         var viewModel = File.ReadAllText(
             Path.Combine(root, "src", "EasyFlix.App", "ViewModels", "TitleDetailsViewModel.cs"));
         var xaml = File.ReadAllText(
-            Path.Combine(root, "src", "EasyFlix.App", "TitleDetailsWindow.xaml"));
+            Path.Combine(root, "src", "EasyFlix.App", "Views", "DetailsPage.xaml"));
         var code = File.ReadAllText(
-            Path.Combine(root, "src", "EasyFlix.App", "TitleDetailsWindow.xaml.cs"));
+            Path.Combine(root, "src", "EasyFlix.App", "Views", "DetailsPage.xaml.cs"));
 
         Assert.Contains("public bool HasSelectedEntry => SelectedEntry is not null;", viewModel);
         Assert.Contains("OnPropertyChanged(nameof(HasSelectedEntry));", viewModel);
         Assert.Contains(
-            "Click=\"MarkUnwatched_Click\" Content=\"Mark unwatched\"",
+            "Click=\"MarkUnwatched_Click\" Header=\"Mark unwatched\"",
             xaml);
 
         var button = xaml.IndexOf("Click=\"MarkUnwatched_Click\"", StringComparison.Ordinal);

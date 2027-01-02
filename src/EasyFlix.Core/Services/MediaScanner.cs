@@ -4,16 +4,16 @@ using EasyFlix.Core;
 
 namespace EasyFlix.Core.Services;
 
+/// <summary>Finds the videos in the added folders. Every folder is read once; files are never opened.</summary>
 public sealed class MediaScanner
 {
-    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".mkv", ".mp4", ".m4v", ".avi", ".mov", ".wmv", ".ts", ".m2ts"
-    };
-
     private static readonly Regex CameraClipName = new(
         @"^MVI(?:[_ -]?\d{3,})$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>Stops at the first video, so it is quick unless there is none.</summary>
+    public static bool HasVideos(string folder)
+        => Folders(folder, EasyFlixSafetyPolicy.MergeExclusions([]).Select(PathSafety.Normalize).ToArray()).Any(found => found.Videos.Count > 0);
 
     public async Task<IReadOnlyList<MediaItem>> ScanAsync(
         ScanOptions options,
@@ -51,128 +51,78 @@ public sealed class MediaScanner
             if (!Directory.Exists(root) || PathSafety.IsExcluded(root, exclusions)) continue;
             progress?.Report($"Scanning {root}");
 
-            foreach (var directory in SafeDirectories(root, exclusions))
+            var removable = IsRemovable(root);
+            foreach (var (folder, videos) in Folders(root, exclusions))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (PathSafety.IsExcluded(directory, exclusions)) continue;
-                var directVideos = SafeFiles(directory)
-                    .Where(file => IsVideo(file) && !IsIgnoredCameraClip(file))
-                    .ToArray();
-                if (directVideos.Length < 2
-                    || directVideos.Count(file => LibraryIdentityHeuristics.LooksLikeEpisode(file, directory)) < 2)
-                    continue;
-
-                var kind = LibraryIdentityHeuristics.LooksLikeAnimeSeries(directory, directVideos)
-                    ? MediaKind.Anime
-                    : MediaKind.TvShow;
-                results.Add(CreateItem(directory, root, Path.GetFileName(directory), kind, true, IsRemovable(directory), directVideos.Length, directVideos[0]));
-            }
-
-            var episodeFiles = new HashSet<string>(results.Where(item => item.SourceRoot == root && item.IsFolder)
-                .SelectMany(item => SafeFiles(item.SourcePath)).Where(IsVideo), StringComparer.OrdinalIgnoreCase);
-
-            foreach (var file in SafeFilesRecursive(root, exclusions))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!IsVideo(file)
-                    || IsIgnoredCameraClip(file)
-                    || PathSafety.IsExcluded(file, exclusions)
-                    || episodeFiles.Contains(file))
-                    continue;
-                var filename = Path.GetFileName(file);
-                var directory = Path.GetDirectoryName(file) ?? string.Empty;
-                var isSeries = LibraryIdentityHeuristics.LooksLikeEpisode(filename, directory)
-                    || LibraryIdentityHeuristics.IsSeriesSupplement(file);
-                var kind = isSeries
-                    ? (LibraryIdentityHeuristics.LooksLikeAnimeSeries(
-                            directory,
-                            new[] { file })
-                        ? MediaKind.Anime
-                        : MediaKind.TvShow)
-                    : MediaKind.Movie;
-                results.Add(CreateItem(file, root, filename, kind, false, IsRemovable(file), 1, filename));
+                if (videos.Count > 0) results.AddRange(ReadFolder(folder, root, videos, removable));
             }
         }
 
         return results
-            .GroupBy(item => PathSafety.Normalize(item.SourcePath), StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.First())
             .OrderBy(item => item.Kind)
             .ThenBy(item => item.SuggestedName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
-    private static MediaItem CreateItem(string path, string root, string name, MediaKind kind, bool folder, bool removable, int count, string? sampleName = null)
+    private static IEnumerable<MediaItem> ReadFolder(string folder, string root, IReadOnlyList<FoundVideo> videos, bool removable)
     {
-        var seriesTitle = kind == MediaKind.Movie
-            ? string.Empty
-            : LibraryIdentityHeuristics.FindSeriesTitle(path, name, sampleName);
-        var seasonLabel = kind == MediaKind.Movie
-            ? string.Empty
-            : LibraryIdentityHeuristics.FindSeasonLabel(path, name, sampleName);
-        return new()
-        {
-            SourcePath = path,
-            SourceRoot = root,
-            OriginalName = name,
-            Year = MediaNameParser.FindYear(name),
-            Quality = MediaNameParser.FindQuality(name),
-            Kind = kind,
-            IsFolder = folder,
-            IsRemovable = removable,
-            VideoCount = count,
-            SeriesTitle = seriesTitle,
-            SeasonLabel = seasonLabel,
-            SuggestedName = MediaNameParser.BuildDisplayName(
-                name, kind, removable, folder ? null : new FileInfo(path).Directory?.Name)
-        };
-    }
+        var names = new FolderNames(folder, root, videos.Select(video => video.Path));
+        var episodes = videos.Where(video => names.IsEpisode(video.Path)).ToArray();
+        // A clip without a number between the episodes of one series belongs to it. A movie has a year.
+        if (episodes.Length > 1 && !names.IsMixed)
+            episodes = videos.Where(video => episodes.Contains(video) || (MediaNameParser.FindYear(video.Path) is null && !HomeVideo.IsMatch(video.Path))).ToArray();
 
-    private static string FindSeriesTitle(string path, string name, string? sampleName)
-    {
-        foreach (var candidate in SeriesCandidates(path, name, sampleName))
+        foreach (var video in videos.Except(episodes))
         {
-            var title = MediaNameParser.FindSeriesTitle(candidate);
-            if (!string.IsNullOrWhiteSpace(title) && title.Any(char.IsLetter)
-                && !title.Equals("Season", StringComparison.OrdinalIgnoreCase)) return title;
+            var (title, year) = names.Movie(video.Path);
+            yield return new MediaItem
+            {
+                SourcePath = video.Path,
+                SourceRoot = root,
+                OriginalName = Path.GetFileName(video.Path),
+                Title = title,
+                Year = year,
+                Quality = MediaNameParser.FindQuality(Path.GetFileName(video.Path)),
+                Kind = MediaKind.Movie,
+                IsRemovable = removable,
+                VideoCount = 1,
+                Videos = [video],
+                SuggestedName = year is null
+                    ? MediaNameParser.BuildDisplayName(title, MediaKind.Movie, removable, Path.GetFileName(folder))
+                    : MediaNameParser.DisplayName(title, year, MediaNameParser.FindQuality(Path.GetFileName(video.Path)), removable)
+            };
         }
-        return "Unsorted series";
-    }
 
-    private static string FindSeasonLabel(string path, string name, string? sampleName)
-    {
-        foreach (var candidate in new[] { name, sampleName }.Concat(PathSegments(path)))
+        foreach (var group in episodes.Length > 1 && !names.IsMixed ? [episodes] : episodes.Select(video => new[] { video }))
         {
-            if (string.IsNullOrWhiteSpace(candidate)) continue;
-            var label = MediaNameParser.FindSeasonLabel(candidate);
-            if (!string.IsNullOrWhiteSpace(label)) return label;
-        }
-        return "Episodes";
-    }
-
-    private static IEnumerable<string> SeriesCandidates(string path, string name, string? sampleName)
-    {
-        if (!string.IsNullOrWhiteSpace(sampleName))
-            yield return sampleName;
-        yield return name;
-        foreach (var segment in PathSegments(path)) yield return segment;
-    }
-
-    private static IEnumerable<string> PathSegments(string path)
-    {
-        var parent = Directory.Exists(path) ? new DirectoryInfo(path).Parent : new FileInfo(path).Directory;
-        while (parent is not null)
-        {
-            yield return parent.Name;
-            parent = parent.Parent;
+            var isFolder = group.Length > 1;
+            var first = group[0].Path;
+            var name = Path.GetFileName(isFolder ? folder : first);
+            yield return new MediaItem
+            {
+                SourcePath = isFolder ? folder : first,
+                SourceRoot = root,
+                OriginalName = name,
+                Year = MediaNameParser.FindYear(name),
+                Quality = MediaNameParser.FindQuality(name),
+                Kind = group.Any(video => names.IsAnime(Path.GetFileName(video.Path))) ? MediaKind.Anime : MediaKind.TvShow,
+                IsFolder = isFolder,
+                IsRemovable = removable,
+                VideoCount = group.Length,
+                Videos = group.Select(video => names.Number(video.Path) is var number ? video with { Season = number.Season ?? (number.Episode is null ? null : 1), Episode = number.Episode } : video).ToArray(),
+                SeriesTitle = names.SeriesTitle(first),
+                SeasonLabel = names.SeasonLabel(first),
+                SuggestedName = MediaNameParser.BuildDisplayName(name, MediaKind.TvShow, removable, isFolder ? null : Path.GetFileName(folder))
+            };
         }
     }
-
-    private static bool IsVideo(string path) => VideoExtensions.Contains(Path.GetExtension(path));
 
     public static bool IsIgnoredCameraClip(string path)
         => CameraClipName.IsMatch(Path.GetFileNameWithoutExtension(path));
-    private static IEnumerable<string> SafeDirectories(string root, IReadOnlyCollection<string> exclusions)
+
+    /// <summary>Folders that cannot be read, and links to other folders, are left out.</summary>
+    private static IEnumerable<(string Folder, IReadOnlyList<FoundVideo> Videos)> Folders(string root, IReadOnlyCollection<string> exclusions)
     {
         var pending = new Stack<string>();
         pending.Push(root);
@@ -180,23 +130,27 @@ public sealed class MediaScanner
         {
             var current = pending.Pop();
             if (PathSafety.IsExcluded(current, exclusions)) continue;
-            yield return current;
-            IEnumerable<string> children;
-            try { children = Directory.EnumerateDirectories(current); }
-            catch { continue; }
-            foreach (var child in children)
-                if (!PathSafety.IsReparsePoint(child)) pending.Push(child);
+            var videos = new List<FoundVideo>();
+            try
+            {
+                foreach (var entry in new DirectoryInfo(current).EnumerateFileSystemInfos())
+                {
+                    if (entry is FileInfo file)
+                    {
+                        if (MediaNameParser.IsVideo(file.Name) && !IsIgnoredCameraClip(file.Name) && !PathSafety.IsExcluded(file.FullName, exclusions))
+                            videos.Add(new FoundVideo(file.FullName, file.Length, file.LastWriteTimeUtc));
+                    }
+                    else if ((entry.Attributes & FileAttributes.ReparsePoint) == 0)
+                    {
+                        pending.Push(entry.FullName);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+            videos.Sort((one, other) => StringComparer.OrdinalIgnoreCase.Compare(one.Path, other.Path));
+            yield return (current, videos);
         }
     }
-
-    private static IEnumerable<string> SafeFiles(string directory)
-    {
-        try { return Directory.EnumerateFiles(directory); }
-        catch { return []; }
-    }
-
-    private static IEnumerable<string> SafeFilesRecursive(string root, IReadOnlyCollection<string> exclusions)
-        => SafeDirectories(root, exclusions).SelectMany(SafeFiles);
 
     private static bool IsRemovable(string path)
     {

@@ -8,7 +8,7 @@ public sealed class MediaItem : INotifyPropertyChanged
     private bool _isSelected = true;
     private MediaKind _kind;
     private string _suggestedName = string.Empty;
-    private string _subtitleStatus = "Not audited";
+    private string _subtitleStatus = "Not checked";
     private string _artworkStatus = "Not searched";
     private string? _artworkPath;
 
@@ -20,6 +20,10 @@ public sealed class MediaItem : INotifyPropertyChanged
     public bool IsFolder { get; init; }
     public bool IsRemovable { get; init; }
     public int VideoCount { get; init; }
+    /// <summary>The videos of this item as the folder check saw them.</summary>
+    public IReadOnlyList<FoundVideo> Videos { get; init; } = [];
+    /// <summary>Title of a movie.</summary>
+    public string Title { get; init; } = string.Empty;
     public string SeriesTitle { get; init; } = string.Empty;
     public string SeasonLabel { get; init; } = string.Empty;
     public string LibrarySection => Kind switch
@@ -34,8 +38,9 @@ public sealed class MediaItem : INotifyPropertyChanged
         MediaKind.Anime => "Anime",
         _ => "Movie"
     };
+    /// <summary>Also what a screen reader says for its row.</summary>
+    public override string ToString() => SeriesGroup.Length > 0 ? $"{SeriesTitle}, {SuggestedName}" : SuggestedName;
     public string SeriesGroup => Kind == MediaKind.Movie ? string.Empty : SeriesTitle;
-    public string SeasonGroup => Kind == MediaKind.Movie ? string.Empty : SeasonLabel;
     public string SubtitleStatus { get => _subtitleStatus; set => SetField(ref _subtitleStatus, value); }
     public string ArtworkStatus { get => _artworkStatus; set => SetField(ref _artworkStatus, value); }
     public string? ArtworkPath { get => _artworkPath; set => SetField(ref _artworkPath, value); }
@@ -57,7 +62,6 @@ public sealed class MediaItem : INotifyPropertyChanged
             OnPropertyChanged(nameof(LibrarySection));
             OnPropertyChanged(nameof(KindLabel));
             OnPropertyChanged(nameof(SeriesGroup));
-            OnPropertyChanged(nameof(SeasonGroup));
         }
     }
 
@@ -79,3 +83,5 @@ public sealed class MediaItem : INotifyPropertyChanged
         OnPropertyChanged(propertyName);
     }
 }
+
+public sealed record FoundVideo(string Path, long Size, DateTimeOffset LastWrite, int? Season = null, int? Episode = null);

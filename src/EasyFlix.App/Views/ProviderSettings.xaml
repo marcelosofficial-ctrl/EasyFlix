@@ -1,0 +1,120 @@
+<UserControl x:Class="EasyFlix.App.Views.ProviderSettings"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:EasyFlix.App.Infrastructure"
+             xmlns:local="clr-namespace:EasyFlix.App.Views"
+             Focusable="False">
+    <ScrollViewer x:Name="Viewer" ui:SmoothScroll.Enabled="True" Focusable="False" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="36,26,36,48" Width="{Binding ActualWidth, ElementName=Viewer, Converter={x:Static local:RowWidth.Converter}}">
+            <TextBlock Style="{StaticResource SectionHeading}" Text="Posters and descriptions" Margin="0,0,0,13"/>
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <StackPanel Margin="16,14">
+                        <CheckBox x:Name="LooksOnline" Content="Find posters and descriptions for new titles" Click="LooksOnline_Click"/>
+                        <TextBlock Style="{StaticResource Note}" Text="EasyFlix sends the title and the year, and nothing else. Videos named by a phone or a camera are never looked up." Margin="28,5,0,0"/>
+                    </StackPanel>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14">
+                        <DockPanel>
+                            <Button x:Name="Update" DockPanel.Dock="Right" Content="Look again" Margin="16,0,0,0" VerticalAlignment="Center" Click="Update_Click"
+                                    AutomationProperties.Name="Look again for missing posters"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource Label}" FontSize="14" Text="Missing posters"/>
+                                <TextBlock Style="{StaticResource Note}" Text="EasyFlix asks for a title once a month. This asks for all of them now." Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="Get a key" Tag="https://www.themoviedb.org/settings/api" Click="Link_Click" AutomationProperties.Name="Get a TMDB key"/>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Label}" FontSize="14" Text="TMDB, for movies"/>
+                                    <TextBlock x:Name="TmdbState" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel Margin="0,12,0,0" MaxWidth="520" HorizontalAlignment="Left">
+                                <Button DockPanel.Dock="Right" Content="Save key" Margin="10,0,0,0" Click="SaveTmdb_Click" AutomationProperties.Name="Save the TMDB key"/>
+                                <PasswordBox x:Name="TmdbKey" Width="380" ui:Look.Hint="TMDB API key" AutomationProperties.Name="TMDB API key"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Note}" Text="This product uses the TMDB API but is not endorsed or certified by TMDB." Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14,16,10">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" FontSize="14" Text="Where they come from"/>
+                            <TextBlock Style="{StaticResource Note}" Text="Movies come from TMDB, shows from TVmaze (CC BY-SA) and anime from AniList. TVmaze and AniList need no key." Margin="0,3,0,0"/>
+                            <WrapPanel Margin="-12,4,0,0">
+                                <Button Style="{StaticResource PlainButton}" Content="TMDB" Tag="https://www.themoviedb.org" Click="Link_Click" AutomationProperties.Name="Open TMDB"/>
+                                <Button Style="{StaticResource PlainButton}" Content="TVmaze" Tag="https://www.tvmaze.com" Click="Link_Click" AutomationProperties.Name="Open TVmaze"/>
+                                <Button Style="{StaticResource PlainButton}" Content="AniList" Tag="https://anilist.co" Click="Link_Click" AutomationProperties.Name="Open AniList"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeading}" Text="Subtitle downloads" Margin="0,32,0,5"/>
+            <TextBlock Style="{StaticResource Note}" Text="Used by the subtitle steps in Library tools. EasyFlix takes subtitles made by people, and never replaces one you have." Margin="0,0,0,13"/>
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <StackPanel Margin="16,14">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="Get a key" Tag="https://subdl.com/panel/api" Click="Link_Click" AutomationProperties.Name="Get a SubDL key"/>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" FontSize="14" Text="SubDL, asked first"/>
+                                <TextBlock x:Name="SubDlState" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Margin="0,12,0,0" MaxWidth="520" HorizontalAlignment="Left">
+                            <Button DockPanel.Dock="Right" Content="Save key" Margin="10,0,0,0" Click="SaveSubDl_Click" AutomationProperties.Name="Save the SubDL key"/>
+                            <PasswordBox x:Name="SubDlKey" Width="380" ui:Look.Hint="SubDL API key" AutomationProperties.Name="SubDL API key"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="Set up account" Tag="https://www.opensubtitles.com/en/consumers" Click="Link_Click" AutomationProperties.Name="Set up an OpenSubtitles account"/>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Label}" FontSize="14" Text="OpenSubtitles, asked second"/>
+                                    <TextBlock x:Name="OpenSubtitlesState" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <PasswordBox x:Name="OpenUsername" Width="380" HorizontalAlignment="Left" Margin="0,12,0,0" ui:Look.Hint="Username" AutomationProperties.Name="OpenSubtitles username"/>
+                            <PasswordBox x:Name="OpenPassword" Width="380" HorizontalAlignment="Left" Margin="0,8,0,0" ui:Look.Hint="Password" AutomationProperties.Name="OpenSubtitles password"/>
+                            <DockPanel Margin="0,8,0,0" HorizontalAlignment="Left">
+                                <Button DockPanel.Dock="Right" Content="Save account" Margin="10,0,0,0" Click="SaveOpenSubtitles_Click" AutomationProperties.Name="Save the OpenSubtitles account"/>
+                                <PasswordBox x:Name="OpenKey" Width="380" ui:Look.Hint="Consumer API key" AutomationProperties.Name="OpenSubtitles consumer API key"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <DockPanel Margin="2,11,0,0">
+                <Button x:Name="Forget" DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="Remove saved keys" Margin="16,0,0,0" Click="Forget_Click"/>
+                <TextBlock Style="{StaticResource Note}" Text="Keys are encrypted for your Windows account. A field you leave empty keeps its saved value." VerticalAlignment="Center"/>
+            </DockPanel>
+
+            <TextBlock Style="{StaticResource SectionHeading}" Text="On this computer" Margin="0,32,0,13"/>
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <DockPanel Margin="16,14">
+                        <TextBlock x:Name="FfprobeState" DockPanel.Dock="Right" FontSize="13" Foreground="{DynamicResource TextSoft}" Text="Checking" Margin="16,0,0,0" VerticalAlignment="Center"/>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" FontSize="14" Text="FFmpeg and FFprobe"/>
+                            <TextBlock Style="{StaticResource Note}" Text="Read the audio and subtitle tracks in your files. Nothing is uploaded." Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14">
+                        <DockPanel>
+                            <TextBlock x:Name="WhisperState" DockPanel.Dock="Right" FontSize="13" Foreground="{DynamicResource TextSoft}" Text="Checking" Margin="16,0,0,0" VerticalAlignment="Center"/>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" FontSize="14" Text="Whisper, for making subtitles"/>
+                                <TextBlock Style="{StaticResource Note}" Text="Writes subtitles from speech, without an account and without the internet." Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

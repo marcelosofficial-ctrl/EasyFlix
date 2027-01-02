@@ -39,7 +39,7 @@ public sealed class MediaIntakeExecutionService
 
         try
         {
-            progress?.Report("Validating EasyFlix media handoff...");
+            progress?.Report("Reading the list");
             preview = _manifestService.Preview(sourcePath);
             if (!preview.CanImport)
             {
@@ -56,23 +56,24 @@ public sealed class MediaIntakeExecutionService
             }
 
             stage = "BACKUP";
-            progress?.Report("Creating a safe local catalog backup...");
+            progress?.Report("Making a backup of your library");
             backupDirectory = await _manifestService.CreateBackupAsync(cancellationToken);
 
             stage = "REFRESH_BEFORE_IMPORT";
-            progress?.Report("Refreshing local media before import...");
-            await _refreshService.RefreshAsync(progress, cancellationToken);
+            progress?.Report("Checking your folders");
+            _refreshService.BringBackFoldersOf(preview.Manifest.Entries.SelectMany(entry => entry.MediaPaths).ToArray());
+            await _refreshService.RefreshAsync(cancellationToken: cancellationToken);
 
             stage = "IMPORT";
-            progress?.Report("Applying supplied metadata, artwork, provider IDs, and shortcuts...");
+            progress?.Report("Adding titles, descriptions and pictures");
             importOutcome = await _manifestService.ImportHandoffAsync(sourcePath, cancellationToken);
 
             stage = "REFRESH_AFTER_IMPORT";
-            progress?.Report("Refreshing EasyFlix again before final verification...");
-            await _refreshService.RefreshAsync(progress, cancellationToken);
+            progress?.Report("Checking your folders again");
+            await _refreshService.RefreshAsync(cancellationToken: cancellationToken);
 
             stage = "VERIFY";
-            progress?.Report("Verifying every requested media entry...");
+            progress?.Report("Checking every entry");
             verification = await _manifestService.ApplyDocumentAsync(preview.Manifest, cancellationToken);
             if (verification.Summary.Unresolved > 0)
             {

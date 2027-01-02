@@ -2,32 +2,27 @@ namespace EasyFlix.Core.Tests;
 
 public sealed class HistoryFavoritesRefreshContractTests
 {
+    // Home used to be refreshed when the history window closed. Now history is a page, and Home follows every saved change.
     [Fact]
-    public void BrowseRefreshesFavoritesAfterWatchHistoryCloses()
+    public void HomeFollowsEveryChangeToTheHistory()
     {
-        var root = FindRepositoryRoot();
-        var path = Path.Combine(root, "src", "EasyFlix.App", "BrowseWindow.xaml.cs");
-        var source = File.ReadAllText(path);
-        var start = source.IndexOf("private async void History_Click", StringComparison.Ordinal);
-        var end = source.IndexOf("private async void Setup_Click", start, StringComparison.Ordinal);
+        var library = RepositoryRoot.Read("src", "EasyFlix.App", "ViewModels", "BrowseViewModel.cs");
+        Assert.Contains("_store.ProgressChanged += Store_ProgressChanged;", library);
 
-        Assert.True(start >= 0);
-        Assert.True(end > start);
-        var handler = source[start..end];
-        Assert.Contains("PlaybackHistoryWindow", handler);
-        Assert.Contains("RefreshFavoritesAsync", handler);
+        var start = library.IndexOf("private void Store_ProgressChanged()", StringComparison.Ordinal);
+        var handler = library[start..library.IndexOf("\n    }", start, StringComparison.Ordinal)];
         Assert.Contains("RefreshContinueWatchingAsync", handler);
         Assert.Contains("RefreshUpNextAsync", handler);
     }
 
-    private static string FindRepositoryRoot()
+    [Fact]
+    public void HistoryPage_ClearsThroughTheStore_AndCanUndoOneItem()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "EasyFlix.slnx"))) return directory.FullName;
-            directory = directory.Parent;
-        }
-        throw new DirectoryNotFoundException("EasyFlix repository root not found.");
+        var page = RepositoryRoot.Read("src", "EasyFlix.App", "Views", "HistoryPage.xaml.cs");
+
+        Assert.Contains("_store.DeletePlaybackProgressAsync(", page);
+        Assert.Contains("_store.RestorePlaybackProgressAsync(", page);
+        Assert.True(page.IndexOf("AppDialog.Ask(", StringComparison.Ordinal) is > 0 and var asked
+            && asked < page.IndexOf("_store.DeleteAllPlaybackProgressAsync(", StringComparison.Ordinal));
     }
 }

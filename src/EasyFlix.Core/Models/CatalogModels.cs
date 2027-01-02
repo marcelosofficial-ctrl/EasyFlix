@@ -1,3 +1,5 @@
+using EasyFlix.Core.Services;
+
 namespace EasyFlix.Core.Models;
 
 public enum CatalogAvailability
@@ -22,11 +24,19 @@ public sealed record CatalogTitleSummary(
     DateTimeOffset UpdatedUtc,
     string? RequiredRootPath = null)
 {
+    /// <summary>When its newest file first appeared in the library. A folder check does not change it.</summary>
+    public DateTimeOffset AddedUtc { get; init; }
+
+    public DateTimeOffset NewestFileUtc { get; init; }
+
+    /// <summary>A video from a phone or camera with a picture taken out of it.</summary>
+    public bool IsPhoto => ArtworkPath?.EndsWith(HomeVideo.FrameEnding, StringComparison.OrdinalIgnoreCase) == true;
+
     public string KindLabel => Kind switch
     {
         MediaKind.TvShow => "TV Show",
         MediaKind.Anime => "Anime",
-        _ => "Movie"
+        _ => HomeVideo.IsMatch(DisplayTitle) ? "Home video" : "Movie"
     };
 
     public string AvailabilityLabel => Availability switch
@@ -131,3 +141,5 @@ public sealed record CatalogTitleDetails(
     IReadOnlyList<CatalogMediaFileSummary> MovieFiles);
 
 public sealed record CatalogRootState(string Path, bool IsOnline, DateTimeOffset LastSeenUtc);
+
+public sealed record CatalogRootSummary(string Path, bool IsOnline, int Movies, int TvShows, int Anime);

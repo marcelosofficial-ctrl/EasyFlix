@@ -3,50 +3,23 @@ namespace EasyFlix.Core.Tests;
 public sealed class CardFramingContractTests
 {
     [Fact]
-    public void MainLibraryCardFraming_StaysCenteredUniformToFillWithoutPerTitleOffsets()
+    public void LibraryCardFraming_StaysCenteredUniformToFillWithoutPerTitleOffsets()
     {
-        var root = FindRepositoryRoot();
-        var converterPath = Path.Combine(root, "src", "EasyFlix.App", "ArtworkStretchConverter.cs");
-        var browsePath = Path.Combine(root, "src", "EasyFlix.App", "BrowseWindow.xaml");
+        var cards = RepositoryRoot.Read("src", "EasyFlix.App", "Theme", "Cards.xaml");
+        var artwork = RepositoryRoot.Read("src", "EasyFlix.App", "Infrastructure", "Artwork.cs");
+        var row = RepositoryRoot.Read("src", "EasyFlix.App", "Infrastructure", "PosterRow.cs");
 
-        var converter = File.ReadAllText(converterPath);
-        var browse = File.ReadAllText(browsePath);
+        Assert.Contains("Product invariant: card artwork is center-cropped in one fixed viewport at every window size.", cards);
+        Assert.Contains("<ui:PosterLight x:Name=\"Picture\" Width=\"168\" Height=\"252\">", cards);
+        Assert.Contains("CardWidth = 168;", row);
 
-        Assert.Contains("? Stretch.Uniform", converter);
-        Assert.Contains(": Stretch.UniformToFill;", converter);
-        Assert.Contains("Product invariant: card artwork is center-cropped in one fixed viewport at every window size.", browse);
+        // Fill the slot, keep the middle.
+        Assert.Contains("Cover(BitmapSource image, Rect slot) => Centre(image, slot, Math.Max);", artwork);
+        Assert.Contains("new Point((slot.Width - size.Width) / 2, (slot.Height - size.Height) / 2)", artwork);
 
-        const string binding = "Stretch=\"{Binding ArtworkPath, Converter={StaticResource ArtworkStretchConverter}}\"";
-        Assert.True(CountOccurrences(browse, binding) >= 2, "Expected the main card templates to keep using the shared artwork stretch converter.");
-
-        Assert.DoesNotContain("ArtworkOffset", browse, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("PosterOffset", browse, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static int CountOccurrences(string text, string value)
-    {
-        var count = 0;
-        var offset = 0;
-        while ((offset = text.IndexOf(value, offset, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            offset += value.Length;
-        }
-
-        return count;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "EasyFlix.slnx")))
-                return directory.FullName;
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("EasyFlix repository root not found.");
+        Assert.DoesNotContain("ArtworkOffset", cards, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("PosterOffset", cards, StringComparison.OrdinalIgnoreCase);
+        // A poster card never chooses its own anchor.
+        Assert.DoesNotContain("Anchor=", cards);
     }
 }

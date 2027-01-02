@@ -58,7 +58,7 @@ public sealed class ArtworkCacheService
         var decoder = BitmapDecoder.Create(input, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         SaveIco(decoder.Frames[0], iconPath);
         item.ArtworkPath = iconPath;
-        item.ArtworkStatus = $"{match.Provider} ┬╖ {match.Confidence:P0}";
+        item.ArtworkStatus = $"{match.Provider} · {match.Confidence:P0}";
     }
 
     private static void SaveIco(BitmapSource source, string destination)

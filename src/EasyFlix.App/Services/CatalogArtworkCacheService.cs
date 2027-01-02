@@ -3,42 +3,33 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Media.Imaging;
+using EasyFlix.App.Infrastructure;
 
 namespace EasyFlix.App.Services;
 
+/// <summary>Keeps the pictures of the library in the EasyFlix folder, never next to the media files.</summary>
 public sealed class CatalogArtworkCacheService(HttpClient httpClient)
 {
     private const int MaxArtworkBytes = 10_000_000;
 
-    public Task<string?> CachePosterAsync(
-        string titleId,
-        Uri? imageUrl,
-        CancellationToken cancellationToken = default)
-        => CacheAsync(titleId, null, imageUrl, cancellationToken);
+    public static string Folder { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EasyFlix", "artwork");
 
-    public Task<string?> CacheBackdropAsync(
-        string titleId,
-        Uri? imageUrl,
-        CancellationToken cancellationToken = default)
-        => CacheAsync(titleId, "backdrop", imageUrl, cancellationToken);
-
-    private async Task<string?> CacheAsync(
+    /// <param name="role">Null for a poster, or what else the picture is for.</param>
+    public async Task<string?> SaveAsync(
         string titleId,
         string? role,
         Uri? imageUrl,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
         if (imageUrl is null) return null;
 
-        var folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "EasyFlix",
-            "artwork");
+        var folder = Folder;
         var sourceHash = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(imageUrl.AbsoluteUri)))[..12];
         var roleSegment = string.IsNullOrWhiteSpace(role) ? string.Empty : role + "-";
-        var destination = Path.Combine(folder, $"{titleId}-{roleSegment}{sourceHash}.png");
-        if (File.Exists(destination)) return destination;
+        var name = Path.Combine(folder, $"{titleId}-{roleSegment}{sourceHash}");
+        if (new[] { ".jpg", ".png" }.Select(type => name + type).FirstOrDefault(File.Exists) is { } saved) return saved;
 
         using var response = await httpClient.GetAsync(
             imageUrl,
@@ -64,19 +55,33 @@ public sealed class CatalogArtworkCacheService(HttpClient httpClient)
         if (buffer.Length < 1_000)
             throw new InvalidDataException("Artwork response was too small to be a useful poster.");
 
+        // Reading it proves that it is a picture.
         buffer.Position = 0;
         var decoder = BitmapDecoder.Create(
             buffer,
             BitmapCreateOptions.PreservePixelFormat,
             BitmapCacheOption.OnLoad);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(decoder.Frames[0]));
+        // A photo saved again as PNG would be about ten times as large.
+        var destination = name + (decoder is JpegBitmapDecoder ? ".jpg" : ".png");
 
         Directory.CreateDirectory(folder);
-        var temporary = destination + ".tmp";
+        var temporary = $"{destination}.{Guid.NewGuid():N}.tmp";
         await using (var output = File.Create(temporary))
-            encoder.Save(output);
+        {
+            if (decoder is JpegBitmapDecoder or PngBitmapDecoder)
+            {
+                buffer.Position = 0;
+                await buffer.CopyToAsync(output, cancellationToken);
+            }
+            else
+            {
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(decoder.Frames[0]));
+                encoder.Save(output);
+            }
+        }
         File.Move(temporary, destination, overwrite: true);
+        ArtworkCache.Announce(destination);
         return destination;
     }
 }

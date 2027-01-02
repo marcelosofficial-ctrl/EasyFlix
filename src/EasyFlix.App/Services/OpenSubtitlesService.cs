@@ -16,7 +16,7 @@ public sealed record OpenSubtitlesCredentials(string ApiKey, string Username, st
 public sealed partial class OpenSubtitlesService
 {
     private const string DefaultBaseUrl = "https://api.opensubtitles.com/api/v1";
-    private const string UserAgent = "EasyFlix/1.4.0";
+    private static readonly string UserAgent = "EasyFlix/" + MediaIntakeGuide.GetProductVersion();
     private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     { ".mkv", ".mp4", ".m4v", ".avi", ".mov", ".wmv", ".ts", ".m2ts" };
     private readonly HttpClient _apiHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
@@ -94,7 +94,7 @@ public sealed partial class OpenSubtitlesService
                 var candidate = FindBestCandidate(document.RootElement, item, mediaPath, episode, language);
                 if (candidate is null)
                 {
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "NotFound", "OpenSubtitles ┬╖ no exact safe match"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "NotFound", "OpenSubtitles · no exact safe match"), cancellationToken);
                     continue;
                 }
                 var destination = Path.Combine(Path.GetDirectoryName(mediaPath)!, $"{Path.GetFileNameWithoutExtension(mediaPath)}.{language}.srt");
@@ -124,19 +124,19 @@ public sealed partial class OpenSubtitlesService
                         if (language == "ja") counts[item][2]++;
                     }
                     var matchKind = candidate.Value.HashMatch ? "exact hash" : "exact metadata + release family";
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "Installed", $"OpenSubtitles ┬╖ {matchKind} ┬╖ {candidate.Value.Release}"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "Installed", $"OpenSubtitles · {matchKind} · {candidate.Value.Release}"), cancellationToken);
                     if (downloadJson.RootElement.TryGetProperty("remaining", out var remaining) && remaining.TryGetInt32(out var left) && left <= 0)
                         rateLimited = true;
                 }
                 catch (InvalidDataException exception)
                 {
                     rejected++;
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "UnsafeCandidate", $"OpenSubtitles ┬╖ {exception.Message}"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "UnsafeCandidate", $"OpenSubtitles · {exception.Message}"), cancellationToken);
                 }
                 catch (Exception exception) when (exception is IOException or HttpRequestException)
                 {
                     rejected++;
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "Rejected", $"OpenSubtitles ┬╖ {exception.Message}"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "Rejected", $"OpenSubtitles · {exception.Message}"), cancellationToken);
                 }
                 await Task.Delay(1000, cancellationToken);
             }
@@ -146,8 +146,8 @@ public sealed partial class OpenSubtitlesService
         {
             var value = counts[item];
             item.SubtitleStatus = value[3] == 0 ? "No videos found" : value[0] == value[3]
-                ? $"EN {value[1]}/{value[3]} ┬╖ JA {value[2]}/{value[3]}"
-                : $"Checked {value[0]}/{value[3]} ┬╖ EN {value[1]} ┬╖ JA {value[2]}";
+                ? $"EN {value[1]}/{value[3]} · JA {value[2]}/{value[3]}"
+                : $"Checked {value[0]}/{value[3]} · EN {value[1]} · JA {value[2]}";
         }
         return new(filesChecked, searches, installed, rejected, rateLimited, deferred);
     }

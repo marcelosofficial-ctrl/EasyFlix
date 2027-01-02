@@ -81,7 +81,7 @@ public sealed partial class SubDlSubtitleService
             if (!TryHighConfidenceMatch(searchJson.RootElement, expectedType, out var match))
             {
                 foreach (var language in needed)
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "NotFound", "SubDL ┬╖ no high-confidence title or episode match"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "NotFound", "SubDL · no high-confidence title or episode match"), cancellationToken);
                 continue;
             }
             if (parsedEpisode is { } episode)
@@ -95,7 +95,7 @@ public sealed partial class SubDlSubtitleService
 
             var candidates = BestCandidates(searchJson.RootElement, needed, parsedEpisode is not null);
             foreach (var language in needed.Where(language => !candidates.ContainsKey(language)))
-                await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "NotFound", "SubDL ┬╖ no high-confidence release match"), cancellationToken);
+                await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, language, "NotFound", "SubDL · no high-confidence release match"), cancellationToken);
             if (candidates.Count == 0) continue;
             var query = $"sd_id={Uri.EscapeDataString(match.SdId)}&type={match.Type}&languages={Uri.EscapeDataString(string.Join(',', candidates.Keys))}&unpack=1&subs_per_page=30";
             if (match.Type == "tv") query += $"&season={match.Season}&episode={match.Episode}";
@@ -111,7 +111,7 @@ public sealed partial class SubDlSubtitleService
                     unpackJson.RootElement, candidate.PageId, match.Season, match.Episode);
                 if (direct is null)
                 {
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, candidate.Language, "NotFound", "SubDL ┬╖ no single exact direct SRT"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, candidate.Language, "NotFound", "SubDL · no single exact direct SRT"), cancellationToken);
                     continue;
                 }
                 var destination = Path.Combine(Path.GetDirectoryName(mediaPath)!, $"{Path.GetFileNameWithoutExtension(mediaPath)}.{candidate.Language}.srt");
@@ -125,17 +125,17 @@ public sealed partial class SubDlSubtitleService
                         if (candidate.Language.Equals("en", StringComparison.OrdinalIgnoreCase)) counts[entry.Item][1]++;
                         if (candidate.Language.Equals("ja", StringComparison.OrdinalIgnoreCase)) counts[entry.Item][2]++;
                     }
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, candidate.Language, "Installed", $"SubDL ┬╖ {candidate.ReleaseName}"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, candidate.Language, "Installed", $"SubDL · {candidate.ReleaseName}"), cancellationToken);
                 }
                 catch (Exception exception) when (exception is InvalidDataException or CryptographicException)
                 {
                     rejected++;
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, candidate.Language, "UnsafeCandidate", $"SubDL ┬╖ {exception.Message}"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, candidate.Language, "UnsafeCandidate", $"SubDL · {exception.Message}"), cancellationToken);
                 }
                 catch (Exception exception) when (exception is IOException or HttpRequestException)
                 {
                     rejected++;
-                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, candidate.Language, "Rejected", $"SubDL ┬╖ {exception.Message}"), cancellationToken);
+                    await _jobs.AppendAsync(new(DateTimeOffset.Now, mediaPath, candidate.Language, "Rejected", $"SubDL · {exception.Message}"), cancellationToken);
                 }
                 await Task.Delay(1000, cancellationToken);
             }
@@ -146,8 +146,8 @@ public sealed partial class SubDlSubtitleService
             item.SubtitleStatus = itemCounts[3] == 0
                 ? "No videos found"
                 : itemCounts[0] == itemCounts[3]
-                    ? $"EN {itemCounts[1]}/{itemCounts[3]} ┬╖ JA {itemCounts[2]}/{itemCounts[3]}"
-                    : $"Checked {itemCounts[0]}/{itemCounts[3]} ┬╖ EN {itemCounts[1]} ┬╖ JA {itemCounts[2]}";
+                    ? $"EN {itemCounts[1]}/{itemCounts[3]} · JA {itemCounts[2]}/{itemCounts[3]}"
+                    : $"Checked {itemCounts[0]}/{itemCounts[3]} · EN {itemCounts[1]} · JA {itemCounts[2]}";
         }
         return new(filesChecked, searches, installed, rejected, rateLimited, deferred);
     }
@@ -156,7 +156,7 @@ public sealed partial class SubDlSubtitleService
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        request.Headers.UserAgent.ParseAdd("EasyFlix/1.4.0");
+        request.Headers.UserAgent.ParseAdd("EasyFlix/" + MediaIntakeGuide.GetProductVersion());
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         var response = await _apiHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if ((int)response.StatusCode is >= 300 and < 400)
@@ -173,7 +173,7 @@ public sealed partial class SubDlSubtitleService
             ?? throw new InvalidDataException("Provider URL is not an approved direct-SRT path.");
         using var request = new HttpRequestMessage(HttpMethod.Get,
             $"https://dl.subdl.com{directPath}?api_key={Uri.EscapeDataString(apiKey)}");
-        request.Headers.UserAgent.ParseAdd("EasyFlix/1.4.0");
+        request.Headers.UserAgent.ParseAdd("EasyFlix/" + MediaIntakeGuide.GetProductVersion());
         using var response = await _downloadHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if ((int)response.StatusCode is >= 300 and < 400)
             throw new InvalidDataException("Subtitle download redirects are not accepted.");

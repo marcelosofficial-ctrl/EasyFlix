@@ -25,7 +25,7 @@ public static class MediaHandoffTextParser
 {
     private static readonly Regex YearRegex = new(@"\((?<year>\d{4})\)", RegexOptions.Compiled);
     private static readonly Regex ProviderRegex = new(
-        @"(?<provider>TVMaze|TMDB)(?:\s+[A-Za-z]+)?\s+(?<id>\d+)\s*[ΓÇö-]\s*(?<url>https?://\S+)",
+        @"(?<provider>TVMaze|TMDB)(?:\s+[A-Za-z]+)?\s+(?<id>\d+)\s*(?:\u2014|-|\u0393\u00C7\u00F6)\s*(?<url>https?://\S+)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex SeasonMediaRegex = new(
         @"^(?<label>Season\s+\d+)\s+media:\s*(?<value>.+)$",
@@ -289,7 +289,8 @@ public static class MediaHandoffTextParser
 
     private static string NormalizeTitle(string raw)
     {
-        var title = raw.Trim().Trim('ΓÇö', '-', ' ');
+        // The last one is a dash that an older version saved in the wrong encoding.
+        var title = Regex.Replace(raw, @"^(?:[\s\u2014-]|\u0393\u00C7\u00F6)+|(?:[\s\u2014-]|\u0393\u00C7\u00F6)+$", string.Empty);
         if (title.Length == 0) return title;
 
         var letters = title.Where(char.IsLetter).ToArray();

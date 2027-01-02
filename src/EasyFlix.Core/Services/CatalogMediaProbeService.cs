@@ -33,7 +33,7 @@ public sealed class CatalogMediaProbeService
                 RedirectStandardError = true
             };
             start.ArgumentList.Add("-version");
-            using var process = Process.Start(start);
+            using var process = await Task.Run(() => Process.Start(start), CancellationToken.None);
             if (process is null) return false;
             await process.WaitForExitAsync(cancellationToken);
             return process.ExitCode == 0;
@@ -89,7 +89,7 @@ public sealed class CatalogMediaProbeService
         };
         foreach (var argument in new[] { "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", videoPath })
             start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("FFprobe could not be started.");
+        using var process = await Task.Run(() => Process.Start(start), CancellationToken.None) ?? throw new InvalidOperationException("FFprobe could not be started.");
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
@@ -155,9 +155,9 @@ public sealed class CatalogMediaProbeService
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        foreach (var argument in new[] { "-v", "error", "-show_entries", "stream=index,codec_type:stream_tags=language,title", "-of", "json", path })
+        foreach (var argument in new[] { "-v", "error", "-show_entries", "stream=index,codec_type,channels:stream_tags=language,title", "-of", "json", path })
             start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("FFprobe could not be started.");
+        using var process = await Task.Run(() => Process.Start(start), CancellationToken.None) ?? throw new InvalidOperationException("FFprobe could not be started.");
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
@@ -180,7 +180,8 @@ public sealed class CatalogMediaProbeService
             if (type == "audio")
             {
                 if (language is not null) audio.Add(language);
-                audioStreams.Add(new AudioStreamInfo(stream.GetProperty("index").GetInt32(), language));
+                int? channels = stream.TryGetProperty("channels", out var count) && count.TryGetInt32(out var number) ? number : null;
+                audioStreams.Add(new AudioStreamInfo(stream.GetProperty("index").GetInt32(), language, channels));
             }
             if (type == "subtitle" && language is not null)
             {

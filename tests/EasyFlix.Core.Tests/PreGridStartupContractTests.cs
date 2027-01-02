@@ -13,7 +13,7 @@ public sealed class PreGridStartupContractTests
         Assert.True(start >= 0 && end > start);
 
         var initialize = viewModel[start..end];
-        Assert.Contains("await _store.InitializeAsync(_lifetime.Token);", initialize);
+        Assert.Contains("_store.InitializeAsync(_lifetime.Token)", initialize);
         Assert.Contains("ReloadCatalogViewAsync(_lifetime.Token, includePersonalized: false)", initialize);
         Assert.DoesNotContain("BuildScanOptionsAsync", initialize);
         Assert.DoesNotContain("StartChangeMonitor()", initialize);

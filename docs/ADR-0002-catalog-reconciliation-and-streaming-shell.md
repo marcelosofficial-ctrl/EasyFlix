@@ -1,6 +1,6 @@
 # ADR-0002: Rebuildable SQLite catalog, reconciliation, and streaming shell
 
-Status: Accepted for EasyFlix 1.0 R2
+Status: Accepted for EasyFlix 1.0 R2. Points 7 and 8 were replaced in December 2026: EasyFlix is now one window with a sidebar and pages, and the maintenance tools are under Settings, Library tools. See `EASYFLIX_BROWSING_CONTRACT.md`.
 
 ## Context
 

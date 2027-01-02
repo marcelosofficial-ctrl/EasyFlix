@@ -78,9 +78,9 @@ public sealed class PlaybackSettingsService
         static void AddIfPresent(
             ICollection<string> target,
             ISet<string> seenPaths,
-            string? path)
+            string path)
         {
-            if (string.IsNullOrWhiteSpace(path)) return;
+            if (!Path.IsPathFullyQualified(path)) return;
 
             try
             {
@@ -140,9 +140,9 @@ public sealed class PlaybackSettingsService
         static void Add(
             ICollection<string> target,
             ISet<string> seenPaths,
-            string? path)
+            string path)
         {
-            if (string.IsNullOrWhiteSpace(path)) return;
+            if (!Path.IsPathFullyQualified(path)) return;
             try
             {
                 var full = Path.GetFullPath(path);

@@ -10,7 +10,11 @@ public static class CatalogIdentity
         => Hash($"title|{(int)kind}|{Normalize(displayTitle)}|{year?.Trim() ?? string.Empty}");
 
     public static string SeriesTitleId(string displayTitle)
-        => Hash($"series|{Normalize(displayTitle)}");
+    {
+        // "Cyberpunk: Edgerunners" and "Cyberpunk Edgerunners" are one show. An ordinary name keeps the id it always had.
+        var words = string.Join(' ', MetadataMatchPolicy.PlainWords(displayTitle));
+        return Hash($"series|{(words.Length > 0 ? words : Normalize(displayTitle))}");
+    }
 
     public static string SeasonId(string titleId, int? seasonNumber, string label)
         => Hash($"season|{titleId}|{seasonNumber?.ToString() ?? "?"}|{Normalize(label)}");

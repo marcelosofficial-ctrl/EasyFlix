@@ -6,7 +6,7 @@ public sealed class OfflineOpenLocationFeedbackContractTests
     public void OpenLocationExplainsUnavailableSelectedFile()
     {
         var root = FindRepositoryRoot();
-        var path = Path.Combine(root, "src", "EasyFlix.App", "TitleDetailsWindow.xaml.cs");
+        var path = Path.Combine(root, "src", "EasyFlix.App", "Views", "DetailsPage.xaml.cs");
         var source = File.ReadAllText(path);
         var start = source.IndexOf("private void OpenLocation_Click", StringComparison.Ordinal);
 

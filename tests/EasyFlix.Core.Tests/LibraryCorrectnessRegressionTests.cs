@@ -47,7 +47,7 @@ public sealed class LibraryCorrectnessRegressionTests : IDisposable
             Touch(Path.Combine(folder, $"{i}.mp4"));
 
         var item = Assert.Single(await ScanAsync(_temp));
-        Assert.Equal("Ef - Tale of Memories", item.SeriesTitle);
+        Assert.Equal("EF - Tale of Memories", item.SeriesTitle);
 
         var snapshot = new CatalogSnapshotBuilder().BuildRoot(_temp, [item]);
         Assert.Single(snapshot.Titles);

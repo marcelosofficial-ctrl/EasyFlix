@@ -1,0 +1,197 @@
+<UserControl x:Class="EasyFlix.App.Views.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:EasyFlix.App.Infrastructure"
+             xmlns:local="clr-namespace:EasyFlix.App.Views"
+             Focusable="False">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="36,56,36,0">
+            <TextBlock Style="{StaticResource Heading}" Text="Settings"/>
+            <Border Background="{DynamicResource Surface}" CornerRadius="11" Padding="3" Margin="0,16,0,0" HorizontalAlignment="Left">
+                <WrapPanel x:Name="Tabs" RadioButton.Checked="Tab_Checked" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
+                    <RadioButton x:Name="FoldersTab" Style="{StaticResource Tab}" Content="Folders"/>
+                    <RadioButton x:Name="PlaybackTab" Style="{StaticResource Tab}" Content="Playback"/>
+                    <RadioButton x:Name="KeysTab" Style="{StaticResource Tab}" Content="Artwork and subtitles"/>
+                    <RadioButton x:Name="ToolsTab" Style="{StaticResource Tab}" Content="Library tools"/>
+                    <RadioButton x:Name="MoveTab" Style="{StaticResource Tab}" Content="Move and update"/>
+                </WrapPanel>
+            </Border>
+        </StackPanel>
+        <Grid x:Name="Panels">
+            <ScrollViewer x:Name="Folders" ui:SmoothScroll.Enabled="True" Focusable="False" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="36,26,36,48" Width="{Binding ActualWidth, ElementName=Panels, Converter={x:Static local:RowWidth.Converter}}">
+                    <DockPanel Margin="0,0,0,13">
+                        <Button x:Name="AddFolder" DockPanel.Dock="Right" Style="{StaticResource MainButton}" Content="Add folder" Click="AddFolder_Click"/>
+                        <TextBlock Style="{StaticResource SectionHeading}" Text="Your folders" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock x:Name="NoFolders" Style="{StaticResource Note}" Text="No folders yet. Add the one your movies are in." Margin="16,18"/>
+                            <ItemsControl x:Name="FolderRows" Focusable="False" AutomationProperties.Name="Your folders">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="Row" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14,10,14">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ui:Look.Icon="&#xE712;" Margin="14,0,0,0" Click="FolderMenu_Click"
+                                                        ToolTip="More" AutomationProperties.Name="{Binding Path, StringFormat=More for {0}}">
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu Placement="Bottom">
+                                                            <MenuItem Header="Open folder" ui:Look.Icon="&#xE8B7;" IsEnabled="{Binding IsOnline}" Click="OpenFolder_Click"/>
+                                                            <MenuItem Header="Remove from EasyFlix" ui:Look.Icon="&#xE711;" Click="RemoveFolder_Click"/>
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+                                                </Button>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                                    <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{DynamicResource Good}" VerticalAlignment="Center"/>
+                                                    <TextBlock x:Name="State" Text="Connected" FontSize="13" Foreground="{DynamicResource TextSoft}" Margin="8,0,0,0"/>
+                                                </StackPanel>
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="17" Foreground="{DynamicResource TextMuted}" Margin="0,0,14,0"/>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Style="{StaticResource Label}" FontSize="14" Text="{Binding Path, Converter={x:Static local:ShortPath.Converter}}" ToolTip="{Binding Path}"/>
+                                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Converter={x:Static local:FolderContents.Converter}}" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}"><Setter TargetName="Row" Property="BorderThickness" Value="0"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsOnline}" Value="False">
+                                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Warn}"/>
+                                                <Setter TargetName="State" Property="Text" Value="Not connected"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource Note}" Text="Removing a folder here only takes it out of EasyFlix. Your files stay where they are." Margin="2,11,0,0"/>
+
+                    <TextBlock Style="{StaticResource SectionHeading}" Text="Keep it up to date" Margin="0,32,0,13"/>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <DockPanel Margin="16,14">
+                                <Button x:Name="CheckNow" DockPanel.Dock="Right" Content="Check now" Margin="16,0,0,0" VerticalAlignment="Center" Click="CheckNow_Click"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource Label}" FontSize="14" Text="Check for changes"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="New files show up by themselves. Use this if something is missing." Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button x:Name="SkipFolder" DockPanel.Dock="Right" Content="Choose folder" Margin="16,0,0,0" VerticalAlignment="Center" Click="SkipFolder_Click"
+                                                AutomationProperties.Name="Choose a folder to skip"/>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource Label}" FontSize="14" Text="Folders to skip"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="EasyFlix never looks inside these." Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ItemsControl x:Name="SkippedRows" Focusable="False" AutomationProperties.Name="Folders to skip">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,8,-6,0">
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ui:Look.Icon="&#xE711;" ui:Look.IconSize="12" Click="StopSkipping_Click"
+                                                            ToolTip="Stop skipping" AutomationProperties.Name="{Binding StringFormat=Stop skipping {0}}"/>
+                                                    <TextBlock Text="{Binding Converter={x:Static local:ShortPath.Converter}}" ToolTip="{Binding}" FontSize="13" Foreground="{DynamicResource TextSoft}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer x:Name="Playback" ui:SmoothScroll.Enabled="True" Focusable="False" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="36,26,36,48" Width="{Binding ActualWidth, ElementName=Panels, Converter={x:Static local:RowWidth.Converter}}">
+                    <TextBlock x:Name="PlayerHeading" Style="{StaticResource SectionHeading}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock x:Name="PlayerNote" Style="{StaticResource Note}" Margin="0,5,0,14"/>
+                    <Border Style="{StaticResource Panel}">
+                        <ItemsControl x:Name="PlayerRows" Focusable="False" AutomationProperties.Name="Players">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Row" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14">
+                                        <DockPanel>
+                                            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+                                                <TextBlock x:Name="InUse" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="13" Foreground="{DynamicResource AccentSoft}" Visibility="Collapsed"/>
+                                                <TextBlock x:Name="InUseText" Text="In use" FontSize="13" Foreground="{DynamicResource TextSoft}" Margin="8,0,16,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                                <Button x:Name="Use" Content="Use this" Margin="0,0,8,0" Click="UsePlayer_Click" AutomationProperties.Name="{Binding Name, StringFormat=Use {0}}"/>
+                                                <Button x:Name="Get" Margin="0,0,8,0" Click="GetPlayer_Click" Content="{Binding Name}" ContentStringFormat="Get {0}" AutomationProperties.Name="{Binding Name, StringFormat=Get {0}}" ToolTip="{Binding Website}"/>
+                                                <Button Style="{StaticResource PlainButton}" Content="Choose file" Click="FindPlayer_Click" AutomationProperties.Name="{Binding Name, StringFormat=Choose the file of {0}}"/>
+                                            </WrapPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource Label}" FontSize="14" Text="{Binding Name}"/>
+                                                <TextBlock Style="{StaticResource Note}" Text="{Binding About}" Margin="0,3,0,0"/>
+                                                <TextBlock Style="{StaticResource Caption}" Text="{Binding Place, Converter={x:Static local:ShortPath.Converter}}" ToolTip="{Binding Place}" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}"><Setter TargetName="Row" Property="BorderThickness" Value="0"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding File}" Value="{x:Null}"><Setter TargetName="Use" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding IsFound}" Value="True"><Setter TargetName="Get" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding InUse}" Value="True">
+                                            <Setter TargetName="Use" Property="Visibility" Value="Collapsed"/>
+                                            <Setter TargetName="InUse" Property="Visibility" Value="Visible"/>
+                                            <Setter TargetName="InUseText" Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Style="{StaticResource Note}" Text="Without mpv or VLC, EasyFlix opens videos in your Windows player. It can't remember your place there." Margin="2,11,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer x:Name="Move" ui:SmoothScroll.Enabled="True" Focusable="False" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="36,26,36,48" Width="{Binding ActualWidth, ElementName=Panels, Converter={x:Static local:RowWidth.Converter}}">
+                    <TextBlock Style="{StaticResource SectionHeading}" Text="Your library on another PC" Margin="0,0,0,13"/>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,0" Padding="16,14">
+                                <DockPanel>
+                                    <Button x:Name="SaveLibrary" DockPanel.Dock="Right" Content="Save file" Margin="16,0,0,0" VerticalAlignment="Center" Click="SaveLibrary_Click" AutomationProperties.Name="Save library to a file"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource Label}" FontSize="14" Text="Save library to a file"/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Titles, pictures, favorites, places and tickets in one file. Your videos and your keys are not in it." Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,14">
+                                <DockPanel>
+                                    <Button x:Name="BringIn" DockPanel.Dock="Right" Content="Choose file" Margin="16,0,0,0" VerticalAlignment="Center" Click="BringIn_Click" AutomationProperties.Name="Bring a library in"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource Label}" FontSize="14" Text="Bring a library in"/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Takes the place of the library on this PC, which is kept. EasyFlix finds your folders, also under another drive letter." Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource SectionHeading}" Text="This version" Margin="0,32,0,13"/>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,0" Padding="16,14">
+                                <DockPanel>
+                                    <Button x:Name="Update" DockPanel.Dock="Right" Content="Check for updates" Margin="16,0,0,0" VerticalAlignment="Center" Click="Update_Click"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="Version" Style="{StaticResource Label}" FontSize="14" Text="EasyFlix"/>
+                                        <TextBlock x:Name="UpdateNote" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Note}" Text="Looks at the EasyFlix page on GitHub when you press this, never by itself." Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource Note}" Margin="2,11,0,0"
+                               Text="Title letters: League Gothic, by the League Gothic Project Authors. Handwriting: Nanum Pen Script, by NHN Corporation. Both under the SIL Open Font License."/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <local:ProviderSettings x:Name="Keys" Visibility="Collapsed"/>
+        </Grid>
+    </DockPanel>
+</UserControl>
