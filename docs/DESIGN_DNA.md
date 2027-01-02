@@ -54,9 +54,10 @@ EasyFlix icon reference. The owner replaced the classic mark on 2027-01-02:
 - the mark is an E of eleven lines whose arms end on a play. Construction and versions: `docs/design/logo/README.md`;
 - the app icon is that mark as a play made of glass. The glass is dark and fully opaque, so Windows cannot make it disappear at small sizes. It is modern glass: dark, calm, colour only where light bends, no chrome;
 - up to 24 px it is drawn again on whole pixels, not scaled down;
-- the opening uses the flat lines, because the camera flies through them;
-- its seven colours belong to the mark, to the opening and to the name on the first page. In the rest of the app violet stays the only accent;
-- the name EASYFLIX stands big on the first page, and only while the library is empty: white light, cool at its left edges and warm at its right ones. The opening leaves its colours apart, then they come together in 900 ms, once. With animations off it simply stands there;
+- the same glass play stands in the opening. The camera flies through its flat lines. Its light is one calm glow, without rays;
+- its seven colours belong to the mark, to the opening, to the name and to the empty shelf. In the rest of the app violet stays the only accent;
+- the name EASYFLIX stands at the top left over Home: straight cuts in perspective, white with a cyan and a pink edge. The opening leaves its colours apart, then they come together in 900 ms, once. With animations off it simply stands there. The narrow sidebar shows the mark instead;
+- an empty library shows a shelf of liquid glass with the light of the mark behind it: `docs/design/shelf/README.md`. It is a finished picture. The words say what goes there and offer what EasyFlix found, so a new owner needs one click;
 - require clear human readability on the real Desktop after technical alpha/contrast checks pass.
 
 Future products should keep the same **clarity + contrast strategy** while using a mark appropriate to that product.
@@ -72,7 +73,7 @@ Accepted pattern:
 3. loading indication is subtle and honest;
 4. the startup layer opens when the real shell is ready.
 
-In EasyFlix the mark stands alone, without the name. Its lines run in, and as soon as the library is ready the camera flies through them. They split into the colours of a prism, and the library is there between them the whole time. If the library takes longer, a soft shine runs over the mark and the flight waits.
+In EasyFlix the play made of glass stands alone, without the name. Its lines run in, and as soon as the library is ready the camera flies through them. They split into the colours of a prism, and the library is there between them the whole time. If the library takes longer, light runs down through its lines and the flight waits.
 
 Rules:
 

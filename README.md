@@ -21,6 +21,7 @@ EasyFlix is a local-first Windows media library for movies, TV and anime. It tur
 - Moves to another PC with one file: titles, pictures, favorites, places and tickets, also when the drives have other letters there.
 - Keeps a daily copy of the library (the last seven) and offers it if the library file is ever damaged.
 - Looks for a new version when you ask it to, and installs only the published file (SHA-256 checked).
+- Looks for movie folders on the PC by itself at the first start, by names and sizes only, and adds one with a click.
 - Adds a folder by dropping it on the window; posters appear while EasyFlix is still looking through it.
 - Works with the keyboard and screen readers, and follows the Windows settings for animations and contrast themes.
 - Imports prepared lists with titles, descriptions and pictures, in the window or by command:
@@ -57,7 +58,7 @@ The pictures show the current source. The 1.4.0 download below still has the pre
 
 ### First start
 
-![EasyFlix asks where your movies are](docs/screenshots/first-start.jpg)
+![An empty shelf of liquid glass, and the places where EasyFlix found movies](docs/screenshots/first-start.jpg)
 
 ### Settings
 

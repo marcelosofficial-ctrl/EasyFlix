@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- The name over Home: straight cuts, lying on the floor in front of you. The path below the picture goes into NameInLight.xaml. -->
+<meta charset=utf-8><style>body{margin:0;padding:40px;background:#05060A;color:#B9BFD0;font:12px monospace}svg{display:block;width:656px;margin-bottom:30px;overflow:visible}</style>
+<svg viewBox="0 0 164 36"></svg><div></div>
+<script>
+// EASYFLIX in straight cuts, 100 high, lying on the floor in front of you. floor() gives the path for XAML or SVG.
+const L={
+E:[68,[[0,0],[44,0],[59,20],[20,20],[20,40],[61,40],[68,50],[61,60],[20,60],[20,80],[59,80],[44,100],[0,100]]],
+A:[80,[[0,100],[28,0],[52,0],[80,100],[58,100],[53,81],[27,81],[22,100]],[[32,62],[48,62],[40,32]]],
+S:[62,[[62,0],[50,20],[23,20],[20,24],[20,37],[23,40],[48,40],[62,55],[62,84],[47,100],[0,100],[12,80],[39,80],[42,76],[42,63],[39,60],[14,60],[0,45],[0,16],[15,0]]],
+Y:[76,[[0,0],[24,0],[38,33],[52,0],[76,0],[48,60],[48,100],[28,100],[28,60]]],
+F:[60,[[0,0],[45,0],[60,20],[20,20],[20,40],[56,40],[42,60],[20,60],[20,100],[0,100]]],
+L:[56,[[0,0],[20,0],[20,80],[56,80],[41,100],[0,100]]],
+I:[20,[[0,0],[20,0],[20,100],[0,100]]],
+X:[80,[[0,0],[25,0],[40,30],[55,0],[80,0],[53,50],[80,100],[55,100],[40,70],[25,100],[0,100],[27,50]]]};
+function floor(word,width,height,top,gap=10){let x=0,out=[];const all=[...word].reduce((n,c)=>n+L[c][0]+gap,-gap);
+ const put=(px,py)=>{const s=1/(1/top+(py/100)*(1-1/top));return[width/2+(px/all-.5)*width*s,height*(s-top)/(1-top)]};
+ for(const c of word){for(const ring of L[c].slice(1))out.push('M'+ring.map(p=>put(p[0]+x,p[1]).map(v=>+v.toFixed(2)).join(',')).join(' L')+'Z');x+=L[c][0]+gap}return out.join(' ')}
+const p=floor('EASYFLIX',164,36,.6,14);
+document.querySelector('svg').innerHTML=`<path d="${p}" fill="#35D3FF" opacity=".8" transform="translate(-1)"/><path d="${p}" fill="#FF4FD8" opacity=".8" transform="translate(1)"/><path d="${p}" fill="#F8FAFF"/>`;
+document.querySelector('div').textContent=p;
+</script>

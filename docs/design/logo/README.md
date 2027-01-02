@@ -1,6 +1,6 @@
 # The mark of EasyFlix
 
-2027-01-02. The owner picked **A, the E that plays**, out of four options. Its flat lines are the opening. The app icon is the same mark made of liquid glass.
+2027-01-02. The owner picked **A, the E that plays**, out of four options. The app icon is the same mark made of liquid glass, and that glass play also stands in the opening.
 
 ## The icon: a play made of glass
 
@@ -12,11 +12,11 @@ The owner chose between the original, the play sign made of liquid glass, and th
 
 | | The mark stays as it is | Says E | At 16 px | A shape of its own |
 |---|---|---|---|---|
-| **1. The original** (in the opening) | Yes | Yes | Sharpest | No, a square tile |
-| **2. Play made of glass** (the icon) | The lines fill a play button | Softer | Clear as a play | The play button |
+| **1. The original** (where a mark has one colour) | Yes | Yes | Sharpest | No, a square tile |
+| **2. Play made of glass** (the icon and the opening) | The lines fill a play button | Softer | Clear as a play | The play button |
 | **3. Play in a glass pebble** | Yes, seen through a lens | Yes | Clear, with three arms | The pebble |
 
-The flat mark stays in use in the opening and wherever a mark has one colour.
+The flat mark stays in use wherever a mark has one colour. In the opening the camera flies through its lines.
 
 - At 16, 20 and 24 px the icon is drawn by hand on whole pixels (`glass-play-16.svg` and so on), with both short lines so it stays an E. From 32 px it is the render. At 16 px glass that is only shrunk turns to mush, see the last row of the picture.
 - [`glass.html`](glass.html) draws both in a browser, as ray traced glass. Light bends by a different amount for each colour, so the coloured edges are refraction and not a filter.
@@ -25,9 +25,11 @@ The flat mark stays in use in the opening and wherever a mark has one colour.
 
 ## The name
 
-![EASYFLIX in white light on the first page](name.png)
+![EASYFLIX in straight cuts, lying on the floor](name.png)
 
-The name is not part of the opening. It stands on the page that asks a new owner where the movies are, and leaves as soon as the library has a title. The letters are outlines, so they stay sharp at every size. The light around them is drawn beforehand by [`name.ps1`](name.ps1) as three small pictures: blurring it in the app took a PC without a graphics card about 0.7 s for one picture.
+The name is not part of the opening. It stands at the top left over Home, in straight cuts and in perspective, like the name the TV of option B once threw on the floor. In the narrow sidebar the mark stands there instead. Cyan and pink edges lie apart while the opening runs and then meet, once. The letters are outlines, drawn by [`name.html`](name.html), so they stay sharp at every size and no font is used.
+
+A big glowing name on the first page was built and turned down.
 
 ## The four options
 
@@ -65,11 +67,15 @@ Not done: the icon on a real taskbar.
 
 ## The opening
 
-1. **The lines run in, 0 to 0.4 s.** One after the other, with a small rainbow at each tip. Meanwhile the app loads.
-2. **It waits only if it has to.** Is the library not ready, a soft shine runs over the mark.
-3. **The dive, 0.56 s.** The eleven lines are made of 66 threads at different depths. The camera flies through them, and close by each one splits into six colours like light in a prism. The library is there between them the whole time.
+1. **The lines run in, 0 to 0.4 s**, one after the other, and become the play made of glass. Meanwhile the app loads.
+2. **It waits only if it has to.** Is the library not ready, light runs down through the lines. The glass shines where it passes, and a calm glow in the colour of that line lies on the black around it.
+3. **The dive, 0.56 s.** The glass grows and clears, and behind it its eleven lines are made of 66 threads at different depths. The camera flies through them, and close by each one splits into six colours like light in a prism. The library is there between them the whole time.
 
 EasyFlix draws it live on a thread of its own. The numbers are in `OpeningScript.cs` and `Mark.cs` and have tests, the drawing is in `OpeningPicture.cs`. Any key or click skips it. Nothing flashes.
+
+The glass is two pictures, `Play.png` and `PlayLit.png`, drawn by [`glass.html`](glass.html) with `?look=glass` and `&lit=1`.
+
+Rays that shoot out of the play sign were built and turned down: messy, and too slow on the owner's PC.
 
 ## Drawn live or a finished video?
 

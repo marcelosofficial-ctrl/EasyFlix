@@ -1,11 +1,12 @@
 <!doctype html>
 <!-- Draws the mark in glass: ?look=pebble or ?look=glass, and &n=1024 for the size.
+     &lit=1 makes the lines of the glass play shine, as in PlayLit.png of the app.
      The pebble holds the flat mark as it is. The lens bends its edges, by a different amount for each colour.
      The glass play: corners 1/phi^4 of the height, line to gap phi to 1, short lines 1/phi^3 of the width. -->
 <meta charset=utf-8><style>body{margin:0;background:transparent}canvas{display:block}</style><canvas id=c></canvas>
 <script>
 const q=new URLSearchParams(location.search), N=+(q.get('n')||1024), PEBBLE=q.get('look')!=='glass', AA=+(q.get('aa')||2);
-const PHI=(1+Math.sqrt(5))/2, G=1400, WW=10;
+const LIT=+(q.get('lit')||0); const PHI=(1+Math.sqrt(5))/2, G=1400, WW=10;
 // distance to the nearest 'on' pixel (Felzenszwalb), squared
 function edt(on){ const I=1e12,f=new Float64Array(G*G); for(let i=0;i<G*G;i++) f[i]=on[i]?0:I; const a=new Float64Array(G),v=new Int32Array(G),z=new Float64Array(G+1);
   const run=(o,st)=>{ let k=0; for(let i=0;i<G;i++)a[i]=f[o+i*st]; v[0]=0;z[0]=-I;z[1]=I; for(let x=1;x<G;x++){ let t; for(;;){ t=((a[x]+x*x)-(a[v[k]]+v[k]*v[k]))/(2*x-2*v[k]); if(t<=z[k]&&k>0)k--; else break; } k++; v[k]=x;z[k]=t;z[k+1]=I; } k=0; for(let x=0;x<G;x++){ while(z[k+1]<x)k++; f[o+x*st]=(x-v[k])*(x-v[k])+a[v[k]]; } };
@@ -48,8 +49,8 @@ vec3 studio(vec3 d){ vec3 c=vec3(.006,.007,.014);
     c+=vec3(.60,.55,1.)*.5*band(el,-.74,-.62,.04)*band(az,-.5,.5,.2);
   return c; }
 const float LZ=${PEBBLE?'-.5':'-.4'};
-vec4 inside(vec2 p){ if(M==1){ p/=.62; p.x+=.40*H; } else { p.x+=2.55; p/=.80; } float st=H/10.72; float i=floor((p.y+H*.5)/st), f=(p.y+H*.5)/st-i; float halo=M==1?exp(-.55*length(max(vec2(abs(p.x-.42*H)-.36*H,abs(p.y)-.42*H),0.)))*.07:0.; if(i<0.||i>10.) return vec4(spec(.5-p.y/H)*halo,0.); float y=p.y/(H*.5); int n=int(i);
-  float e=(n==3||n==7)?H*(M==1?.25:.234):H*(.25+.8*max(0.,1.-abs(y))); float a=band(f,0.,M==1?.72:.618,.04)*band(p.x,0.,e,.03); return vec4(spec(1.-i/10.)*mix(halo,1.35,a),a); }
+vec4 inside(vec2 p){ if(M==1){ p/=.62; p.x+=.40*H; } else { p.x+=2.55; p/=.80; } float st=H/10.72; float i=floor((p.y+H*.5)/st), f=(p.y+H*.5)/st-i; float halo=exp(-.55*length(max(vec2(abs(p.x-.42*H)-.36*H,abs(p.y)-.42*H),0.)))*(M==1?.07:${(.0001+.16*LIT).toFixed(4)}); if(i<0.||i>10.) return vec4(spec(.5-p.y/H)*halo,0.); float y=p.y/(H*.5); int n=int(i);
+  float e=(n==3||n==7)?H*(M==1?.25:.234):H*(.25+.8*max(0.,1.-abs(y))); float a=band(f,0.,M==1?.72:.618,.04)*band(p.x,0.,e,.03); return vec4(spec(1.-i/10.)*mix(halo,${(1.35+1.7*LIT).toFixed(4)},a),a); }
 bool march(vec3 o,vec3 d,float s,out vec3 p){ float t=.0; for(int i=0;i<260;i++){ p=o+d*t; float h=s*map(p); if(h<.0006) return true; t+=h*.8; if(t>16.) break; } return s<0.; }
 float fres(float c,float n){ float f=pow((n-1.)/(n+1.),2.); return f+(1.-f)*pow(1.-c,5.); }
 vec3 lam(float w){ return vec3(exp(-pow((w-.12)/.20,2.))+.25*exp(-pow((w-1.)/.12,2.)),exp(-pow((w-.48)/.20,2.)),exp(-pow((w-.84)/.20,2.))); }
