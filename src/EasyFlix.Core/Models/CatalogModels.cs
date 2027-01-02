@@ -142,4 +142,8 @@ public sealed record CatalogTitleDetails(
 
 public sealed record CatalogRootState(string Path, bool IsOnline, DateTimeOffset LastSeenUtc);
 
-public sealed record CatalogRootSummary(string Path, bool IsOnline, int Movies, int TvShows, int Anime);
+public sealed record CatalogRootSummary(string Path, bool IsOnline, int Movies, int TvShows, int Anime)
+{
+    // What a screen reader says for the row.
+    public override string ToString() => Path;
+}

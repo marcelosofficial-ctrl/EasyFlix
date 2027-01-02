@@ -51,6 +51,13 @@ public static partial class LibraryFolders
     public static IReadOnlyList<string> Restore(IReadOnlyList<string> removed, IReadOnlyCollection<string> files)
         => removed.Where(folder => !files.Any(file => PathSafety.IsSameOrDescendant(file, folder))).ToArray();
 
+    public static string BackAgain(IReadOnlyList<string> folders) => folders.Count switch
+    {
+        0 => string.Empty,
+        1 => $"{Short(folders[0])} is back in EasyFlix.",
+        _ => $"{folders.Count} folders are back in EasyFlix."
+    };
+
     /// <summary>Why a folder can't go on the list of folders to skip, or null when it can.</summary>
     public static string? WhyNotSkip(IReadOnlyList<string> folders, IReadOnlyList<string> skipped, string path)
     {

@@ -17,6 +17,9 @@ public sealed class MediaIntakeExecutionService
     private readonly MediaIntakeManifestService _manifestService;
     private readonly LocalCatalogRefreshService _refreshService;
 
+    /// <summary>Folders the user had removed and the last list brought back, also when the import failed later.</summary>
+    public IReadOnlyList<string> FoldersBroughtBack { get; private set; } = [];
+
     public MediaIntakeExecutionService(CatalogStore store, MediaIntakeRuntimeOptions? runtimeOptions = null)
     {
         runtimeOptions ??= new MediaIntakeRuntimeOptions();
@@ -36,6 +39,7 @@ public sealed class MediaIntakeExecutionService
         MediaIntakeImportOutcome? importOutcome = null;
         MediaIntakeManifestReport? verification = null;
         var stage = "VALIDATION";
+        FoldersBroughtBack = [];
 
         try
         {
@@ -61,7 +65,7 @@ public sealed class MediaIntakeExecutionService
 
             stage = "REFRESH_BEFORE_IMPORT";
             progress?.Report("Checking your folders");
-            _refreshService.BringBackFoldersOf(preview.Manifest.Entries.SelectMany(entry => entry.MediaPaths).ToArray());
+            FoldersBroughtBack = _refreshService.BringBackFoldersOf(preview.Manifest.Entries.SelectMany(entry => entry.MediaPaths).ToArray());
             await _refreshService.RefreshAsync(cancellationToken: cancellationToken);
 
             stage = "IMPORT";

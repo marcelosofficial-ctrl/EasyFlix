@@ -70,6 +70,13 @@ public sealed class DroppedMediaTests : IDisposable
         => Assert.Equal([@"E:\Shows"],
             LibraryFolders.Restore([@"D:\Movies", @"E:\Shows"], [@"d:\movies\Ember Road\a.mkv", @"D:\Movies 2\b.mkv"]));
 
+    [Theory]
+    [InlineData("", new string[0])]
+    [InlineData(@"D:\Movies is back in EasyFlix.", new[] { @"D:\Movies" })]
+    [InlineData("2 folders are back in EasyFlix.", new[] { @"D:\Movies", @"E:\Shows" })]
+    public void BackAgain_SaysWhichFolderCameBack(string expected, string[] folders)
+        => Assert.Equal(expected, LibraryFolders.BackAgain(folders));
+
     public void Dispose()
     {
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);

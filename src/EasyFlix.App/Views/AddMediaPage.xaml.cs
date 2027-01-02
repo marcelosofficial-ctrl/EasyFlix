@@ -175,6 +175,12 @@ public partial class AddMediaPage : UserControl
             await _library.ReloadAfterExternalImportAsync();
             var report = outcome.Command.ReportPath;
             Action? open = report is null ? null : () => Process.Start(new ProcessStartInfo(report) { UseShellExecute = true });
+            var back = import.FoldersBroughtBack;
+            if (outcome.Command.Success && back.Count > 0)
+            {
+                _shell.Say($"{Count(entries, "entry", "entries")} imported and checked. {LibraryFolders.BackAgain(back)}", "Undo", async () => await RemoveAgainAsync(back));
+                return;
+            }
             if (outcome.Command.Success)
             {
                 _shell.Say($"{Count(entries, "entry", "entries")} imported and checked.", open is null ? null : "Open report", open);
@@ -184,6 +190,7 @@ public partial class AddMediaPage : UserControl
             var missed = outcome.VerificationReport?.Results.Where(item => !item.Applied).Select(item => $"{item.Title}: {item.Reason}").ToArray() ?? [];
             AppDialog.Tell(_shell, "The import did not finish",
                 (missed.Length > 0 ? Lines(missed, 10) : outcome.Message)
+                + (back.Count == 0 ? string.Empty : $"\n\n{LibraryFolders.BackAgain(back)} You can undo that in Settings.")
                 + (outcome.BackupDirectory is null ? string.Empty : $"\n\nBackup from before the import:\n{outcome.BackupDirectory}")
                 + (report is null ? string.Empty : $"\n\nReport:\n{report}"));
         }
@@ -195,6 +202,19 @@ public partial class AddMediaPage : UserControl
         {
             _busy = false;
             Show(null);
+        }
+    }
+
+    private async Task RemoveAgainAsync(IReadOnlyList<string> folders)
+    {
+        try
+        {
+            foreach (var folder in folders) await _library.RemoveFolderAsync(folder);
+            _shell.Say(folders.Count == 1 ? $"{LibraryFolders.Short(folders[0])} was removed from EasyFlix." : $"{folders.Count} folders were removed from EasyFlix.");
+        }
+        catch (Exception ex)
+        {
+            _shell.Say("The folder could not be removed. " + ex.Message);
         }
     }
 

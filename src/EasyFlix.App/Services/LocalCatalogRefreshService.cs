@@ -49,13 +49,15 @@ public sealed class LocalCatalogRefreshService
     }
 
     /// <summary>A prepared list names its files on purpose, so a folder the user once removed comes back with them.</summary>
-    public void BringBackFoldersOf(IReadOnlyCollection<string> files)
+    /// <returns>The folders that came back.</returns>
+    public IReadOnlyList<string> BringBackFoldersOf(IReadOnlyCollection<string> files)
     {
-        if (_settingsOverride is not null) return;
+        if (_settingsOverride is not null) return [];
         var settings = _settingsService.Load();
         var removed = LibraryFolders.Parse(settings.RemovedRoots);
         var left = LibraryFolders.Restore(removed, files);
         if (left.Count < removed.Length) _settingsService.Save(settings with { RemovedRoots = LibraryFolders.Format(left) });
+        return removed.Except(left).ToArray();
     }
 
     public async Task<ScanOptions> BuildScanOptionsAsync(CancellationToken cancellationToken = default)

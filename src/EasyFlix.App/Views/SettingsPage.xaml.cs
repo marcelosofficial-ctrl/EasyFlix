@@ -17,6 +17,8 @@ namespace EasyFlix.App.Views;
 /// <param name="File">The program, when there is one.</param>
 public sealed record PlayerRow(string Name, string About, string Website, string? File, bool InUse)
 {
+    public override string ToString() => Name;
+
     public bool IsFound => File is not null;
     public string Place => File ?? "Not found on this computer";
 }
