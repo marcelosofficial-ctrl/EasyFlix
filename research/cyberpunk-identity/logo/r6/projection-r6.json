@@ -1,0 +1,95 @@
+{
+ "units": "mark units, world y up, glass plane z = 0, floor y = 0 (mark y 91)",
+ "camera": {
+  "pos": [
+   0.0,
+   92.0,
+   -235.0
+  ],
+  "pitch": 13.0,
+  "f": 760.0,
+  "cx": 800.0,
+  "cy": 410.0
+ },
+ "glass_world_corners_BL_BR_TR_TL": [
+  [
+   -29.5,
+   32.0,
+   0.0
+  ],
+  [
+   29.5,
+   32.0,
+   0.0
+  ],
+  [
+   29.5,
+   68.5,
+   0.0
+  ],
+  [
+   -29.5,
+   68.5,
+   0.0
+  ]
+ ],
+ "title_floor_corners_far_left_far_right_near_right_near_left": [
+  [
+   -58.0,
+   0.0,
+   -22.0
+  ],
+  [
+   58.0,
+   0.0,
+   -22.0
+  ],
+  [
+   58.0,
+   0.0,
+   -96.0
+  ],
+  [
+   -58.0,
+   0.0,
+   -96.0
+  ]
+ ],
+ "beam": "a frustum: glass bottom edge -> far edge of the title, glass top edge -> near edge, side edges likewise",
+ "glass_screen_px": [
+  [
+   707.5,
+   427.5
+  ],
+  [
+   892.5,
+   427.5
+  ],
+  [
+   895.7,
+   312.8
+  ],
+  [
+   704.3,
+   312.8
+  ]
+ ],
+ "title_screen_px": [
+  [
+   606.9,
+   548.9
+  ],
+  [
+   993.1,
+   548.9
+  ],
+  [
+   1082.3,
+   694.1
+  ],
+  [
+   517.7,
+   694.1
+  ]
+ ]
+}

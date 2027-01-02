@@ -4,6 +4,19 @@ Updated 2027-01-02. This is the result of the whole study. The study itself is l
 - Nothing is built yet. The EasyFlix Claude Code chat builds everything from `pass-4/CLAUDE-CODE-HANDOFF.md`.
 - Tags: VERIFIED / INFERRED / UNKNOWN / NOT RUN.
 
+## 0. Round 6: where it stands now (read this part first)
+
+This is the last concept round. **The EasyFlix Claude Code chat now does the final logo files and all the motion**, and should improve on these mockups, not trace them.
+
+- **Two versions for the owner to choose from** (`logo/r6/`):
+  - **A, legs:** four short, splayed, tapered legs with cyan collar lights and magenta tips (`A-legs/hero.jpg`).
+  - **B, stand:** the round-5 stand (`B-stand/hero.jpg`).
+- **Both** have a telescopic antenna that comes out of the right side and leans in over the top.
+- **The beam leaves the whole glass, edge to edge**: a hard-edged, faceted frustum from the four glass corners down to EASYFLIX on the floor (`logo/r6/projection-r6.json`).
+- **The breakout** makes the title glitch like a broken projector: torn slices, a knocked frame and prism colours, while the housing kicks back and the antenna whips. Stills: `storyboard-v6/A` and `storyboard-v6/B`; the rest of the opening is unchanged from `storyboard-v5/open`.
+- **Fonts:** Tanker now; try Array beside it (its licence still needs checking on its page, see `round-6/ROUND-6-REPORT.md`). Never commit either font file.
+- Sections 1 to 4 below describe round 5 and still hold, except where this section differs.
+
 ## 1. The logo: "Broadcast", a CRT monitor that projects its own name
 
 - A steel CRT monitor whose play button is **7 light lines turning from white into a cyberpunk spectrum**, with cyan and magenta fringes.

@@ -1,6 +1,27 @@
 # Claude Code handoff: EasyFlix OPEN, CLOSE and PLAYER animations, plus the CRT logo
 
 **Version 5** (round 5, 2027-01-02): the legs are scrapped for a cyberpunk CRT stand (section 2b), the EasyFlix title is projected out of the screen onto the floor in the Tanker typeface (section 2d), and the light flickers like an old bulb. The web version for movie-night room links is in section 2c. Earlier versions are in git history. Read `../00-CONCLUSION.md` first.
+## Start here (version 6): what is yours
+
+**Where this section and the rest of the file disagree, this section wins.**
+- **You own the final design and all the motion.** Everything in `research/cyberpunk-identity/` is concept mockups and direction from the owner. Make it better than our stills: your own curves, detail, timing and easing. Don't trace the mockups.
+- **Build both versions** so the owner can choose after seeing them move:
+  - **A:** four short, splayed, tapered cyberpunk legs (like a mid-century TV, not too long);
+  - **B:** the stand.
+  - Both get a telescopic antenna from the side, leaning in over the top at an angle.
+- **Keep these decisions:**
+  - the CRT with the prism play;
+  - the screen as the only light, with one brightness for the glass, the room, the beam and the title;
+  - the old-bulb flicker;
+  - the title EASYFLIX projected onto the floor from the **whole glass, edge to edge**, with an angular, hard-edged beam;
+  - the breakout, then the Netflix-style dive into the colour storm;
+  - the app fully loaded at the reveal, skippable, reduced motion, at most 3 flashes in any second;
+  - the web version for room links.
+- **The breakout** needs lots of natural secondary motion (the housing kicks back and settles, the antenna whips, the shards carry momentum) and lots of chromatic aberration. The title must glitch like a **broken projector**: torn, slipping slices, a knocked frame, and prism colour dispersion.
+- **Fonts:** try the title in Tanker and in Array (fontshare.com/fonts/array). Check that Array's page names the ITF Free Font License. Never commit or ship either font file: only outlines and images.
+- **Show the owner** both versions moving, in a short recording each, before you swap the app icon.
+- Use the rest of this file for the engineering: lifecycle and readiness (section 3), the layer plan (2), the flash budget, the web rules (2c), the projection maths (2d, with `logo/r6/projection-r6.json` for the edge-to-edge beam) and the acceptance tests (7). The exact numbers there are starting points; change them where your version looks or feels better, and say what you changed.
+
 - **Audience:** the EasyFlix Claude Code chat on the owner's Windows PC.
 - **Sources of truth, in order:** this file, `IDENTITY-GUIDE.md`, `../storyboard-v5/open|close|browser` and `../storyboard-v2/player` (frames plus `FRAMES.md`), `../logo/final-crt-stand/` (`stand.json`, `title/projection.json`), `../web/`, `../logo/final-crt/brand-geometry.json`, and the `../round-5/`, `../round-4/` and `../round-2/` reports.
 - You should not need to redo any research.
